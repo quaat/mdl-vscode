@@ -119,6 +119,11 @@ function firstDiff(a, b, p = "$") {
   return `${p}: ${JSON.stringify(a)} !== ${JSON.stringify(b)}`;
 }
 
+const RACKET_ERROR_DIVERGENCE_MAP = [
+  { pattern: /\.\.name: LVAL argument/, id: "D-03" },
+  { pattern: /unexpected closing delimiter/, id: "D-04" },
+];
+
 for (const rEntry of racketLines) {
   const rel = path.relative(corporaDir, rEntry.file).replace(/\\/g, "/");
   const text = fs.readFileSync(rEntry.file, "utf8");
@@ -143,14 +148,22 @@ for (const rEntry of racketLines) {
       category = "MISMATCH";
       note = `Error line differs: racket=${rEntry.line} (${rEntry.error}), ours=${proj.error?.line} (${proj.error?.message})`;
     }
-  } else if (!rEntry.ok && proj.ok && proj.divergences.length > 0) {
-    category = "racket-error-documented-divergence";
-    note = `Racket error: ${rEntry.error}; divergences=[${proj.divergences.join(",")}]`;
+  } else if (!rEntry.ok && proj.ok) {
+    const matched = RACKET_ERROR_DIVERGENCE_MAP.find(
+      (m) =>
+        m.pattern.test(rEntry.error) &&
+        proj.divergenceSites.some((s) => s.id === m.id && s.line === rEntry.line)
+    );
+    if (matched) {
+      category = "racket-error-documented-divergence";
+      note = `Matched ${matched.id} at line ${rEntry.line}: ${rEntry.error}`;
+    } else {
+      category = "MISMATCH";
+      note = `Racket failed at line ${rEntry.line} (${rEntry.error}), no matching divergence site on that line`;
+    }
   } else {
     category = "MISMATCH";
-    note = rEntry.ok
-      ? `Racket ok, ours failed at line ${proj.error?.line}: ${proj.error?.message}`
-      : `Racket failed at line ${rEntry.line} (${rEntry.error}), ours ok with no documented divergence`;
+    note = `Racket ok, ours failed at line ${proj.error?.line}: ${proj.error?.message}`;
   }
 
   counts[category] += 1;

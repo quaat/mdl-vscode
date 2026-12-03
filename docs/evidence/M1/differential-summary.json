@@ -207,7 +207,7 @@
     {
       "file": "mdlzork/mdlzork_791211/patched_confusion/impl.mud",
       "category": "racket-error-documented-divergence",
-      "note": "Racket error: mdl-reader: /home/thomas/project/quaat/mdl-vscode/.cache/corpora/mdlzork/mdlzork_791211/patched_confusion/impl.mud:427:52: ..name: LVAL argument must be an ATOM, not a compound form; divergences=[D-03]"
+      "note": "Matched D-03 at line 427: mdl-reader: /home/thomas/project/quaat/mdl-vscode/.cache/corpora/mdlzork/mdlzork_791211/patched_confusion/impl.mud:427:52: ..name: LVAL argument must be an ATOM, not a compound form"
     },
     {
       "file": "mdlzork/mdlzork_791211/patched_confusion/loadall.mud",
@@ -292,7 +292,7 @@
     {
       "file": "mdlzork/mdlzork_810722/patched_confusion/impl.mud",
       "category": "racket-error-documented-divergence",
-      "note": "Racket error: mdl-reader: /home/thomas/project/quaat/mdl-vscode/.cache/corpora/mdlzork/mdlzork_810722/patched_confusion/impl.mud:427:52: ..name: LVAL argument must be an ATOM, not a compound form; divergences=[D-03]"
+      "note": "Matched D-03 at line 427: mdl-reader: /home/thomas/project/quaat/mdl-vscode/.cache/corpora/mdlzork/mdlzork_810722/patched_confusion/impl.mud:427:52: ..name: LVAL argument must be an ATOM, not a compound form"
     },
     {
       "file": "mdlzork/mdlzork_810722/patched_confusion/loadall.mud",

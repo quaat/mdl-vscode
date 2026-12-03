@@ -7,10 +7,17 @@ export interface RacketAstNode {
   column: number;
 }
 
+export interface DivergenceSite {
+  id: string;
+  line: number;
+  column: number;
+}
+
 export interface RacketProjectionResult {
   ok: boolean;
   nodes: RacketAstNode[];
   divergences: string[];
+  divergenceSites: DivergenceSite[];
   error?: { message: string; line: number; column: number };
 }
 
@@ -86,25 +93,34 @@ export function toRacketAst(doc: DocumentNode, sourceText?: string): RacketProje
   const text = sourceText ?? doc.tokens.map((t) => t.text).join("");
   const starts = buildLineStarts(text);
   const divergences = new Set<string>();
+  const divergenceSites: DivergenceSite[] = [];
+
+  const recordDivergence = (id: string, line: number, column: number): void => {
+    divergences.add(id);
+    divergenceSites.push({ id, line, column });
+  };
 
   if (doc.tooLarge) {
     return {
       ok: false,
       nodes: [],
       divergences: [],
+      divergenceSites: [],
       error: { message: "file too large", line: 1, column: 1 },
     };
   }
 
   for (const d of doc.diagnostics) {
     if (d.code === "MDL-SYN-006" || d.code === "MDL-SYN-007") {
-      divergences.add("D-04");
+      const lc = lineCol1Based(starts, d.start);
+      recordDivergence("D-04", lc.line, lc.column);
     } else if (d.severity === "error") {
       const lc = lineCol1Based(starts, d.start);
       return {
         ok: false,
         nodes: [],
         divergences: [...divergences],
+        divergenceSites,
         error: { message: d.message, line: lc.line, column: lc.column },
       };
     }
@@ -114,7 +130,7 @@ export function toRacketAst(doc: DocumentNode, sourceText?: string): RacketProje
     const lc = lineCol1Based(starts, node.start);
     switch (node.kind) {
       case "LangLine":
-        divergences.add("D-06");
+        recordDivergence("D-06", lc.line, lc.column);
         return null;
       case "Comment":
         return null;
@@ -125,7 +141,7 @@ export function toRacketAst(doc: DocumentNode, sourceText?: string): RacketProje
       case "Character": {
         const raw = node.token?.text ?? "";
         if (raw.startsWith('!"')) {
-          divergences.add("D-01");
+          recordDivergence("D-01", lc.line, lc.column);
         }
         return { kind: "character", value: { char: raw.slice(2) }, ...lc };
       }
@@ -167,7 +183,7 @@ export function toRacketAst(doc: DocumentNode, sourceText?: string): RacketProje
       case "LVal": {
         const p = payloadOf(node);
         if (p && p.kind === "LVal") {
-          divergences.add("D-03");
+          recordDivergence("D-03", lc.line, lc.column);
         }
         if (p && p.kind === "Atom" && p.token?.kind === "atom") {
           return { kind: "local", value: p.token.text.replace(/\\(.)/g, "$1"), ...lc };
@@ -189,7 +205,7 @@ export function toRacketAst(doc: DocumentNode, sourceText?: string): RacketProje
         const p = payloadOf(node);
         const inner = p ? convert(p) : null;
         if (node.prefix?.kind === "prefix" && node.prefix.prefix === "%%") {
-          divergences.add("D-05");
+          recordDivergence("D-05", lc.line, lc.column);
           return {
             kind: "percent",
             value: { kind: "percent", value: inner, line: lc.line, column: lc.column + 1 },
@@ -225,7 +241,7 @@ export function toRacketAst(doc: DocumentNode, sourceText?: string): RacketProje
           return { kind: "typed", value: { type: name, payload: convert(p) }, ...lc };
         }
         // Fallback: parser.rkt emits atom for #NAME when not followed by { or literal
-        divergences.add("D-02");
+        recordDivergence("D-02", lc.line, lc.column);
         return { kind: "atom", value: name, ...lc };
       }
       default:
@@ -257,5 +273,5 @@ export function toRacketAst(doc: DocumentNode, sourceText?: string): RacketProje
     pushConverted(ch, nodes);
   }
 
-  return { ok: true, nodes, divergences: [...divergences] };
+  return { ok: true, nodes, divergences: [...divergences], divergenceSites };
 }

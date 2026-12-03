@@ -67,11 +67,15 @@ describe("MDL CST Parser (traceability & error tolerance)", () => {
     assert.strictEqual(leaf?.kind, "Atom");
   });
 
-  it("projects Racket AST with documented divergences", () => {
+  it("projects Racket AST with documented divergences and records divergenceSites", () => {
     const r = toRacketAst(parse("#DECL #DECL ((X) FIX) #LIST (1)"));
     assert.strictEqual(r.ok, true);
     assert.strictEqual(r.nodes[0].kind, "decl");
     assert.strictEqual(r.nodes[1].kind, "atom");
     assert.strictEqual(r.nodes[1].value, "#LIST");
+
+    const d03 = toRacketAst(parse("\n  ..X"));
+    assert.strictEqual(d03.ok, true);
+    assert.ok(d03.divergenceSites.some((s) => s.id === "D-03" && s.line === 2));
   });
 });
