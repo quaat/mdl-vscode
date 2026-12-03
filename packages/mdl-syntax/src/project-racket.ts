@@ -156,8 +156,7 @@ export function toRacketAst(doc: DocumentNode, sourceText?: string): RacketProje
         };
         const items: RacketAstNode[] = [];
         for (const ch of node.children) {
-          const c = convert(ch);
-          if (c) items.push(c);
+          pushConverted(ch, items);
         }
         return { kind: kindMap[node.kind], value: items, ...lc };
       }
@@ -177,8 +176,8 @@ export function toRacketAst(doc: DocumentNode, sourceText?: string): RacketProje
       }
       case "GVal": {
         const p = payloadOf(node);
-        if (p && p.kind === "Atom" && p.token?.kind === "atom" && !p.token.escaped) {
-          return { kind: "global", value: p.token.text, ...lc };
+        if (p && p.kind === "Atom" && p.token?.kind === "atom") {
+          return { kind: "global", value: unescapeAtomText(p.token.text), ...lc };
         }
         return { kind: "global", value: p ? convert(p) : null, ...lc };
       }
@@ -234,10 +233,8 @@ export function toRacketAst(doc: DocumentNode, sourceText?: string): RacketProje
     }
   };
 
-  const nodes: RacketAstNode[] = [];
-  for (const ch of doc.children) {
+  const pushConverted = (ch: CstNode, out: RacketAstNode[]): void => {
     if (ch.kind === "Typed" && ch.prefix?.kind === "hashType") {
-      // Check if D-02 fallback happened; if so, payload also becomes top-level nodes in parser.rkt!
       const p = payloadOf(ch);
       const name = ch.prefix.typeName;
       const isSpecial =
@@ -245,15 +242,19 @@ export function toRacketAst(doc: DocumentNode, sourceText?: string): RacketProje
         name.toUpperCase() === "#FALSE" ||
         (p && (p.kind === "Template" || (/^#[A-Za-z]/.test(name) && startsTypedPayloadChar(p))));
       const c = convert(ch);
-      if (c) nodes.push(c);
+      if (c) out.push(c);
       if (!isSpecial && p) {
-        const pc = convert(p);
-        if (pc) nodes.push(pc);
+        pushConverted(p, out);
       }
     } else {
       const c = convert(ch);
-      if (c) nodes.push(c);
+      if (c) out.push(c);
     }
+  };
+
+  const nodes: RacketAstNode[] = [];
+  for (const ch of doc.children) {
+    pushConverted(ch, nodes);
   }
 
   return { ok: true, nodes, divergences: [...divergences] };
