@@ -1,0 +1,12 @@
+{
+  "name": "@mdl-tools/syntax",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT-0",
+  "main": "./out/src/index.js",
+  "types": "./out/src/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "mocha out/test/*.test.js"
+  }
+}
