@@ -1,0 +1,111 @@
+{
+  "DEFINE Function": {
+    "prefix": "define",
+    "body": [
+      "<DEFINE ${1:NAME} (${2:ARGS})",
+      "\t${0:body}>"
+    ],
+    "description": "Define an MDL function (Manual §5.4)"
+  },
+  "DEFINE Function with AUX": {
+    "prefix": "define-aux",
+    "body": [
+      "<DEFINE ${1:NAME} (${2:ARG} \"AUX\" (${3:VAR} ${4:INIT}))",
+      "\t${0:body}>"
+    ],
+    "description": "Define an MDL function with AUX locals (Manual §9.3)"
+  },
+  "DEFMAC Macro": {
+    "prefix": "defmac",
+    "body": [
+      "<DEFMAC ${1:NAME} (${2:ARGS})",
+      "\t<FORM ${3:OP} ${0:args}>>"
+    ],
+    "description": "Define an MDL eval-time macro (Manual §17.2.1)"
+  },
+  "COND Conditional": {
+    "prefix": "cond",
+    "body": [
+      "<COND (${1:test}",
+      "\t${2:expr})",
+      "      (T",
+      "\t${0:default})>"
+    ],
+    "description": "Conditional evaluation form (Manual §8.4)"
+  },
+  "PROG Block": {
+    "prefix": "prog",
+    "body": [
+      "<PROG (${1:VAR})",
+      "\t${0:body}>"
+    ],
+    "description": "Sequential evaluation block with locals (Manual §10.1)"
+  },
+  "REPEAT Loop": {
+    "prefix": "repeat",
+    "body": [
+      "<REPEAT (${1:VAR})",
+      "\t${0:body}>"
+    ],
+    "description": "Looping block returning via RETURN (Manual §10.2)"
+  },
+  "MAPF": {
+    "prefix": "mapf",
+    "body": [
+      "<MAPF ${1:,LIST} ${2:FUNCTION} ${0:struct}>"
+    ],
+    "description": "Map function over first elements of structures (Manual §10.4.1)"
+  },
+  "MAPR": {
+    "prefix": "mapr",
+    "body": [
+      "<MAPR ${1:,LIST} ${2:FUNCTION} ${0:struct}>"
+    ],
+    "description": "Map function over RESTs of structures (Manual §10.4.1)"
+  },
+  "SETG Global Assignment": {
+    "prefix": "setg",
+    "body": [
+      "<SETG ${1:NAME} ${0:value}>"
+    ],
+    "description": "Assign global value (GVAL) of an ATOM (Manual §4.2.1)"
+  },
+  "GDECL Global Declaration": {
+    "prefix": "gdecl",
+    "body": [
+      "<GDECL (${1:NAME}) ${0:TYPE}>"
+    ],
+    "description": "Global type declaration (Manual §14.5.1)"
+  },
+  "#DECL Type Declaration": {
+    "prefix": "decl",
+    "body": [
+      "#DECL ((${1:VAR}) ${0:TYPE})"
+    ],
+    "description": "Local/function type declaration (Manual §14.1)"
+  },
+  "FUNCTION Anonymous": {
+    "prefix": "function",
+    "body": [
+      "<FUNCTION (${1:ARGS})",
+      "\t${0:body}>"
+    ],
+    "description": "Create an anonymous FUNCTION object (Manual §5.4)"
+  },
+  "NEWTYPE": {
+    "prefix": "newtype",
+    "body": [
+      "<NEWTYPE ${1:NAME} ${2:PRIMTYPE}>"
+    ],
+    "description": "Define a new user data TYPE (Manual §6.4.3)"
+  },
+  "BLOCK / ENDBLOCK": {
+    "prefix": "block",
+    "body": [
+      "<BLOCK (${1:.OBLIST})>",
+      "${0:body}",
+      "<ENDBLOCK>"
+    ],
+    "description": "Lexical OBLIST block (Manual §15.6)"
+  }
+}

@@ -1,0 +1,124 @@
+import * as assert from "node:assert";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import * as vscode from "vscode";
+
+describe("MDL VS Code Extension Integration Suite", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-vscode-int-"));
+
+  after(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("detects .mdl, .mud, and extension-less #lang mdl files", async () => {
+    const mdlFile = path.join(tmpDir, "test.mdl");
+    const mudFile = path.join(tmpDir, "test.mud");
+    const langFile = path.join(tmpDir, "noext");
+    fs.writeFileSync(mdlFile, "<+ 1 2>\n", "utf8");
+    fs.writeFileSync(mudFile, "<+ 3 4>\n", "utf8");
+    fs.writeFileSync(langFile, "#lang mdl\n<+ 5 6>\n", "utf8");
+
+    const doc1 = await vscode.workspace.openTextDocument(mdlFile);
+    const doc2 = await vscode.workspace.openTextDocument(mudFile);
+    const doc3 = await vscode.workspace.openTextDocument(langFile);
+    // Allow async language detection to settle
+    await new Promise((r) => setTimeout(r, 200));
+
+    assert.strictEqual(doc1.languageId, "mdl");
+    assert.strictEqual(doc2.languageId, "mdl");
+    assert.strictEqual(doc3.languageId, "mdl");
+  });
+
+  it("registers MDL commands", async () => {
+    const cmds = await vscode.commands.getCommands(true);
+    assert.ok(cmds.includes("mdl.toggleObjectComment"));
+    assert.ok(cmds.includes("mdl.openManual"));
+    assert.ok(cmds.includes("mdl.lookUpInManual"));
+  });
+
+  it("provides folding ranges for containers, strings, and comments", async () => {
+    const doc = await vscode.workspace.openTextDocument({
+      language: "mdl",
+      content: '<DEFINE FOO ()\n  "line1\nline2"\n  ; c1\n  ; c2\n  1>\n',
+    });
+    const ranges = await vscode.commands.executeCommand<vscode.FoldingRange[]>(
+      "vscode.executeFoldingRangeProvider",
+      doc.uri
+    );
+    assert.ok(ranges && ranges.length >= 3);
+  });
+
+  it("toggles object comments cleanly, supports undo, skips string comments, and refuses incomplete objects", async () => {
+    const doc = await vscode.workspace.openTextDocument({
+      language: "mdl",
+      content: '<DEFINE FOO ()\n  1>\n;"doc"\n',
+    });
+    const editor = await vscode.window.showTextDocument(doc);
+    editor.selection = new vscode.Selection(0, 0, 0, 0);
+
+    await vscode.commands.executeCommand("mdl.toggleObjectComment");
+    assert.strictEqual(doc.getText(), ';<DEFINE FOO ()\n  1>\n;"doc"\n');
+
+    await vscode.commands.executeCommand("mdl.toggleObjectComment");
+    assert.strictEqual(doc.getText(), '<DEFINE FOO ()\n  1>\n;"doc"\n');
+
+    // Undo after commenting
+    await vscode.commands.executeCommand("mdl.toggleObjectComment");
+    await vscode.commands.executeCommand("undo");
+    assert.strictEqual(doc.getText(), '<DEFINE FOO ()\n  1>\n;"doc"\n');
+
+    // String comment line should not toggle
+    editor.selection = new vscode.Selection(2, 0, 2, 0);
+    await vscode.commands.executeCommand("mdl.toggleObjectComment");
+    assert.strictEqual(doc.getText(), '<DEFINE FOO ()\n  1>\n;"doc"\n');
+
+    // Incomplete object refusal
+    const badDoc = await vscode.workspace.openTextDocument({
+      language: "mdl",
+      content: "<DEFINE UNCLOSED ()\n",
+    });
+    const badEditor = await vscode.window.showTextDocument(badDoc);
+    badEditor.selection = new vscode.Selection(0, 0, 0, 0);
+    await vscode.commands.executeCommand("mdl.toggleObjectComment");
+    assert.strictEqual(badDoc.getText(), "<DEFINE UNCLOSED ()\n");
+  });
+
+  it("jumps to matching bracket skipping !\\(", async () => {
+    const doc = await vscode.workspace.openTextDocument({
+      language: "mdl",
+      content: "(A !\\( B)\n",
+    });
+    const editor = await vscode.window.showTextDocument(doc);
+    await new Promise((r) => setTimeout(r, 300));
+    editor.selection = new vscode.Selection(0, 0, 0, 0);
+    await vscode.commands.executeCommand("editor.action.jumpToBracket");
+    assert.strictEqual(editor.selection.active.line, 0);
+    assert.strictEqual(editor.selection.active.character, 8);
+  });
+
+  it("formats on-type indentation and preserves multi-line string contents", async () => {
+    const doc = await vscode.workspace.openTextDocument({
+      language: "mdl",
+      content: '<DEFINE FOO ()\n"hello\nworld">\n',
+    });
+    const edits = await vscode.commands.executeCommand<vscode.TextEdit[]>(
+      "vscode.executeFormatOnTypeProvider",
+      doc.uri,
+      new vscode.Position(1, 0),
+      "\n",
+      { tabSize: 2, insertSpaces: true }
+    );
+    assert.ok(edits && edits.length === 1);
+    assert.strictEqual(edits[0].newText, " ");
+
+    const strEdits = await vscode.commands.executeCommand<vscode.TextEdit[]>(
+      "vscode.executeFormatOnTypeProvider",
+      doc.uri,
+      new vscode.Position(2, 0),
+      "\n",
+      { tabSize: 2, insertSpaces: true }
+    );
+    assert.strictEqual(strEdits?.length ?? 0, 0);
+  });
+});

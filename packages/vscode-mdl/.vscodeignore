@@ -1,0 +1,10 @@
+src/
+test/
+out/
+node_modules/
+**/*.map
+.vscode-test/
+.vscode-test.mjs
+tsconfig.json
+build.mjs
+syntaxes/mdl.tmLanguage.src.json

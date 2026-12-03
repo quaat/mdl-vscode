@@ -5,10 +5,32 @@
   "version": "0.1.0",
   "publisher": "quaat",
   "license": "MIT-0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/quaat/mdl-vscode.git"
+  },
   "engines": {
     "vscode": "^1.90.0"
   },
+  "categories": [
+    "Programming Languages"
+  ],
   "main": "./dist/extension.js",
+  "activationEvents": [
+    "onLanguage:mdl",
+    "onLanguage:racket"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "test": "mocha out/test/*.test.js",
+    "test:integration": "vscode-test"
+  },
   "dependencies": {
     "@mdl-tools/syntax": "0.1.0"
   },
@@ -18,7 +40,8 @@
         "id": "mdl",
         "aliases": ["MDL", "mdl"],
         "extensions": [".mdl", ".mud"],
-        "firstLine": "^#lang\\s+mdl(\\s|$)"
+        "firstLine": "^#lang\\s+mdl(\\s|$)",
+        "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
@@ -31,6 +54,78 @@
           "constant.character.escape.mdl": "string"
         }
       }
-    ]
+    ],
+    "snippets": [
+      {
+        "language": "mdl",
+        "path": "./snippets/mdl.code-snippets"
+      }
+    ],
+    "commands": [
+      {
+        "command": "mdl.toggleObjectComment",
+        "title": "Toggle Object Comment",
+        "category": "MDL"
+      },
+      {
+        "command": "mdl.openManual",
+        "title": "Open MDL Language Manual",
+        "category": "MDL"
+      },
+      {
+        "command": "mdl.lookUpInManual",
+        "title": "Look Up Symbol in MDL Manual",
+        "category": "MDL"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "mdl.toggleObjectComment",
+        "key": "ctrl+/",
+        "mac": "cmd+/",
+        "when": "editorTextFocus && editorLangId == mdl && !editorReadonly"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "mdl.lookUpInManual",
+          "when": "editorLangId == mdl",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "MDL",
+      "properties": {
+        "mdl.maxFileSize": {
+          "type": "number",
+          "default": 4194304,
+          "minimum": 1024,
+          "description": "Maximum file size (in characters) parsed by MDL editor features."
+        },
+        "mdl.indentation.style": {
+          "type": "string",
+          "enum": ["align", "off"],
+          "default": "align",
+          "description": "Indentation style on newline."
+        },
+        "mdl.detectLangLine": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically switch racket/plaintext files starting with #lang mdl to MDL."
+        },
+        "mdl.manual.baseUrl": {
+          "type": "string",
+          "default": "https://mdl-language.readthedocs.io/en/latest/",
+          "description": "Base URL for the MDL Language Manual."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[mdl]": {
+        "editor.formatOnType": true
+      }
+    }
   }
 }

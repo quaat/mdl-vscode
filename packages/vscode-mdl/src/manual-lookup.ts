@@ -1,0 +1,57 @@
+export interface ManualRef {
+  section: string;
+  url: string;
+}
+
+export interface ManualEntry {
+  primary: ManualRef[];
+  secondary: ManualRef[];
+}
+
+export interface ManualIndex {
+  baseUrl: string;
+  entries: Record<string, ManualEntry>;
+}
+
+export interface ResolvedManualTargets {
+  key?: string;
+  primary: ManualRef[];
+  secondary: ManualRef[];
+}
+
+/**
+ * Resolves a token or symbol name against the manual index:
+ * 1. Exact text (e.g. `"AUX"`, `#DECL`, `!-`)
+ * 2. Stripped of leading prefixes (`. , ' ! %`) and `!-` trailers, case-sensitive
+ * 3. Upper-cased stripped name
+ */
+export function resolveManualTargets(
+  rawText: string,
+  index: ManualIndex
+): ResolvedManualTargets {
+  const trimmed = rawText.trim();
+  if (trimmed.length > 0 && index.entries[trimmed]) {
+    const e = index.entries[trimmed];
+    return { key: trimmed, primary: e.primary, secondary: e.secondary };
+  }
+
+  let stripped = trimmed.replace(/^[.,'!%]+/, "");
+  const trailerIdx = stripped.indexOf("!-");
+  if (trailerIdx > 0) {
+    stripped = stripped.slice(0, trailerIdx);
+  }
+  stripped = stripped.replace(/\\(.)/g, "$1");
+
+  if (stripped.length > 0 && index.entries[stripped]) {
+    const e = index.entries[stripped];
+    return { key: stripped, primary: e.primary, secondary: e.secondary };
+  }
+
+  const upper = stripped.toUpperCase();
+  if (upper.length > 0 && index.entries[upper]) {
+    const e = index.entries[upper];
+    return { key: upper, primary: e.primary, secondary: e.secondary };
+  }
+
+  return { primary: [], secondary: [] };
+}

@@ -1,0 +1,6260 @@
+{
+  "source": {
+    "repo": "https://github.com/taradinoc/mdl-docs.git",
+    "commit": "89707367b951ea79bedc71f51ab213886e0f62ce",
+    "file": "docs/appendix-8-name-index.md"
+  },
+  "baseUrl": "https://mdl-language.readthedocs.io/en/latest/",
+  "entries": {
+    "!\"": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "7.6.6",
+          "url": "07-structured-objects/#766-string-the-primtype-and-character-1"
+        }
+      ]
+    },
+    "!$": {
+      "primary": [
+        {
+          "section": "1.2",
+          "url": "01-basic-introduction/#12-typing-1"
+        }
+      ],
+      "secondary": []
+    },
+    "!,": {
+      "primary": [
+        {
+          "section": "7.7.1",
+          "url": "07-structured-objects/#771-representation-1"
+        }
+      ],
+      "secondary": []
+    },
+    "!-": {
+      "primary": [
+        {
+          "section": "15.3",
+          "url": "15-lexical-blocking/#153-read-and-oblists"
+        }
+      ],
+      "secondary": []
+    },
+    "!-#FALSE ()": {
+      "primary": [
+        {
+          "section": "15.7.4",
+          "url": "15-lexical-blocking/#1574-atom"
+        }
+      ],
+      "secondary": []
+    },
+    "!.": {
+      "primary": [
+        {
+          "section": "7.7.1",
+          "url": "07-structured-objects/#771-representation-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "24.1.1",
+          "url": "24-efficiency-and-tastefulness/#2411-example"
+        }
+      ]
+    },
+    "!<": {
+      "primary": [
+        {
+          "section": "7.7.1",
+          "url": "07-structured-objects/#771-representation-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "24.1.1",
+          "url": "24-efficiency-and-tastefulness/#2411-example"
+        }
+      ]
+    },
+    "!>": {
+      "primary": [
+        {
+          "section": "7.7.1",
+          "url": "07-structured-objects/#771-representation-1"
+        }
+      ],
+      "secondary": []
+    },
+    "![": {
+      "primary": [
+        {
+          "section": "7.2.3",
+          "url": "07-structured-objects/#723-uvector-1"
+        }
+      ],
+      "secondary": []
+    },
+    "!\\": {
+      "primary": [
+        {
+          "section": "7.6.6",
+          "url": "07-structured-objects/#766-string-the-primtype-and-character-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.1.2.3",
+          "url": "11-input-output/#11123-princ"
+        }
+      ]
+    },
+    "!]": {
+      "primary": [
+        {
+          "section": "7.2.3",
+          "url": "07-structured-objects/#723-uvector-1"
+        }
+      ],
+      "secondary": []
+    },
+    "\"": {
+      "primary": [
+        {
+          "section": "7.2.4",
+          "url": "07-structured-objects/#724-string-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.6.3.1",
+          "url": "02-read-evaluate-print/#2631-non-pnames"
+        },
+        {
+          "section": "11.1.2.3",
+          "url": "11-input-output/#11123-princ"
+        }
+      ]
+    },
+    "\">\"": {
+      "primary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ],
+      "secondary": []
+    },
+    "\"ACT\"": {
+      "primary": [
+        {
+          "section": "9.8",
+          "url": "09-functions/#98-activation-name-act-again-and-return-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.9",
+          "url": "09-functions/#99-argument-list-summary"
+        }
+      ]
+    },
+    "\"ARGS\"": {
+      "primary": [
+        {
+          "section": "9.5",
+          "url": "09-functions/#95-args"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.9",
+          "url": "09-functions/#99-argument-list-summary"
+        }
+      ]
+    },
+    "\"AUX\"": {
+      "primary": [
+        {
+          "section": "9.3",
+          "url": "09-functions/#93-aux-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.9",
+          "url": "09-functions/#99-argument-list-summary"
+        },
+        {
+          "section": "11.2.7",
+          "url": "11-input-output/#1127-inchan-and-outchan"
+        },
+        {
+          "section": "11.3",
+          "url": "11-input-output/#113-end-of-file-routine"
+        }
+      ]
+    },
+    "\"BIND\"": {
+      "primary": [
+        {
+          "section": "9.7",
+          "url": "09-functions/#97-eval-and-bind"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.9",
+          "url": "09-functions/#99-argument-list-summary"
+        }
+      ]
+    },
+    "\"BLOCKED\"": {
+      "primary": [
+        {
+          "section": "21.8.7",
+          "url": "21-interrupts/#2187-blocked"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "21.7.1",
+          "url": "21-interrupts/#2171-interrupt-processing"
+        }
+      ]
+    },
+    "\"CALL\"": {
+      "primary": [
+        {
+          "section": "9.6",
+          "url": "09-functions/#96-call"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.9",
+          "url": "09-functions/#99-argument-list-summary"
+        }
+      ]
+    },
+    "\"CHAR\"": {
+      "primary": [
+        {
+          "section": "21.8",
+          "url": "21-interrupts/#218-specific-interrupts"
+        }
+      ],
+      "secondary": []
+    },
+    "\"CLOCK\"": {
+      "primary": [
+        {
+          "section": "21.8.6",
+          "url": "21-interrupts/#2186-clock"
+        }
+      ],
+      "secondary": []
+    },
+    "\"DIVERT-AGC\"": {
+      "primary": [
+        {
+          "section": "21.8.5",
+          "url": "21-interrupts/#2185-divert-agc"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "22.4",
+          "url": "22-storage-management/#224-garbage-collection-details"
+        }
+      ]
+    },
+    "\"DSK\"": {
+      "primary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.6.1",
+          "url": "11-input-output/#1161-save"
+        }
+      ]
+    },
+    "\"ERROR\"": {
+      "primary": [
+        {
+          "section": "21.8.11",
+          "url": "21-interrupts/#21811-error"
+        }
+      ],
+      "secondary": []
+    },
+    "\"EXTRA\"": {
+      "primary": [
+        {
+          "section": "9.3",
+          "url": "09-functions/#93-aux-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.9",
+          "url": "09-functions/#99-argument-list-summary"
+        }
+      ]
+    },
+    "\"GC\"": {
+      "primary": [
+        {
+          "section": "21.8.4",
+          "url": "21-interrupts/#2184-gc"
+        }
+      ],
+      "secondary": []
+    },
+    "\"ILOPR\"": {
+      "primary": [
+        {
+          "section": "21.8.15",
+          "url": "21-interrupts/#21815-dangerous-interrupts"
+        }
+      ],
+      "secondary": []
+    },
+    "\"INFERIOR\"": {
+      "primary": [
+        {
+          "section": "21.8.13",
+          "url": "21-interrupts/#21813-inferior"
+        }
+      ],
+      "secondary": []
+    },
+    "\"INPUT\"": {
+      "primary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ],
+      "secondary": []
+    },
+    "\"INT\"": {
+      "primary": [
+        {
+          "section": "11.9",
+          "url": "11-input-output/#119-internal-channels"
+        }
+      ],
+      "secondary": []
+    },
+    "\"IOC\"": {
+      "primary": [
+        {
+          "section": "21.8.15",
+          "url": "21-interrupts/#21815-dangerous-interrupts"
+        }
+      ],
+      "secondary": []
+    },
+    "\"IPC\"": {
+      "primary": [
+        {
+          "section": "23.4.2",
+          "url": "23-mdl-as-a-system-process/#2342-the-ipc-interrupt"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "21.8.12",
+          "url": "21-interrupts/#21812-ipc"
+        }
+      ]
+    },
+    "\"MPV\"": {
+      "primary": [
+        {
+          "section": "21.8.15",
+          "url": "21-interrupts/#21815-dangerous-interrupts"
+        }
+      ],
+      "secondary": []
+    },
+    "\"MUD\"": {
+      "primary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ],
+      "secondary": []
+    },
+    "\"MUDDLE\"": {
+      "primary": [
+        {
+          "section": "11.6.1",
+          "url": "11-input-output/#1161-save"
+        }
+      ],
+      "secondary": []
+    },
+    "\"NAME\"": {
+      "primary": [
+        {
+          "section": "9.8",
+          "url": "09-functions/#98-activation-name-act-again-and-return-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.9",
+          "url": "09-functions/#99-argument-list-summary"
+        }
+      ]
+    },
+    "\"NET\"": {
+      "primary": [
+        {
+          "section": "11.10",
+          "url": "11-input-output/#1110-the-net-device-the-arpa-network"
+        }
+      ],
+      "secondary": []
+    },
+    "\"OPT\"": {
+      "primary": [
+        {
+          "section": "9.1",
+          "url": "09-functions/#91-optional-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.9",
+          "url": "09-functions/#99-argument-list-summary"
+        },
+        {
+          "section": "14.9",
+          "url": "14-data-type-declarations/#149-the-rsubr-decl"
+        }
+      ]
+    },
+    "\"OPTIONAL\"": {
+      "primary": [
+        {
+          "section": "9.1",
+          "url": "09-functions/#91-optional-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.3",
+          "url": "09-functions/#93-aux-1"
+        },
+        {
+          "section": "9.9",
+          "url": "09-functions/#99-argument-list-summary"
+        },
+        {
+          "section": "14.9",
+          "url": "14-data-type-declarations/#149-the-rsubr-decl"
+        }
+      ]
+    },
+    "\"PARITY\"": {
+      "primary": [
+        {
+          "section": "21.8.15",
+          "url": "21-interrupts/#21815-dangerous-interrupts"
+        }
+      ],
+      "secondary": []
+    },
+    "\"PRINT\"": {
+      "primary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ],
+      "secondary": []
+    },
+    "\"PRINTB\"": {
+      "primary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ],
+      "secondary": []
+    },
+    "\"PRINTO*": {
+      "primary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ],
+      "secondary": []
+    },
+    "\"PURE\"": {
+      "primary": [
+        {
+          "section": "21.8.15",
+          "url": "21-interrupts/#21815-dangerous-interrupts"
+        }
+      ],
+      "secondary": []
+    },
+    "\"QUOTE\"": {
+      "primary": [
+        {
+          "section": "14.9",
+          "url": "14-data-type-declarations/#149-the-rsubr-decl"
+        }
+      ],
+      "secondary": []
+    },
+    "\"READ\"": {
+      "primary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "21.8.9",
+          "url": "21-interrupts/#2189-read-and-write"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.3",
+          "url": "11-input-output/#113-end-of-file-routine"
+        },
+        {
+          "section": "21.8.1",
+          "url": "21-interrupts/#2181-char-received"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#appendix-1-a-look-inside"
+        }
+      ]
+    },
+    "\"READB\"": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ]
+    },
+    "\"REALT\"": {
+      "primary": [
+        {
+          "section": "21.8.14",
+          "url": "21-interrupts/#21814-runt-and-realt"
+        }
+      ],
+      "secondary": []
+    },
+    "\"RUNT\"": {
+      "primary": [
+        {
+          "section": "21.8.14",
+          "url": "21-interrupts/#21814-runt-and-realt"
+        }
+      ],
+      "secondary": []
+    },
+    "\"SAVE\"": {
+      "primary": [
+        {
+          "section": "11.6.1",
+          "url": "11-input-output/#1161-save"
+        }
+      ],
+      "secondary": []
+    },
+    "\"STY\"": {
+      "primary": [
+        {
+          "section": "11.8",
+          "url": "11-input-output/#118-terminal-channels"
+        }
+      ],
+      "secondary": []
+    },
+    "\"SYSDOWN\"": {
+      "primary": [
+        {
+          "section": "21.8.10",
+          "url": "21-interrupts/#21810-sysdown"
+        }
+      ],
+      "secondary": []
+    },
+    "\"TUPLE\"": {
+      "primary": [
+        {
+          "section": "9.2.1",
+          "url": "09-functions/#921-tuple-and-tuple-the-type-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.9",
+          "url": "09-functions/#99-argument-list-summary"
+        },
+        {
+          "section": "11.3",
+          "url": "11-input-output/#113-end-of-file-routine"
+        },
+        {
+          "section": "14.9",
+          "url": "14-data-type-declarations/#149-the-rsubr-decl"
+        }
+      ]
+    },
+    "\"UNBLOCKED\"": {
+      "primary": [
+        {
+          "section": "21.8.8",
+          "url": "21-interrupts/#2188-unblocked"
+        }
+      ],
+      "secondary": []
+    },
+    "\"VALUE\"": {
+      "primary": [
+        {
+          "section": "14.9",
+          "url": "14-data-type-declarations/#149-the-rsubr-decl"
+        }
+      ],
+      "secondary": []
+    },
+    "\"WRITE\"": {
+      "primary": [
+        {
+          "section": "21.8.9",
+          "url": "21-interrupts/#2189-read-and-write"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#appendix-1-a-look-inside"
+        }
+      ]
+    },
+    "#": {
+      "primary": [
+        {
+          "section": "6.2",
+          "url": "06-data-types/#62-printed-representation-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.6.3.1",
+          "url": "02-read-evaluate-print/#2631-non-pnames"
+        },
+        {
+          "section": "6.3.4",
+          "url": "06-data-types/#634-chtype-1"
+        },
+        {
+          "section": "11.1.2.3",
+          "url": "11-input-output/#11123-princ"
+        }
+      ]
+    },
+    "$": {
+      "primary": [
+        {
+          "section": "Notation",
+          "url": "00-front-matter/#notation"
+        },
+        {
+          "section": "1.2",
+          "url": "01-basic-introduction/#12-typing-1"
+        },
+        {
+          "section": "21.8.1",
+          "url": "21-interrupts/#2181-char-received"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.1.1",
+          "url": "11-input-output/#1111-input"
+        },
+        {
+          "section": "11.8.3",
+          "url": "11-input-output/#1183-tyi"
+        },
+        {
+          "section": "21.8.8",
+          "url": "21-interrupts/#2188-unblocked"
+        }
+      ]
+    },
+    "%": {
+      "primary": [
+        {
+          "section": "17.1.1",
+          "url": "17-macro-operations/#1711--and-"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.6.3.1",
+          "url": "02-read-evaluate-print/#2631-non-pnames"
+        }
+      ]
+    },
+    "%%": {
+      "primary": [
+        {
+          "section": "17.1.1",
+          "url": "17-macro-operations/#1711--and-"
+        }
+      ],
+      "secondary": []
+    },
+    "'": {
+      "primary": [
+        {
+          "section": "7.5.2",
+          "url": "07-structured-objects/#752-quote-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.6.3.1",
+          "url": "02-read-evaluate-print/#2631-non-pnames"
+        }
+      ]
+    },
+    "(": {
+      "primary": [
+        {
+          "section": "7.2.1",
+          "url": "07-structured-objects/#721-list-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.6.3.1",
+          "url": "02-read-evaluate-print/#2631-non-pnames"
+        }
+      ]
+    },
+    ")": {
+      "primary": [
+        {
+          "section": "7.2.1",
+          "url": "07-structured-objects/#721-list-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.6.3.1",
+          "url": "02-read-evaluate-print/#2631-non-pnames"
+        }
+      ]
+    },
+    "*": {
+      "primary": [
+        {
+          "section": "2.6.1",
+          "url": "02-read-evaluate-print/#261-read-and-fixed-point-numbers"
+        },
+        {
+          "section": "3.4",
+          "url": "03-built-in-functions/#34-examples--and-fix-arithmetic-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "16.9",
+          "url": "16-errors-frames-etc/#169-overflow"
+        },
+        {
+          "section": "18.1",
+          "url": "18-machine-words-and-bits/#181-words"
+        }
+      ]
+    },
+    "+": {
+      "primary": [
+        {
+          "section": "3.4",
+          "url": "03-built-in-functions/#34-examples--and-fix-arithmetic-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "16.9",
+          "url": "16-errors-frames-etc/#169-overflow"
+        }
+      ]
+    },
+    ",": {
+      "primary": [
+        {
+          "section": "4.2.2",
+          "url": "04-values-of-atoms/#422-gval-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.6.3.1",
+          "url": "02-read-evaluate-print/#2631-non-pnames"
+        }
+      ]
+    },
+    "-": {
+      "primary": [
+        {
+          "section": "3.4",
+          "url": "03-built-in-functions/#34-examples--and-fix-arithmetic-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "16.9",
+          "url": "16-errors-frames-etc/#169-overflow"
+        }
+      ]
+    },
+    ".": {
+      "primary": [
+        {
+          "section": "2.6.1",
+          "url": "02-read-evaluate-print/#261-read-and-fixed-point-numbers"
+        },
+        {
+          "section": "4.3.2",
+          "url": "04-values-of-atoms/#432-lval-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.6.3.1",
+          "url": "02-read-evaluate-print/#2631-non-pnames"
+        }
+      ]
+    },
+    "/": {
+      "primary": [
+        {
+          "section": "3.4",
+          "url": "03-built-in-functions/#34-examples--and-fix-arithmetic-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "16.9",
+          "url": "16-errors-frames-etc/#169-overflow"
+        }
+      ]
+    },
+    "0?": {
+      "primary": [
+        {
+          "section": "8.2.1",
+          "url": "08-truth/#821-arithmetic-1"
+        }
+      ],
+      "secondary": []
+    },
+    "1?": {
+      "primary": [
+        {
+          "section": "8.2.1",
+          "url": "08-truth/#821-arithmetic-1"
+        }
+      ],
+      "secondary": []
+    },
+    "1STEP": {
+      "primary": [
+        {
+          "section": "20.7.6",
+          "url": "20-coroutines/#2076-1step"
+        }
+      ],
+      "secondary": []
+    },
+    ";": {
+      "primary": [
+        {
+          "section": "5.5",
+          "url": "05-simple-functions/#55-examples-comments-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.6.3.1",
+          "url": "02-read-evaluate-print/#2631-non-pnames"
+        }
+      ]
+    },
+    "<": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "2.6.3.1",
+          "url": "02-read-evaluate-print/#2631-non-pnames"
+        }
+      ]
+    },
+    "==?": {
+      "primary": [
+        {
+          "section": "8.2.2",
+          "url": "08-truth/#822-equality-and-membership-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#appendix-1-a-look-inside"
+        }
+      ]
+    },
+    "=?": {
+      "primary": [
+        {
+          "section": "8.2.2",
+          "url": "08-truth/#822-equality-and-membership-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "10.2.3",
+          "url": "10-looping/#1023-examples-1"
+        }
+      ]
+    },
+    ">": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "2.6.3.1",
+          "url": "02-read-evaluate-print/#2631-non-pnames"
+        }
+      ]
+    },
+    "ABS": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "3.4",
+          "url": "03-built-in-functions/#34-examples--and-fix-arithmetic-1"
+        }
+      ]
+    },
+    "ACCESS": {
+      "primary": [
+        {
+          "section": "11.7.4",
+          "url": "11-input-output/#1174-access"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ]
+    },
+    "ACTIVATE-CHARS": {
+      "primary": [
+        {
+          "section": "21.8.1",
+          "url": "21-interrupts/#2181-char-received"
+        }
+      ],
+      "secondary": []
+    },
+    "ACTIVATION": {
+      "primary": [
+        {
+          "section": "9.8",
+          "url": "09-functions/#98-activation-name-act-again-and-return-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "16.5",
+          "url": "16-errors-frames-etc/#165-retry"
+        },
+        {
+          "section": "21.7.3",
+          "url": "21-interrupts/#2173-dismiss"
+        },
+        {
+          "section": "22.1.1",
+          "url": "22-storage-management/#2211-stacks-and-other-internal-vectors"
+        },
+        {
+          "section": "24.1",
+          "url": "24-efficiency-and-tastefulness/#241-efficiency"
+        }
+      ]
+    },
+    "AGAIN": {
+      "primary": [
+        {
+          "section": "9.8",
+          "url": "09-functions/#98-activation-name-act-again-and-return-1"
+        },
+        {
+          "section": "10.1.2",
+          "url": "10-looping/#1012-again-and-return-in-prog-and-repeat-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "16.5",
+          "url": "16-errors-frames-etc/#165-retry"
+        },
+        {
+          "section": "20.8",
+          "url": "20-coroutines/#208-sneakiness-with-processes"
+        }
+      ]
+    },
+    "AGC-FLAG": {
+      "primary": [
+        {
+          "section": "21.8.5",
+          "url": "21-interrupts/#2185-divert-agc"
+        }
+      ],
+      "secondary": []
+    },
+    "ALLTYPES": {
+      "primary": [
+        {
+          "section": "6.4.1",
+          "url": "06-data-types/#641-alltypes"
+        }
+      ],
+      "secondary": []
+    },
+    "AND": {
+      "primary": [
+        {
+          "section": "8.2.3",
+          "url": "08-truth/#823-boolean-operators-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "8.4.1",
+          "url": "08-truth/#841-and-and-or-as-short-conds"
+        },
+        {
+          "section": "21.8.1",
+          "url": "21-interrupts/#2181-char-received"
+        }
+      ]
+    },
+    "AND?": {
+      "primary": [
+        {
+          "section": "8.2.3",
+          "url": "08-truth/#823-boolean-operators-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "10.2.3",
+          "url": "10-looping/#1023-examples-1"
+        }
+      ]
+    },
+    "ANDB": {
+      "primary": [
+        {
+          "section": "18.5",
+          "url": "18-machine-words-and-bits/#185-bitwise-boolean-operations"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "7.6.7",
+          "url": "07-structured-objects/#767-bytes"
+        }
+      ]
+    },
+    "ANY": {
+      "primary": [
+        {
+          "section": "14.1",
+          "url": "14-data-type-declarations/#141-patterns"
+        }
+      ],
+      "secondary": []
+    },
+    "APPLICABLE": {
+      "primary": [
+        {
+          "section": "14.1",
+          "url": "14-data-type-declarations/#141-patterns"
+        }
+      ],
+      "secondary": []
+    },
+    "APPLICABLE?": {
+      "primary": [
+        {
+          "section": "8.2.4",
+          "url": "08-truth/#824-object-properties-1"
+        }
+      ],
+      "secondary": []
+    },
+    "APPLY": {
+      "primary": [
+        {
+          "section": "9.10",
+          "url": "09-functions/#910-apply-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "6.4.4",
+          "url": "06-data-types/#644-printtype-evaltype-and-applytype"
+        }
+      ]
+    },
+    "APPLYTYPE": {
+      "primary": [
+        {
+          "section": "6.4.4",
+          "url": "06-data-types/#644-printtype-evaltype-and-applytype"
+        }
+      ],
+      "secondary": []
+    },
+    "ARGS": {
+      "primary": [
+        {
+          "section": "16.3.1",
+          "url": "16-errors-frames-etc/#1631-args"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "20.8",
+          "url": "20-coroutines/#208-sneakiness-with-processes"
+        }
+      ]
+    },
+    "ASCII": {
+      "primary": [
+        {
+          "section": "7.6.6.1",
+          "url": "07-structured-objects/#7661-ascii-1"
+        }
+      ],
+      "secondary": []
+    },
+    "ASOC": {
+      "primary": [
+        {
+          "section": "13.4",
+          "url": "13-association-properties/#134-examining-associations"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "20.1",
+          "url": "20-coroutines/#201-process-the-type"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#basic-data-structures"
+        }
+      ]
+    },
+    "ASSIGNED?": {
+      "primary": [
+        {
+          "section": "9.1",
+          "url": "09-functions/#91-optional-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "8.4.1",
+          "url": "08-truth/#841-and-and-or-as-short-conds"
+        },
+        {
+          "section": "20.8",
+          "url": "20-coroutines/#208-sneakiness-with-processes"
+        },
+        {
+          "section": "21.8.9",
+          "url": "21-interrupts/#2189-read-and-write"
+        }
+      ]
+    },
+    "ASSOCIATIONS": {
+      "primary": [
+        {
+          "section": "13.4",
+          "url": "13-association-properties/#134-examining-associations"
+        }
+      ],
+      "secondary": []
+    },
+    "AT": {
+      "primary": [
+        {
+          "section": "12.1.3",
+          "url": "12-locatives/#1213-at"
+        }
+      ],
+      "secondary": []
+    },
+    "ATAN": {
+      "primary": [
+        {
+          "section": "5.5",
+          "url": "05-simple-functions/#55-examples-comments-1"
+        }
+      ],
+      "secondary": []
+    },
+    "ATOM": {
+      "primary": [
+        {
+          "section": "15.7.4",
+          "url": "15-lexical-blocking/#1574-atom"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.5",
+          "url": "02-read-evaluate-print/#25-example-type-atom-pname-1"
+        },
+        {
+          "section": "11.1.2.3",
+          "url": "11-input-output/#11123-princ"
+        },
+        {
+          "section": "22.3",
+          "url": "22-storage-management/#223-other-storage"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#basic-data-structures"
+        }
+      ]
+    },
+    "AVALUE": {
+      "primary": [
+        {
+          "section": "13.4",
+          "url": "13-association-properties/#134-examining-associations"
+        }
+      ],
+      "secondary": []
+    },
+    "BACK": {
+      "primary": [
+        {
+          "section": "7.6.2.1",
+          "url": "07-structured-objects/#7621-back-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#basic-data-structures"
+        }
+      ]
+    },
+    "BINARY": {
+      "primary": [
+        {
+          "section": "19.8",
+          "url": "19-compiled-programs/#198-rsubrs-in-files"
+        }
+      ],
+      "secondary": []
+    },
+    "BIND": {
+      "primary": [
+        {
+          "section": "10.1.2",
+          "url": "10-looping/#1012-again-and-return-in-prog-and-repeat-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.8",
+          "url": "09-functions/#98-activation-name-act-again-and-return-1"
+        }
+      ]
+    },
+    "BITS": {
+      "primary": [
+        {
+          "section": "18.2",
+          "url": "18-machine-words-and-bits/#182-bits"
+        }
+      ],
+      "secondary": []
+    },
+    "BLOAT": {
+      "primary": [
+        {
+          "section": "22.6",
+          "url": "22-storage-management/#226-bloat"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "21.8.4",
+          "url": "21-interrupts/#2184-gc"
+        }
+      ]
+    },
+    "BLOAT-STAT": {
+      "primary": [
+        {
+          "section": "22.7",
+          "url": "22-storage-management/#227-bloat-stat"
+        }
+      ],
+      "secondary": []
+    },
+    "BLOCK": {
+      "primary": [
+        {
+          "section": "15.6",
+          "url": "15-lexical-blocking/#156-block-and-endblock"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "15.8",
+          "url": "15-lexical-blocking/#158-example-another-solution-to-the-inc-problem"
+        }
+      ]
+    },
+    "BLOCKED": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "20.2",
+          "url": "20-coroutines/#202-state-of-a-process"
+        }
+      ]
+    },
+    "BOUND?": {
+      "primary": [
+        {
+          "section": "9.1",
+          "url": "09-functions/#91-optional-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "20.8",
+          "url": "20-coroutines/#208-sneakiness-with-processes"
+        },
+        {
+          "section": "21.8.9",
+          "url": "21-interrupts/#2189-read-and-write"
+        }
+      ]
+    },
+    "BREAK-SEQ": {
+      "primary": [
+        {
+          "section": "20.7.1",
+          "url": "20-coroutines/#2071-break-seq"
+        }
+      ],
+      "secondary": []
+    },
+    "BREAKER": {
+      "primary": [
+        {
+          "section": "20.7.1",
+          "url": "20-coroutines/#2071-break-seq"
+        }
+      ],
+      "secondary": []
+    },
+    "BUFOUT": {
+      "primary": [
+        {
+          "section": "11.7.8",
+          "url": "11-input-output/#1178-bufout"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "11.10.3",
+          "url": "11-input-output/#11103-nets"
+        }
+      ]
+    },
+    "BYTE-SIZE": {
+      "primary": [
+        {
+          "section": "7.6.7",
+          "url": "07-structured-objects/#767-bytes"
+        }
+      ],
+      "secondary": []
+    },
+    "BYTES": {
+      "primary": [
+        {
+          "section": "7.2.5",
+          "url": "07-structured-objects/#725-bytes"
+        },
+        {
+          "section": "7.6.7",
+          "url": "07-structured-objects/#767-bytes"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#appendix-1-a-look-inside"
+        }
+      ]
+    },
+    "CALLER": {
+      "primary": [
+        {
+          "section": "19.3",
+          "url": "19-compiled-programs/#193-rsubr-linking"
+        }
+      ],
+      "secondary": []
+    },
+    "CHANLIST": {
+      "primary": [
+        {
+          "section": "11.2.6",
+          "url": "11-input-output/#1126-chanlist"
+        }
+      ],
+      "secondary": []
+    },
+    "CHANNEL": {
+      "primary": [
+        {
+          "section": "11.2",
+          "url": "11-input-output/#112-channel-the-type"
+        },
+        {
+          "section": "11.2.3",
+          "url": "11-input-output/#1123-channel-the-subr"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "7.6.6.4",
+          "url": "07-structured-objects/#7664-unparse-1"
+        },
+        {
+          "section": "11.2.6",
+          "url": "11-input-output/#1126-chanlist"
+        },
+        {
+          "section": "11.2.8",
+          "url": "11-input-output/#1128-contents-of-channels"
+        },
+        {
+          "section": "13.3",
+          "url": "13-association-properties/#133-examples-of-association"
+        }
+      ]
+    },
+    "CHARACTER": {
+      "primary": [
+        {
+          "section": "7.6.6",
+          "url": "07-structured-objects/#766-string-the-primtype-and-character-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.1.2.3",
+          "url": "11-input-output/#11123-princ"
+        },
+        {
+          "section": "17.1.3.1",
+          "url": "17-macro-operations/#17131-read-finally"
+        }
+      ]
+    },
+    "CHTYPE": {
+      "primary": [
+        {
+          "section": "6.3.4",
+          "url": "06-data-types/#634-chtype-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#appendix-1-a-look-inside"
+        }
+      ]
+    },
+    "CHUTYPE": {
+      "primary": [
+        {
+          "section": "7.6.5.2",
+          "url": "07-structured-objects/#7652-chutype-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#basic-data-structures"
+        }
+      ]
+    },
+    "CLOSE": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "11.2.5",
+          "url": "11-input-output/#1125-close"
+        }
+      ]
+    },
+    "CLOSURE": {
+      "primary": [
+        {
+          "section": "9.11",
+          "url": "09-functions/#911-closure"
+        }
+      ],
+      "secondary": []
+    },
+    "CODE": {
+      "primary": [
+        {
+          "section": "19.4",
+          "url": "19-compiled-programs/#194-pure-and-impure-code"
+        }
+      ],
+      "secondary": []
+    },
+    "COMMENT": {
+      "primary": [
+        {
+          "section": "13.3",
+          "url": "13-association-properties/#133-examples-of-association"
+        }
+      ],
+      "secondary": []
+    },
+    "COND": {
+      "primary": [
+        {
+          "section": "8.3",
+          "url": "08-truth/#83-cond-1"
+        }
+      ],
+      "secondary": []
+    },
+    "CONS": {
+      "primary": [
+        {
+          "section": "7.6.1.2",
+          "url": "07-structured-objects/#7612-cons"
+        }
+      ],
+      "secondary": []
+    },
+    "COS": {
+      "primary": [
+        {
+          "section": "5.5",
+          "url": "05-simple-functions/#55-examples-comments-1"
+        }
+      ],
+      "secondary": []
+    },
+    "CRLF": {
+      "primary": [
+        {
+          "section": "11.1.2.5",
+          "url": "11-input-output/#11125-crlf"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ]
+    },
+    "DEAD": {
+      "primary": [
+        {
+          "section": "20.2",
+          "url": "20-coroutines/#202-state-of-a-process"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "20.3",
+          "url": "20-coroutines/#203-process-the-subr"
+        }
+      ]
+    },
+    "DECL": {
+      "primary": [
+        {
+          "section": "Chapter 14",
+          "url": "14-data-type-declarations/#chapter-14-data-type-declarations"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#variable-bindings"
+        }
+      ]
+    },
+    "DECL-CHECK": {
+      "primary": [
+        {
+          "section": "14.7.1",
+          "url": "14-data-type-declarations/#1471-decl-check"
+        }
+      ],
+      "secondary": []
+    },
+    "DECL?": {
+      "primary": [
+        {
+          "section": "14.7.4",
+          "url": "14-data-type-declarations/#1474-decl"
+        }
+      ],
+      "secondary": []
+    },
+    "DEFAULT": {
+      "primary": [
+        {
+          "section": "15.5",
+          "url": "15-lexical-blocking/#155-initial-state"
+        }
+      ],
+      "secondary": []
+    },
+    "DEFINE": {
+      "primary": [
+        {
+          "section": "5.4",
+          "url": "05-simple-functions/#54-defining-functions-function-and-define-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "16.2",
+          "url": "16-errors-frames-etc/#162-error"
+        }
+      ]
+    },
+    "DEFMAC": {
+      "primary": [
+        {
+          "section": "17.2.1",
+          "url": "17-macro-operations/#1721-defmac-and-expand"
+        }
+      ],
+      "secondary": []
+    },
+    "DEMSIG": {
+      "primary": [
+        {
+          "section": "23.4.5",
+          "url": "23-mdl-as-a-system-process/#2345-demsig"
+        }
+      ],
+      "secondary": []
+    },
+    "DEV": {
+      "primary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 5",
+          "url": "appendix-5-initial-settings/#appendix-5-initial-settings"
+        }
+      ]
+    },
+    "DISABLE": {
+      "primary": [
+        {
+          "section": "21.6",
+          "url": "21-interrupts/#216-other-subrs"
+        }
+      ],
+      "secondary": []
+    },
+    "DISMISS": {
+      "primary": [
+        {
+          "section": "20.7.6",
+          "url": "20-coroutines/#2076-1step"
+        },
+        {
+          "section": "21.3",
+          "url": "21-interrupts/#213-handler-the-subr"
+        },
+        {
+          "section": "21.7.3",
+          "url": "21-interrupts/#2173-dismiss"
+        }
+      ],
+      "secondary": []
+    },
+    "ECHOPAIR": {
+      "primary": [
+        {
+          "section": "11.8.1",
+          "url": "11-input-output/#1181-echopair"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "16.1",
+          "url": "16-errors-frames-etc/#161-listen"
+        }
+      ]
+    },
+    "EMPTY?": {
+      "primary": [
+        {
+          "section": "8.2.4",
+          "url": "08-truth/#824-object-properties-1"
+        }
+      ],
+      "secondary": []
+    },
+    "ENABLE": {
+      "primary": [
+        {
+          "section": "21.6",
+          "url": "21-interrupts/#216-other-subrs"
+        }
+      ],
+      "secondary": []
+    },
+    "ENDBLOCK": {
+      "primary": [
+        {
+          "section": "15.6",
+          "url": "15-lexical-blocking/#156-block-and-endblock"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "15.8",
+          "url": "15-lexical-blocking/#158-example-another-solution-to-the-inc-problem"
+        }
+      ]
+    },
+    "ENTRY-LOC": {
+      "primary": [
+        {
+          "section": "19.7",
+          "url": "19-compiled-programs/#197-rsubr-entry"
+        }
+      ],
+      "secondary": []
+    },
+    "ENVIRONMENT": {
+      "primary": [
+        {
+          "section": "9.7",
+          "url": "09-functions/#97-eval-and-bind"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "5.3",
+          "url": "05-simple-functions/#53-application-of-functions-binding-1"
+        },
+        {
+          "section": "9.7.1",
+          "url": "09-functions/#971-local-values-versus-environments"
+        }
+      ]
+    },
+    "EQVB": {
+      "primary": [
+        {
+          "section": "18.5",
+          "url": "18-machine-words-and-bits/#185-bitwise-boolean-operations"
+        }
+      ],
+      "secondary": []
+    },
+    "ERRET": {
+      "primary": [
+        {
+          "section": "16.4",
+          "url": "16-errors-frames-etc/#164-erret"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "1.4",
+          "url": "01-basic-introduction/#14-errors-simple-considerations-1"
+        },
+        {
+          "section": "20.8",
+          "url": "20-coroutines/#208-sneakiness-with-processes"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#the-control-stack"
+        }
+      ]
+    },
+    "ERROR": {
+      "primary": [
+        {
+          "section": "16.2",
+          "url": "16-errors-frames-etc/#162-error"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "1.4",
+          "url": "01-basic-introduction/#14-errors-simple-considerations-1"
+        },
+        {
+          "section": "21.7.2",
+          "url": "21-interrupts/#2172-int-level"
+        },
+        {
+          "section": "24.1.1",
+          "url": "24-efficiency-and-tastefulness/#2411-example"
+        }
+      ]
+    },
+    "ERRORS": {
+      "primary": [
+        {
+          "section": "15.5",
+          "url": "15-lexical-blocking/#155-initial-state"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "16.2",
+          "url": "16-errors-frames-etc/#162-error"
+        },
+        {
+          "section": "24.1.1",
+          "url": "24-efficiency-and-tastefulness/#2411-example"
+        }
+      ]
+    },
+    "EVAL": {
+      "primary": [
+        {
+          "section": "2.1",
+          "url": "02-read-evaluate-print/#21-general-1"
+        },
+        {
+          "section": "9.7",
+          "url": "09-functions/#97-eval-and-bind"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "6.4.4",
+          "url": "06-data-types/#644-printtype-evaltype-and-applytype"
+        },
+        {
+          "section": "20.7.6",
+          "url": "20-coroutines/#2076-1step"
+        }
+      ]
+    },
+    "EVALTYPE": {
+      "primary": [
+        {
+          "section": "6.4.4",
+          "url": "06-data-types/#644-printtype-evaltype-and-applytype"
+        }
+      ],
+      "secondary": []
+    },
+    "EVENT": {
+      "primary": [
+        {
+          "section": "21.2",
+          "url": "21-interrupts/#212-event"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "21.4",
+          "url": "21-interrupts/#214-off"
+        },
+        {
+          "section": "21.5.1",
+          "url": "21-interrupts/#2151-iheader"
+        }
+      ]
+    },
+    "EVLIN": {
+      "primary": [
+        {
+          "section": "20.7.6",
+          "url": "20-coroutines/#2076-1step"
+        }
+      ],
+      "secondary": []
+    },
+    "EVLOUT": {
+      "primary": [
+        {
+          "section": "20.7.6",
+          "url": "20-coroutines/#2076-1step"
+        }
+      ],
+      "secondary": []
+    },
+    "EXP": {
+      "primary": [
+        {
+          "section": "5.5",
+          "url": "05-simple-functions/#55-examples-comments-1"
+        }
+      ],
+      "secondary": []
+    },
+    "EXPAND": {
+      "primary": [
+        {
+          "section": "17.2.1",
+          "url": "17-macro-operations/#1721-defmac-and-expand"
+        }
+      ],
+      "secondary": []
+    },
+    "FALSE": {
+      "primary": [
+        {
+          "section": "8.1",
+          "url": "08-truth/#81-truth-values-1"
+        }
+      ],
+      "secondary": []
+    },
+    "FBIN": {
+      "primary": [
+        {
+          "section": "19.8",
+          "url": "19-compiled-programs/#198-rsubrs-in-files"
+        }
+      ],
+      "secondary": []
+    },
+    "FILE-EXISTS?": {
+      "primary": [
+        {
+          "section": "11.2.4",
+          "url": "11-input-output/#1124-file-exists"
+        }
+      ],
+      "secondary": []
+    },
+    "FILE-LENGTH": {
+      "primary": [
+        {
+          "section": "11.7.5",
+          "url": "11-input-output/#1175-file-length"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ]
+    },
+    "FILECOPY": {
+      "primary": [
+        {
+          "section": "11.7.6",
+          "url": "11-input-output/#1176-filecopy"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ]
+    },
+    "FIX": {
+      "primary": [
+        {
+          "section": "2.6.1",
+          "url": "02-read-evaluate-print/#261-read-and-fixed-point-numbers"
+        },
+        {
+          "section": "3.4",
+          "url": "03-built-in-functions/#34-examples--and-fix-arithmetic-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.3",
+          "url": "02-read-evaluate-print/#23-example-type-fix-1"
+        },
+        {
+          "section": "2.6.2",
+          "url": "02-read-evaluate-print/#262-read-and-print-versus-floating-point-numbers"
+        },
+        {
+          "section": "7.1.6",
+          "url": "07-structured-objects/#716-applying-a-fix-1"
+        },
+        {
+          "section": "14.8",
+          "url": "14-data-type-declarations/#148-offset"
+        }
+      ]
+    },
+    "FLATSIZE": {
+      "primary": [
+        {
+          "section": "11.1.2.6",
+          "url": "11-input-output/#11126-flatsize"
+        }
+      ],
+      "secondary": []
+    },
+    "FLOAD": {
+      "primary": [
+        {
+          "section": "1.3",
+          "url": "01-basic-introduction/#13-loading-a-file-1"
+        },
+        {
+          "section": "11.7.2",
+          "url": "11-input-output/#1172-fload"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "8.4.1",
+          "url": "08-truth/#841-and-and-or-as-short-conds"
+        },
+        {
+          "section": "16.6",
+          "url": "16-errors-frames-etc/#166-unwind"
+        }
+      ]
+    },
+    "FLOAT": {
+      "primary": [
+        {
+          "section": "2.6.2",
+          "url": "02-read-evaluate-print/#262-read-and-print-versus-floating-point-numbers"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.4",
+          "url": "02-read-evaluate-print/#24-example-type-float-1"
+        }
+      ]
+    },
+    "FORM": {
+      "primary": [
+        {
+          "section": "3.1",
+          "url": "03-built-in-functions/#31-representation-1"
+        },
+        {
+          "section": "7.5.5",
+          "url": "07-structured-objects/#755-form-and-iform"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "4.4",
+          "url": "04-values-of-atoms/#44-value"
+        },
+        {
+          "section": "8.1",
+          "url": "08-truth/#81-truth-values-1"
+        }
+      ]
+    },
+    "FRAME": {
+      "primary": [
+        {
+          "section": "16.3",
+          "url": "16-errors-frames-etc/#163-frame-the-type"
+        },
+        {
+          "section": "16.3.3",
+          "url": "16-errors-frames-etc/#1633-frame-the-subr"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "20.8",
+          "url": "20-coroutines/#208-sneakiness-with-processes"
+        },
+        {
+          "section": "22.1.1",
+          "url": "22-storage-management/#2211-stacks-and-other-internal-vectors"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#appendix-1-a-look-inside"
+        }
+      ]
+    },
+    "FREE-RUN": {
+      "primary": [
+        {
+          "section": "20.7.7",
+          "url": "20-coroutines/#2077-free-run"
+        }
+      ],
+      "secondary": []
+    },
+    "FREEZE": {
+      "primary": [
+        {
+          "section": "22.2.1",
+          "url": "22-storage-management/#2221-garbage-collected-freeze"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "19.4",
+          "url": "19-compiled-programs/#194-pure-and-impure-code"
+        },
+        {
+          "section": "21.8.4",
+          "url": "21-interrupts/#2184-gc"
+        }
+      ]
+    },
+    "FSAVE": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "11.6.1",
+          "url": "11-input-output/#1161-save"
+        }
+      ]
+    },
+    "FSUBR": {
+      "primary": [
+        {
+          "section": "3.3",
+          "url": "03-built-in-functions/#33-built-in-functions-type-subr-type-fsubr-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "4.2.3",
+          "url": "04-values-of-atoms/#423-note-on-subrs-and-fsubrs"
+        },
+        {
+          "section": "5.4",
+          "url": "05-simple-functions/#54-defining-functions-function-and-define-1"
+        },
+        {
+          "section": "7.5.2",
+          "url": "07-structured-objects/#752-quote-1"
+        },
+        {
+          "section": "8.2.3",
+          "url": "08-truth/#823-boolean-operators-1"
+        },
+        {
+          "section": "8.3",
+          "url": "08-truth/#83-cond-1"
+        },
+        {
+          "section": "10.1",
+          "url": "10-looping/#101-prog-and-repeat-1"
+        },
+        {
+          "section": "10.1.2",
+          "url": "10-looping/#1012-again-and-return-in-prog-and-repeat-1"
+        },
+        {
+          "section": "10.3.5",
+          "url": "10-looping/#1035-stackform"
+        },
+        {
+          "section": "14.5.1",
+          "url": "14-data-type-declarations/#1451-gdecl-and-manifest"
+        },
+        {
+          "section": "16.3",
+          "url": "16-errors-frames-etc/#163-frame-the-type"
+        },
+        {
+          "section": "16.6",
+          "url": "16-errors-frames-etc/#166-unwind"
+        }
+      ]
+    },
+    "FUNCT": {
+      "primary": [
+        {
+          "section": "16.3.2",
+          "url": "16-errors-frames-etc/#1632-funct"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "20.8",
+          "url": "20-coroutines/#208-sneakiness-with-processes"
+        }
+      ]
+    },
+    "function": {
+      "primary": [
+        {
+          "section": "3.1",
+          "url": "03-built-in-functions/#31-representation-1"
+        }
+      ],
+      "secondary": []
+    },
+    "FUNCTION": {
+      "primary": [
+        {
+          "section": "5.1",
+          "url": "05-simple-functions/#51-general-1"
+        },
+        {
+          "section": "5.4",
+          "url": "05-simple-functions/#54-defining-functions-function-and-define-1"
+        },
+        {
+          "section": "Chapter 9",
+          "url": "09-functions/#chapter-9-functions"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.7",
+          "url": "09-functions/#97-eval-and-bind"
+        },
+        {
+          "section": "9.8",
+          "url": "09-functions/#98-activation-name-act-again-and-return-1"
+        }
+      ]
+    },
+    "Function": {
+      "primary": [
+        {
+          "section": "9.8",
+          "url": "09-functions/#98-activation-name-act-again-and-return-1"
+        }
+      ],
+      "secondary": []
+    },
+    "G/LVAL": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "16.3.2",
+          "url": "16-errors-frames-etc/#1632-funct"
+        }
+      ]
+    },
+    "G=?": {
+      "primary": [
+        {
+          "section": "8.2.1",
+          "url": "08-truth/#821-arithmetic-1"
+        }
+      ],
+      "secondary": []
+    },
+    "G?": {
+      "primary": [
+        {
+          "section": "8.2.1",
+          "url": "08-truth/#821-arithmetic-1"
+        }
+      ],
+      "secondary": []
+    },
+    "GASSIGNED?": {
+      "primary": [
+        {
+          "section": "9.1",
+          "url": "09-functions/#91-optional-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "21.8.9",
+          "url": "21-interrupts/#2189-read-and-write"
+        }
+      ]
+    },
+    "GBOUND?": {
+      "primary": [
+        {
+          "section": "14.5.3",
+          "url": "14-data-type-declarations/#1453-gbound"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.1",
+          "url": "09-functions/#91-optional-1"
+        },
+        {
+          "section": "22.1.1",
+          "url": "22-storage-management/#2211-stacks-and-other-internal-vectors"
+        }
+      ]
+    },
+    "GC": {
+      "primary": [
+        {
+          "section": "22.5",
+          "url": "22-storage-management/#225-gc"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "21.8.4",
+          "url": "21-interrupts/#2184-gc"
+        }
+      ]
+    },
+    "GC-DUMP": {
+      "primary": [
+        {
+          "section": "11.5.1",
+          "url": "11-input-output/#1151-output-gc-dump"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "22.9",
+          "url": "22-storage-management/#229-related-subroutines"
+        }
+      ]
+    },
+    "GC-MON": {
+      "primary": [
+        {
+          "section": "22.8",
+          "url": "22-storage-management/#228-gc-mon"
+        }
+      ],
+      "secondary": []
+    },
+    "GC-READ": {
+      "primary": [
+        {
+          "section": "11.5.2",
+          "url": "11-input-output/#1152-input-gc-read"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "21.8.4",
+          "url": "21-interrupts/#2184-gc"
+        },
+        {
+          "section": "22.9",
+          "url": "22-storage-management/#229-related-subroutines"
+        }
+      ]
+    },
+    "GDECL": {
+      "primary": [
+        {
+          "section": "14.5.1",
+          "url": "14-data-type-declarations/#1451-gdecl-and-manifest"
+        }
+      ],
+      "secondary": []
+    },
+    "GET": {
+      "primary": [
+        {
+          "section": "7.1.5",
+          "url": "07-structured-objects/#715-get"
+        },
+        {
+          "section": "13.2.2",
+          "url": "13-association-properties/#1322-get"
+        }
+      ],
+      "secondary": []
+    },
+    "GET-DECL": {
+      "primary": [
+        {
+          "section": "14.7.3",
+          "url": "14-data-type-declarations/#1473-get-decl-and-put-decl"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "14.8",
+          "url": "14-data-type-declarations/#148-offset"
+        }
+      ]
+    },
+    "GETBITS": {
+      "primary": [
+        {
+          "section": "18.3",
+          "url": "18-machine-words-and-bits/#183-getbits"
+        }
+      ],
+      "secondary": []
+    },
+    "GETL": {
+      "primary": [
+        {
+          "section": "12.1.4",
+          "url": "12-locatives/#1214-getpl-and-getl"
+        }
+      ],
+      "secondary": []
+    },
+    "GETPL": {
+      "primary": [
+        {
+          "section": "12.1.4",
+          "url": "12-locatives/#1214-getpl-and-getl"
+        }
+      ],
+      "secondary": []
+    },
+    "GETPROP": {
+      "primary": [
+        {
+          "section": "13.2.1",
+          "url": "13-association-properties/#1321-getprop"
+        }
+      ],
+      "secondary": []
+    },
+    "GLOC": {
+      "primary": [
+        {
+          "section": "12.1.2",
+          "url": "12-locatives/#1212-gloc"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "19.4",
+          "url": "19-compiled-programs/#194-pure-and-impure-code"
+        }
+      ]
+    },
+    "GO": {
+      "primary": [
+        {
+          "section": "10.4",
+          "url": "10-looping/#104-go-and-tag"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "20.8",
+          "url": "20-coroutines/#208-sneakiness-with-processes"
+        },
+        {
+          "section": "24.1",
+          "url": "24-efficiency-and-tastefulness/#241-efficiency"
+        }
+      ]
+    },
+    "GROW": {
+      "primary": [
+        {
+          "section": "7.6.3.1",
+          "url": "07-structured-objects/#7631-grow"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "21.8.4",
+          "url": "21-interrupts/#2184-gc"
+        }
+      ]
+    },
+    "GUNASSIGN": {
+      "primary": [
+        {
+          "section": "4.2.4",
+          "url": "04-values-of-atoms/#424-gunassign"
+        }
+      ],
+      "secondary": []
+    },
+    "GVAL": {
+      "primary": [
+        {
+          "section": "4.2.2",
+          "url": "04-values-of-atoms/#422-gval-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "5.4",
+          "url": "05-simple-functions/#54-defining-functions-function-and-define-1"
+        },
+        {
+          "section": "5.5",
+          "url": "05-simple-functions/#55-examples-comments-1"
+        },
+        {
+          "section": "12.1.2",
+          "url": "12-locatives/#1212-gloc"
+        },
+        {
+          "section": "20.1",
+          "url": "20-coroutines/#201-process-the-type"
+        },
+        {
+          "section": "22.1.1",
+          "url": "22-storage-management/#2211-stacks-and-other-internal-vectors"
+        },
+        {
+          "section": "22.3",
+          "url": "22-storage-management/#223-other-storage"
+        },
+        {
+          "section": "24.4",
+          "url": "24-efficiency-and-tastefulness/#244-global-and-local-values"
+        }
+      ]
+    },
+    "HANDLER": {
+      "primary": [
+        {
+          "section": "21.3",
+          "url": "21-interrupts/#213-handler-the-subr"
+        },
+        {
+          "section": "21.5",
+          "url": "21-interrupts/#215-iheader-and-handler-the-types"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "21.1",
+          "url": "21-interrupts/#211-definitions-of-terms"
+        },
+        {
+          "section": "21.4",
+          "url": "21-interrupts/#214-off"
+        },
+        {
+          "section": "21.8.1",
+          "url": "21-interrupts/#2181-char-received"
+        }
+      ]
+    },
+    "HANG": {
+      "primary": [
+        {
+          "section": "21.10.1",
+          "url": "21-interrupts/#21101-hang"
+        }
+      ],
+      "secondary": []
+    },
+    "IBYTES": {
+      "primary": [
+        {
+          "section": "7.6.7",
+          "url": "07-structured-objects/#767-bytes"
+        }
+      ],
+      "secondary": []
+    },
+    "IFORM": {
+      "primary": [
+        {
+          "section": "7.5.5",
+          "url": "07-structured-objects/#755-form-and-iform"
+        }
+      ],
+      "secondary": []
+    },
+    "IHEADER": {
+      "primary": [
+        {
+          "section": "21.5",
+          "url": "21-interrupts/#215-iheader-and-handler-the-types"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "21.1",
+          "url": "21-interrupts/#211-definitions-of-terms"
+        }
+      ]
+    },
+    "ILIST": {
+      "primary": [
+        {
+          "section": "7.5.4",
+          "url": "07-structured-objects/#754-ilist-ivector-iuvector-and-istring-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "24.1",
+          "url": "24-efficiency-and-tastefulness/#241-efficiency"
+        }
+      ]
+    },
+    "ILLEGAL": {
+      "primary": [
+        {
+          "section": "22.1.1",
+          "url": "22-storage-management/#2211-stacks-and-other-internal-vectors"
+        }
+      ],
+      "secondary": []
+    },
+    "IMAGE": {
+      "primary": [
+        {
+          "section": "11.4.2.3",
+          "url": "11-input-output/#11423-image"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "21.8.3",
+          "url": "21-interrupts/#2183-char-for-new-line"
+        }
+      ]
+    },
+    "IN": {
+      "primary": [
+        {
+          "section": "12.3.1",
+          "url": "12-locatives/#1231-in"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "12.1.1",
+          "url": "12-locatives/#1211-lloc"
+        },
+        {
+          "section": "12.4",
+          "url": "12-locatives/#124-note-on-locatives"
+        }
+      ]
+    },
+    "INCHAN": {
+      "primary": [
+        {
+          "section": "11.2.7",
+          "url": "11-input-output/#1127-inchan-and-outchan"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "16.1",
+          "url": "16-errors-frames-etc/#161-listen"
+        }
+      ]
+    },
+    "INDEX": {
+      "primary": [
+        {
+          "section": "14.8",
+          "url": "14-data-type-declarations/#148-offset"
+        }
+      ],
+      "secondary": []
+    },
+    "INDICATOR": {
+      "primary": [
+        {
+          "section": "13.4",
+          "url": "13-association-properties/#134-examining-associations"
+        }
+      ],
+      "secondary": []
+    },
+    "INIT": {
+      "primary": [
+        {
+          "section": "1.3",
+          "url": "01-basic-introduction/#13-loading-a-file-1"
+        }
+      ],
+      "secondary": []
+    },
+    "INITIAL": {
+      "primary": [
+        {
+          "section": "15.5",
+          "url": "15-lexical-blocking/#155-initial-state"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 5",
+          "url": "appendix-5-initial-settings/#appendix-5-initial-settings"
+        }
+      ]
+    },
+    "INSERT": {
+      "primary": [
+        {
+          "section": "15.7.6",
+          "url": "15-lexical-blocking/#1576-insert"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "15.8",
+          "url": "15-lexical-blocking/#158-example-another-solution-to-the-inc-problem"
+        }
+      ]
+    },
+    "INT-LEVEL": {
+      "primary": [
+        {
+          "section": "21.7.2",
+          "url": "21-interrupts/#2172-int-level"
+        }
+      ],
+      "secondary": []
+    },
+    "INTERNAL": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "Appendix 3",
+          "url": "appendix-3-predefined-types/#appendix-3-predefined-types"
+        }
+      ]
+    },
+    "INTERNAL-TYPE": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "Appendix 3",
+          "url": "appendix-3-predefined-types/#appendix-3-predefined-types"
+        }
+      ]
+    },
+    "INTERRUPT": {
+      "primary": [
+        {
+          "section": "21.5.1",
+          "url": "21-interrupts/#2151-iheader"
+        },
+        {
+          "section": "21.9",
+          "url": "21-interrupts/#219-user-defined-interrupts"
+        }
+      ],
+      "secondary": []
+    },
+    "INTERRUPT-HANDLER": {
+      "primary": [
+        {
+          "section": "21.8.4",
+          "url": "21-interrupts/#2184-gc"
+        }
+      ],
+      "secondary": []
+    },
+    "INTERRUPTS": {
+      "primary": [
+        {
+          "section": "21.1",
+          "url": "21-interrupts/#211-definitions-of-terms"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "15.5",
+          "url": "15-lexical-blocking/#155-initial-state"
+        }
+      ]
+    },
+    "IPC-HANDLER": {
+      "primary": [
+        {
+          "section": "23.4.2",
+          "url": "23-mdl-as-a-system-process/#2342-the-ipc-interrupt"
+        }
+      ],
+      "secondary": []
+    },
+    "IPC-OFF": {
+      "primary": [
+        {
+          "section": "23.4.3",
+          "url": "23-mdl-as-a-system-process/#2343-ipc-off"
+        }
+      ],
+      "secondary": []
+    },
+    "IPC-ON": {
+      "primary": [
+        {
+          "section": "23.4.4",
+          "url": "23-mdl-as-a-system-process/#2344-ipc-on"
+        }
+      ],
+      "secondary": []
+    },
+    "ISTORAGE": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "Appendix 2",
+          "url": "appendix-2-predefined-subroutines/#appendix-2-predefined-subroutines"
+        }
+      ]
+    },
+    "ISTRING": {
+      "primary": [
+        {
+          "section": "7.5.4",
+          "url": "07-structured-objects/#754-ilist-ivector-iuvector-and-istring-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "7.6.6",
+          "url": "07-structured-objects/#766-string-the-primtype-and-character-1"
+        }
+      ]
+    },
+    "ITEM": {
+      "primary": [
+        {
+          "section": "13.4",
+          "url": "13-association-properties/#134-examining-associations"
+        }
+      ],
+      "secondary": []
+    },
+    "ITS": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "1.2",
+          "url": "01-basic-introduction/#12-typing-1"
+        },
+        {
+          "section": "1.3",
+          "url": "01-basic-introduction/#13-loading-a-file-1"
+        },
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "11.6.1",
+          "url": "11-input-output/#1161-save"
+        },
+        {
+          "section": "11.8",
+          "url": "11-input-output/#118-terminal-channels"
+        },
+        {
+          "section": "11.9",
+          "url": "11-input-output/#119-internal-channels"
+        },
+        {
+          "section": "11.10",
+          "url": "11-input-output/#1110-the-net-device-the-arpa-network"
+        },
+        {
+          "section": "11.10.3",
+          "url": "11-input-output/#11103-nets"
+        },
+        {
+          "section": "19.8",
+          "url": "19-compiled-programs/#198-rsubrs-in-files"
+        },
+        {
+          "section": "21.8",
+          "url": "21-interrupts/#218-specific-interrupts"
+        },
+        {
+          "section": "21.8.1",
+          "url": "21-interrupts/#2181-char-received"
+        },
+        {
+          "section": "21.8.6",
+          "url": "21-interrupts/#2186-clock"
+        },
+        {
+          "section": "21.8.10",
+          "url": "21-interrupts/#21810-sysdown"
+        },
+        {
+          "section": "21.8.12",
+          "url": "21-interrupts/#21812-ipc"
+        },
+        {
+          "section": "21.8.13",
+          "url": "21-interrupts/#21813-inferior"
+        },
+        {
+          "section": "21.8.15",
+          "url": "21-interrupts/#21815-dangerous-interrupts"
+        },
+        {
+          "section": "22.4",
+          "url": "22-storage-management/#224-garbage-collection-details"
+        },
+        {
+          "section": "23.2",
+          "url": "23-mdl-as-a-system-process/#232-names"
+        },
+        {
+          "section": "23.4",
+          "url": "23-mdl-as-a-system-process/#234-inter-process-communication"
+        }
+      ]
+    },
+    "ITUPLE": {
+      "primary": [
+        {
+          "section": "9.2.2",
+          "url": "09-functions/#922-tuple-the-subr-and-ituple"
+        }
+      ],
+      "secondary": []
+    },
+    "IUVECTOR": {
+      "primary": [
+        {
+          "section": "7.5.4",
+          "url": "07-structured-objects/#754-ilist-ivector-iuvector-and-istring-1"
+        }
+      ],
+      "secondary": []
+    },
+    "IVECTOR": {
+      "primary": [
+        {
+          "section": "7.5.4",
+          "url": "07-structured-objects/#754-ilist-ivector-iuvector-and-istring-1"
+        }
+      ],
+      "secondary": []
+    },
+    "JNAME": {
+      "primary": [
+        {
+          "section": "23.2",
+          "url": "23-mdl-as-a-system-process/#232-names"
+        }
+      ],
+      "secondary": []
+    },
+    "KEEP-FIXUPS": {
+      "primary": [
+        {
+          "section": "19.9",
+          "url": "19-compiled-programs/#199-fixups"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 5",
+          "url": "appendix-5-initial-settings/#appendix-5-initial-settings"
+        }
+      ]
+    },
+    "L-INS": {
+      "primary": [
+        {
+          "section": "16.1",
+          "url": "16-errors-frames-etc/#161-listen"
+        }
+      ],
+      "secondary": []
+    },
+    "L-OUTS": {
+      "primary": [
+        {
+          "section": "16.1",
+          "url": "16-errors-frames-etc/#161-listen"
+        }
+      ],
+      "secondary": []
+    },
+    "L=?": {
+      "primary": [
+        {
+          "section": "8.2.1",
+          "url": "08-truth/#821-arithmetic-1"
+        }
+      ],
+      "secondary": []
+    },
+    "L?": {
+      "primary": [
+        {
+          "section": "8.2.1",
+          "url": "08-truth/#821-arithmetic-1"
+        }
+      ],
+      "secondary": []
+    },
+    "LAST-OUT": {
+      "primary": [
+        {
+          "section": "16.1",
+          "url": "16-errors-frames-etc/#161-listen"
+        }
+      ],
+      "secondary": []
+    },
+    "LEGAL?": {
+      "primary": [
+        {
+          "section": "22.1.1",
+          "url": "22-storage-management/#2211-stacks-and-other-internal-vectors"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.2.1",
+          "url": "09-functions/#921-tuple-and-tuple-the-type-1"
+        },
+        {
+          "section": "9.8",
+          "url": "09-functions/#98-activation-name-act-again-and-return-1"
+        },
+        {
+          "section": "10.4",
+          "url": "10-looping/#104-go-and-tag"
+        },
+        {
+          "section": "12.1.1",
+          "url": "12-locatives/#1211-lloc"
+        },
+        {
+          "section": "12.3.1",
+          "url": "12-locatives/#1231-in"
+        },
+        {
+          "section": "20.8",
+          "url": "20-coroutines/#208-sneakiness-with-processes"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#appendix-1-a-look-inside"
+        }
+      ]
+    },
+    "LENGTH": {
+      "primary": [
+        {
+          "section": "7.1.1",
+          "url": "07-structured-objects/#711-length-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "8.2.4",
+          "url": "08-truth/#824-object-properties-1"
+        }
+      ]
+    },
+    "LENGTH?": {
+      "primary": [
+        {
+          "section": "8.2.4",
+          "url": "08-truth/#824-object-properties-1"
+        }
+      ],
+      "secondary": []
+    },
+    "LERR\\": {
+      "primary": [
+        {
+          "section": "16.3.3",
+          "url": "16-errors-frames-etc/#1633-frame-the-subr"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "16.8",
+          "url": "16-errors-frames-etc/#168-control-s-s"
+        }
+      ]
+    },
+    "LINK": {
+      "primary": [
+        {
+          "section": "17.1.2",
+          "url": "17-macro-operations/#1712-link"
+        }
+      ],
+      "secondary": []
+    },
+    "LIST": {
+      "primary": [
+        {
+          "section": "7.2.1",
+          "url": "07-structured-objects/#721-list-1"
+        },
+        {
+          "section": "7.5.3",
+          "url": "07-structured-objects/#753-list-vector-uvector-and-string-the-subrs-1"
+        },
+        {
+          "section": "7.6.1",
+          "url": "07-structured-objects/#761-list-the-primtype-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "7.5.2",
+          "url": "07-structured-objects/#752-quote-1"
+        },
+        {
+          "section": "7.7.4",
+          "url": "07-structured-objects/#774-note-on-efficiency-1"
+        },
+        {
+          "section": "8.2.2",
+          "url": "08-truth/#822-equality-and-membership-1"
+        },
+        {
+          "section": "21.8.4",
+          "url": "21-interrupts/#2184-gc"
+        },
+        {
+          "section": "24.1",
+          "url": "24-efficiency-and-tastefulness/#241-efficiency"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#appendix-1-a-look-inside"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#basic-data-structures"
+        }
+      ]
+    },
+    "LISTEN": {
+      "primary": [
+        {
+          "section": "16.1",
+          "url": "16-errors-frames-etc/#161-listen"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "16.4",
+          "url": "16-errors-frames-etc/#164-erret"
+        },
+        {
+          "section": "20.1",
+          "url": "20-coroutines/#201-process-the-type"
+        },
+        {
+          "section": "21.7.2",
+          "url": "21-interrupts/#2172-int-level"
+        }
+      ]
+    },
+    "LLOC": {
+      "primary": [
+        {
+          "section": "12.1.1",
+          "url": "12-locatives/#1211-lloc"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "20.8",
+          "url": "20-coroutines/#208-sneakiness-with-processes"
+        },
+        {
+          "section": "22.1.1",
+          "url": "22-storage-management/#2211-stacks-and-other-internal-vectors"
+        }
+      ]
+    },
+    "LMAP\\": {
+      "primary": [
+        {
+          "section": "10.3.3",
+          "url": "10-looping/#1033-mapleave"
+        }
+      ],
+      "secondary": []
+    },
+    "LOAD": {
+      "primary": [
+        {
+          "section": "11.7.1",
+          "url": "11-input-output/#1171-load"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ]
+    },
+    "LOCA": {
+      "primary": [
+        {
+          "section": "12.1.3",
+          "url": "12-locatives/#1213-at"
+        }
+      ],
+      "secondary": []
+    },
+    "LOCAS": {
+      "primary": [
+        {
+          "section": "12.1.4",
+          "url": "12-locatives/#1214-getpl-and-getl"
+        }
+      ],
+      "secondary": []
+    },
+    "LOCATIVE": {
+      "primary": [
+        {
+          "section": "14.1",
+          "url": "14-data-type-declarations/#141-patterns"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#appendix-1-a-look-inside"
+        }
+      ]
+    },
+    "LOCATIVE?": {
+      "primary": [
+        {
+          "section": "12.2",
+          "url": "12-locatives/#122-locative"
+        }
+      ],
+      "secondary": []
+    },
+    "LOCB": {
+      "primary": [
+        {
+          "section": "12.1.3",
+          "url": "12-locatives/#1213-at"
+        }
+      ],
+      "secondary": []
+    },
+    "LOCD": {
+      "primary": [
+        {
+          "section": "12.1.1",
+          "url": "12-locatives/#1211-lloc"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "12.1.2",
+          "url": "12-locatives/#1212-gloc"
+        },
+        {
+          "section": "22.1.1",
+          "url": "22-storage-management/#2211-stacks-and-other-internal-vectors"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#appendix-1-a-look-inside"
+        }
+      ]
+    },
+    "LOCL": {
+      "primary": [
+        {
+          "section": "12.1.3",
+          "url": "12-locatives/#1213-at"
+        }
+      ],
+      "secondary": []
+    },
+    "LOCR": {
+      "primary": [
+        {
+          "section": "19.4",
+          "url": "19-compiled-programs/#194-pure-and-impure-code"
+        }
+      ],
+      "secondary": []
+    },
+    "LOCS": {
+      "primary": [
+        {
+          "section": "12.1.3",
+          "url": "12-locatives/#1213-at"
+        }
+      ],
+      "secondary": []
+    },
+    "LOCT": {
+      "primary": [
+        {
+          "section": "12.1.3",
+          "url": "12-locatives/#1213-at"
+        }
+      ],
+      "secondary": []
+    },
+    "LOCU": {
+      "primary": [
+        {
+          "section": "12.1.3",
+          "url": "12-locatives/#1213-at"
+        }
+      ],
+      "secondary": []
+    },
+    "LOCV": {
+      "primary": [
+        {
+          "section": "12.1.3",
+          "url": "12-locatives/#1213-at"
+        }
+      ],
+      "secondary": []
+    },
+    "LOG": {
+      "primary": [
+        {
+          "section": "5.5",
+          "url": "05-simple-functions/#55-examples-comments-1"
+        }
+      ],
+      "secondary": []
+    },
+    "LOGOUT": {
+      "primary": [
+        {
+          "section": "23.3",
+          "url": "23-mdl-as-a-system-process/#233-exits"
+        }
+      ],
+      "secondary": []
+    },
+    "LOOKUP": {
+      "primary": [
+        {
+          "section": "15.7.3",
+          "url": "15-lexical-blocking/#1573-lookup"
+        }
+      ],
+      "secondary": []
+    },
+    "LOSE": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "7.5.4",
+          "url": "07-structured-objects/#754-ilist-ivector-iuvector-and-istring-1"
+        },
+        {
+          "section": "7.6.3.1",
+          "url": "07-structured-objects/#7631-grow"
+        },
+        {
+          "section": "7.6.5.2",
+          "url": "07-structured-objects/#7652-chutype-1"
+        }
+      ]
+    },
+    "LPARSE": {
+      "primary": [
+        {
+          "section": "7.6.6.3",
+          "url": "07-structured-objects/#7663-lparse-1"
+        },
+        {
+          "section": "15.7.2",
+          "url": "15-lexical-blocking/#1572-parse-and-lparse-again"
+        },
+        {
+          "section": "17.1.3.3",
+          "url": "17-macro-operations/#17133-parse-and-lparse-finally"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "17.1.3",
+          "url": "17-macro-operations/#1713-program-defined-macro-characters"
+        }
+      ]
+    },
+    "LPROG\\": {
+      "primary": [
+        {
+          "section": "10.1.2",
+          "url": "10-looping/#1012-again-and-return-in-prog-and-repeat-1"
+        }
+      ],
+      "secondary": []
+    },
+    "LSH": {
+      "primary": [
+        {
+          "section": "18.6",
+          "url": "18-machine-words-and-bits/#186-bitwise-shifting-operations"
+        }
+      ],
+      "secondary": []
+    },
+    "LVAL": {
+      "primary": [
+        {
+          "section": "4.3.2",
+          "url": "04-values-of-atoms/#432-lval-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "5.3",
+          "url": "05-simple-functions/#53-application-of-functions-binding-1"
+        },
+        {
+          "section": "12.1.1",
+          "url": "12-locatives/#1211-lloc"
+        },
+        {
+          "section": "12.4",
+          "url": "12-locatives/#124-note-on-locatives"
+        },
+        {
+          "section": "20.1",
+          "url": "20-coroutines/#201-process-the-type"
+        },
+        {
+          "section": "20.8",
+          "url": "20-coroutines/#208-sneakiness-with-processes"
+        },
+        {
+          "section": "22.1.1",
+          "url": "22-storage-management/#2211-stacks-and-other-internal-vectors"
+        },
+        {
+          "section": "24.4",
+          "url": "24-efficiency-and-tastefulness/#244-global-and-local-values"
+        }
+      ]
+    },
+    "MACRO": {
+      "primary": [
+        {
+          "section": "17.2.1",
+          "url": "17-macro-operations/#1721-defmac-and-expand"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "10.1.2",
+          "url": "10-looping/#1012-again-and-return-in-prog-and-repeat-1"
+        }
+      ]
+    },
+    "MAIN": {
+      "primary": [
+        {
+          "section": "20.7.2",
+          "url": "20-coroutines/#2072-main"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "20.7.4",
+          "url": "20-coroutines/#2074-resumer"
+        },
+        {
+          "section": "22.4",
+          "url": "22-storage-management/#224-garbage-collection-details"
+        }
+      ]
+    },
+    "MANIFEST": {
+      "primary": [
+        {
+          "section": "14.5.1",
+          "url": "14-data-type-declarations/#1451-gdecl-and-manifest"
+        }
+      ],
+      "secondary": []
+    },
+    "MANIFEST?": {
+      "primary": [
+        {
+          "section": "14.5.2",
+          "url": "14-data-type-declarations/#1452-manifest-and-unmanifest"
+        }
+      ],
+      "secondary": []
+    },
+    "MAPF": {
+      "primary": [
+        {
+          "section": "10.2",
+          "url": "10-looping/#102-mapf-and-mapr-basics-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "10.2.1",
+          "url": "10-looping/#1021-mapf-1"
+        }
+      ]
+    },
+    "MAPLEAVE": {
+      "primary": [
+        {
+          "section": "10.3.3",
+          "url": "10-looping/#1033-mapleave"
+        }
+      ],
+      "secondary": []
+    },
+    "MAPR": {
+      "primary": [
+        {
+          "section": "10.2",
+          "url": "10-looping/#102-mapf-and-mapr-basics-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "10.2.2",
+          "url": "10-looping/#1022-mapr-1"
+        }
+      ]
+    },
+    "MAPRET": {
+      "primary": [
+        {
+          "section": "10.3.1",
+          "url": "10-looping/#1031-mapret"
+        }
+      ],
+      "secondary": []
+    },
+    "MAPSTOP": {
+      "primary": [
+        {
+          "section": "10.3.2",
+          "url": "10-looping/#1032-mapstop"
+        }
+      ],
+      "secondary": []
+    },
+    "MAX": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "3.4",
+          "url": "03-built-in-functions/#34-examples--and-fix-arithmetic-1"
+        }
+      ]
+    },
+    "ME": {
+      "primary": [
+        {
+          "section": "20.7.3",
+          "url": "20-coroutines/#2073-me"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "22.4",
+          "url": "22-storage-management/#224-garbage-collection-details"
+        }
+      ]
+    },
+    "MEMBER": {
+      "primary": [
+        {
+          "section": "8.2.2",
+          "url": "08-truth/#822-equality-and-membership-1"
+        }
+      ],
+      "secondary": []
+    },
+    "MEMQ": {
+      "primary": [
+        {
+          "section": "8.2.2",
+          "url": "08-truth/#822-equality-and-membership-1"
+        }
+      ],
+      "secondary": []
+    },
+    "MIN": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "3.4",
+          "url": "03-built-in-functions/#34-examples--and-fix-arithmetic-1"
+        }
+      ]
+    },
+    "MOBLIST": {
+      "primary": [
+        {
+          "section": "15.2.2",
+          "url": "15-lexical-blocking/#1522-moblist"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "15.8",
+          "url": "15-lexical-blocking/#158-example-another-solution-to-the-inc-problem"
+        }
+      ]
+    },
+    "MOD": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "3.4",
+          "url": "03-built-in-functions/#34-examples--and-fix-arithmetic-1"
+        }
+      ]
+    },
+    "MONAD?": {
+      "primary": [
+        {
+          "section": "8.2.4",
+          "url": "08-truth/#824-object-properties-1"
+        }
+      ],
+      "secondary": []
+    },
+    "MUDDLE": {
+      "primary": [
+        {
+          "section": "1.3",
+          "url": "01-basic-introduction/#13-loading-a-file-1"
+        },
+        {
+          "section": "11.6",
+          "url": "11-input-output/#116-save-files"
+        },
+        {
+          "section": "15.5",
+          "url": "15-lexical-blocking/#155-initial-state"
+        }
+      ],
+      "secondary": []
+    },
+    "N==?": {
+      "primary": [
+        {
+          "section": "8.2.2",
+          "url": "08-truth/#822-equality-and-membership-1"
+        }
+      ],
+      "secondary": []
+    },
+    "N=?": {
+      "primary": [
+        {
+          "section": "8.2.2",
+          "url": "08-truth/#822-equality-and-membership-1"
+        }
+      ],
+      "secondary": []
+    },
+    "NBIN": {
+      "primary": [
+        {
+          "section": "19.8",
+          "url": "19-compiled-programs/#198-rsubrs-in-files"
+        }
+      ],
+      "secondary": []
+    },
+    "NETACC": {
+      "primary": [
+        {
+          "section": "11.10.2",
+          "url": "11-input-output/#11102-netacc"
+        }
+      ],
+      "secondary": []
+    },
+    "NETS": {
+      "primary": [
+        {
+          "section": "11.10.3",
+          "url": "11-input-output/#11103-nets"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ]
+    },
+    "NETSTATE": {
+      "primary": [
+        {
+          "section": "11.10.1",
+          "url": "11-input-output/#11101-netstate"
+        }
+      ],
+      "secondary": []
+    },
+    "NEWTYPE": {
+      "primary": [
+        {
+          "section": "6.4.3",
+          "url": "06-data-types/#643-newtype"
+        },
+        {
+          "section": "14.6",
+          "url": "14-data-type-declarations/#146-newtype-again"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "19.5",
+          "url": "19-compiled-programs/#195-type-c-and-type-w"
+        },
+        {
+          "section": "21.8.4",
+          "url": "21-interrupts/#2184-gc"
+        },
+        {
+          "section": "22.1.1",
+          "url": "22-storage-management/#2211-stacks-and-other-internal-vectors"
+        }
+      ]
+    },
+    "NEXT": {
+      "primary": [
+        {
+          "section": "13.4",
+          "url": "13-association-properties/#134-examining-associations"
+        }
+      ],
+      "secondary": []
+    },
+    "NEXTCHR": {
+      "primary": [
+        {
+          "section": "11.1.1.3",
+          "url": "11-input-output/#11113-nextchr"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "10.3.4",
+          "url": "10-looping/#1034-only-two-arguments"
+        },
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "21.8.7",
+          "url": "21-interrupts/#2187-blocked"
+        }
+      ]
+    },
+    "NM1": {
+      "primary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 5",
+          "url": "appendix-5-initial-settings/#appendix-5-initial-settings"
+        }
+      ]
+    },
+    "NM2": {
+      "primary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 5",
+          "url": "appendix-5-initial-settings/#appendix-5-initial-settings"
+        }
+      ]
+    },
+    "NOT": {
+      "primary": [
+        {
+          "section": "8.2.3",
+          "url": "08-truth/#823-boolean-operators-1"
+        }
+      ],
+      "secondary": []
+    },
+    "NTH": {
+      "primary": [
+        {
+          "section": "7.1.2",
+          "url": "07-structured-objects/#712-nth-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.10",
+          "url": "09-functions/#910-apply-1"
+        }
+      ]
+    },
+    "OBLIST": {
+      "primary": [
+        {
+          "section": "15.2.1",
+          "url": "15-lexical-blocking/#1521-oblist-names"
+        },
+        {
+          "section": "15.5",
+          "url": "15-lexical-blocking/#155-initial-state"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.1.2.3",
+          "url": "11-input-output/#11123-princ"
+        },
+        {
+          "section": "16.1",
+          "url": "16-errors-frames-etc/#161-listen"
+        },
+        {
+          "section": "20.1",
+          "url": "20-coroutines/#201-process-the-type"
+        },
+        {
+          "section": "22.3",
+          "url": "22-storage-management/#223-other-storage"
+        }
+      ]
+    },
+    "OBLIST?": {
+      "primary": [
+        {
+          "section": "15.2.3",
+          "url": "15-lexical-blocking/#1523-oblist"
+        }
+      ],
+      "secondary": []
+    },
+    "OFF": {
+      "primary": [
+        {
+          "section": "21.4",
+          "url": "21-interrupts/#214-off"
+        }
+      ],
+      "secondary": []
+    },
+    "OFFSET": {
+      "primary": [
+        {
+          "section": "14.8",
+          "url": "14-data-type-declarations/#148-offset"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#appendix-1-a-look-inside"
+        }
+      ]
+    },
+    "ON": {
+      "primary": [
+        {
+          "section": "21.6",
+          "url": "21-interrupts/#216-other-subrs"
+        }
+      ],
+      "secondary": []
+    },
+    "OPEN": {
+      "primary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.3",
+          "url": "11-input-output/#113-end-of-file-routine"
+        },
+        {
+          "section": "11.7.7",
+          "url": "11-input-output/#1177-reset"
+        },
+        {
+          "section": "11.9",
+          "url": "11-input-output/#119-internal-channels"
+        },
+        {
+          "section": "11.10",
+          "url": "11-input-output/#1110-the-net-device-the-arpa-network"
+        },
+        {
+          "section": "21.8.1",
+          "url": "21-interrupts/#2181-char-received"
+        }
+      ]
+    },
+    "OPEN-NR": {
+      "primary": [
+        {
+          "section": "11.2.2",
+          "url": "11-input-output/#1122-open-nr"
+        }
+      ],
+      "secondary": []
+    },
+    "OPT": {
+      "primary": [
+        {
+          "section": "14.1",
+          "url": "14-data-type-declarations/#141-patterns"
+        }
+      ],
+      "secondary": []
+    },
+    "OPTIONAL": {
+      "primary": [
+        {
+          "section": "14.1",
+          "url": "14-data-type-declarations/#141-patterns"
+        }
+      ],
+      "secondary": []
+    },
+    "OR": {
+      "primary": [
+        {
+          "section": "8.2.3",
+          "url": "08-truth/#823-boolean-operators-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "8.4.1",
+          "url": "08-truth/#841-and-and-or-as-short-conds"
+        }
+      ]
+    },
+    "OR?": {
+      "primary": [
+        {
+          "section": "8.2.3",
+          "url": "08-truth/#823-boolean-operators-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "10.2.3",
+          "url": "10-looping/#1023-examples-1"
+        }
+      ]
+    },
+    "ORB": {
+      "primary": [
+        {
+          "section": "18.5",
+          "url": "18-machine-words-and-bits/#185-bitwise-boolean-operations"
+        }
+      ],
+      "secondary": []
+    },
+    "OUTCHAN": {
+      "primary": [
+        {
+          "section": "11.2.7",
+          "url": "11-input-output/#1127-inchan-and-outchan"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "6.4.4",
+          "url": "06-data-types/#644-printtype-evaltype-and-applytype"
+        },
+        {
+          "section": "14.1",
+          "url": "14-data-type-declarations/#141-patterns"
+        },
+        {
+          "section": "16.1",
+          "url": "16-errors-frames-etc/#161-listen"
+        }
+      ]
+    },
+    "OVERFLOW": {
+      "primary": [
+        {
+          "section": "16.9",
+          "url": "16-errors-frames-etc/#169-overflow"
+        }
+      ],
+      "secondary": []
+    },
+    "PARSE": {
+      "primary": [
+        {
+          "section": "7.6.6.2",
+          "url": "07-structured-objects/#7662-parse-1"
+        },
+        {
+          "section": "15.7.2",
+          "url": "15-lexical-blocking/#1572-parse-and-lparse-again"
+        },
+        {
+          "section": "17.1.3.3",
+          "url": "17-macro-operations/#17133-parse-and-lparse-finally"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "15.7.3",
+          "url": "15-lexical-blocking/#1573-lookup"
+        },
+        {
+          "section": "17.1.3",
+          "url": "17-macro-operations/#1713-program-defined-macro-characters"
+        },
+        {
+          "section": "17.2.1",
+          "url": "17-macro-operations/#1721-defmac-and-expand"
+        }
+      ]
+    },
+    "PARSE-STRING": {
+      "primary": [
+        {
+          "section": "17.1.3.3",
+          "url": "17-macro-operations/#17133-parse-and-lparse-finally"
+        }
+      ],
+      "secondary": []
+    },
+    "PARSE-TABLE": {
+      "primary": [
+        {
+          "section": "17.1.3.1",
+          "url": "17-macro-operations/#17131-read-finally"
+        }
+      ],
+      "secondary": []
+    },
+    "PCODE": {
+      "primary": [
+        {
+          "section": "19.4",
+          "url": "19-compiled-programs/#194-pure-and-impure-code"
+        }
+      ],
+      "secondary": []
+    },
+    "PNAME": {
+      "primary": [
+        {
+          "section": "15.7.7",
+          "url": "15-lexical-blocking/#1577-pname"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.5",
+          "url": "02-read-evaluate-print/#25-example-type-atom-pname-1"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#basic-data-structures"
+        }
+      ]
+    },
+    "PRIMTYPE": {
+      "primary": [
+        {
+          "section": "6.3.2",
+          "url": "06-data-types/#632-primtype-1"
+        }
+      ],
+      "secondary": []
+    },
+    "PRIMTYPE-C": {
+      "primary": [
+        {
+          "section": "19.5",
+          "url": "19-compiled-programs/#195-type-c-and-type-w"
+        }
+      ],
+      "secondary": []
+    },
+    "PRIN1": {
+      "primary": [
+        {
+          "section": "11.1.2.2",
+          "url": "11-input-output/#11122-prin1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "11.8",
+          "url": "11-input-output/#118-terminal-channels"
+        }
+      ]
+    },
+    "PRINC": {
+      "primary": [
+        {
+          "section": "11.1.2.3",
+          "url": "11-input-output/#11123-princ"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "11.8",
+          "url": "11-input-output/#118-terminal-channels"
+        }
+      ]
+    },
+    "PRINT": {
+      "primary": [
+        {
+          "section": "2.1",
+          "url": "02-read-evaluate-print/#21-general-1"
+        },
+        {
+          "section": "11.1.2.1",
+          "url": "11-input-output/#11121-print"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.6.2",
+          "url": "02-read-evaluate-print/#262-read-and-print-versus-floating-point-numbers"
+        },
+        {
+          "section": "6.4.4",
+          "url": "06-data-types/#644-printtype-evaltype-and-applytype"
+        },
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "11.8",
+          "url": "11-input-output/#118-terminal-channels"
+        },
+        {
+          "section": "15.4",
+          "url": "15-lexical-blocking/#154-print-and-oblists"
+        }
+      ]
+    },
+    "PRINTB": {
+      "primary": [
+        {
+          "section": "11.4.2.1",
+          "url": "11-input-output/#11421-printb"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ]
+    },
+    "PRINTSTRING": {
+      "primary": [
+        {
+          "section": "11.4.2.2",
+          "url": "11-input-output/#11422-printstring"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ]
+    },
+    "PRINTTYPE": {
+      "primary": [
+        {
+          "section": "6.4.4",
+          "url": "06-data-types/#644-printtype-evaltype-and-applytype"
+        }
+      ],
+      "secondary": []
+    },
+    "PROCESS": {
+      "primary": [
+        {
+          "section": "20.1",
+          "url": "20-coroutines/#201-process-the-type"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "16.1",
+          "url": "16-errors-frames-etc/#161-listen"
+        },
+        {
+          "section": "20.3",
+          "url": "20-coroutines/#203-process-the-subr"
+        },
+        {
+          "section": "21.9",
+          "url": "21-interrupts/#219-user-defined-interrupts"
+        },
+        {
+          "section": "22.1.1",
+          "url": "22-storage-management/#2211-stacks-and-other-internal-vectors"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#basic-data-structures"
+        }
+      ]
+    },
+    "PROG": {
+      "primary": [
+        {
+          "section": "10.1",
+          "url": "10-looping/#101-prog-and-repeat-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.8",
+          "url": "09-functions/#98-activation-name-act-again-and-return-1"
+        },
+        {
+          "section": "24.1",
+          "url": "24-efficiency-and-tastefulness/#241-efficiency"
+        }
+      ]
+    },
+    "PURE-PAGE-LOADER": {
+      "primary": [
+        {
+          "section": "21.8.4",
+          "url": "21-interrupts/#2184-gc"
+        }
+      ],
+      "secondary": []
+    },
+    "PURIFY": {
+      "primary": [
+        {
+          "section": "22.9.2",
+          "url": "22-storage-management/#2292-purify"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.6",
+          "url": "11-input-output/#116-save-files"
+        },
+        {
+          "section": "21.8.4",
+          "url": "21-interrupts/#2184-gc"
+        },
+        {
+          "section": "22.3",
+          "url": "22-storage-management/#223-other-storage"
+        }
+      ]
+    },
+    "PUT": {
+      "primary": [
+        {
+          "section": "7.1.4",
+          "url": "07-structured-objects/#714-put-1"
+        },
+        {
+          "section": "13.1.2",
+          "url": "13-association-properties/#1312-put"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "7.4",
+          "url": "07-structured-objects/#74-examples-1"
+        },
+        {
+          "section": "7.7.4",
+          "url": "07-structured-objects/#774-note-on-efficiency-1"
+        },
+        {
+          "section": "9.10",
+          "url": "09-functions/#910-apply-1"
+        }
+      ]
+    },
+    "PUT-DECL": {
+      "primary": [
+        {
+          "section": "14.7.3",
+          "url": "14-data-type-declarations/#1473-get-decl-and-put-decl"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "14.8",
+          "url": "14-data-type-declarations/#148-offset"
+        }
+      ]
+    },
+    "PUTBITS": {
+      "primary": [
+        {
+          "section": "18.4",
+          "url": "18-machine-words-and-bits/#184-putbits"
+        }
+      ],
+      "secondary": []
+    },
+    "PUTPROP": {
+      "primary": [
+        {
+          "section": "13.1.1",
+          "url": "13-association-properties/#1311-putprop"
+        }
+      ],
+      "secondary": []
+    },
+    "PUTREST": {
+      "primary": [
+        {
+          "section": "7.6.1.1",
+          "url": "07-structured-objects/#7611-putrest-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "7.8.1",
+          "url": "07-structured-objects/#781-self-subset"
+        }
+      ]
+    },
+    "QUICK-ENTRY": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "19.3",
+          "url": "19-compiled-programs/#193-rsubr-linking"
+        },
+        {
+          "section": "Appendix 3",
+          "url": "appendix-3-predefined-types/#appendix-3-predefined-types"
+        }
+      ]
+    },
+    "QUICK-RSUBR": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "19.3",
+          "url": "19-compiled-programs/#193-rsubr-linking"
+        },
+        {
+          "section": "Appendix 3",
+          "url": "appendix-3-predefined-types/#appendix-3-predefined-types"
+        }
+      ]
+    },
+    "QUIT": {
+      "primary": [
+        {
+          "section": "23.3",
+          "url": "23-mdl-as-a-system-process/#233-exits"
+        }
+      ],
+      "secondary": []
+    },
+    "QUITTER": {
+      "primary": [
+        {
+          "section": "21.8.1",
+          "url": "21-interrupts/#2181-char-received"
+        }
+      ],
+      "secondary": []
+    },
+    "QUOTE": {
+      "primary": [
+        {
+          "section": "7.5.2",
+          "url": "07-structured-objects/#752-quote-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.4",
+          "url": "09-functions/#94-quoted-arguments"
+        },
+        {
+          "section": "9.7",
+          "url": "09-functions/#97-eval-and-bind"
+        }
+      ]
+    },
+    "RANDOM": {
+      "primary": [
+        {
+          "section": "3.5",
+          "url": "03-built-in-functions/#35-arithmetic-details"
+        }
+      ],
+      "secondary": []
+    },
+    "READ": {
+      "primary": [
+        {
+          "section": "11.1.1.1",
+          "url": "11-input-output/#11111-read"
+        },
+        {
+          "section": "15.7.1",
+          "url": "15-lexical-blocking/#1571-read-again"
+        },
+        {
+          "section": "17.1.3.1",
+          "url": "17-macro-operations/#17131-read-finally"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.1",
+          "url": "02-read-evaluate-print/#21-general-1"
+        },
+        {
+          "section": "2.6.1",
+          "url": "02-read-evaluate-print/#261-read-and-fixed-point-numbers"
+        },
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "13.3",
+          "url": "13-association-properties/#133-examples-of-association"
+        },
+        {
+          "section": "15.3",
+          "url": "15-lexical-blocking/#153-read-and-oblists"
+        },
+        {
+          "section": "21.8.7",
+          "url": "21-interrupts/#2187-blocked"
+        }
+      ]
+    },
+    "READ-TABLE": {
+      "primary": [
+        {
+          "section": "17.1.3.1",
+          "url": "17-macro-operations/#17131-read-finally"
+        }
+      ],
+      "secondary": []
+    },
+    "READA": {
+      "primary": [
+        {
+          "section": "17.1.3.1",
+          "url": "17-macro-operations/#17131-read-finally"
+        }
+      ],
+      "secondary": []
+    },
+    "READB": {
+      "primary": [
+        {
+          "section": "11.4.1.1",
+          "url": "11-input-output/#11411-readb"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ]
+    },
+    "READCHR": {
+      "primary": [
+        {
+          "section": "11.1.1.2",
+          "url": "11-input-output/#11112-readchr"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "10.3.4",
+          "url": "10-looping/#1034-only-two-arguments"
+        },
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "11.3",
+          "url": "11-input-output/#113-end-of-file-routine"
+        },
+        {
+          "section": "11.8",
+          "url": "11-input-output/#118-terminal-channels"
+        },
+        {
+          "section": "11.8.3",
+          "url": "11-input-output/#1183-tyi"
+        },
+        {
+          "section": "21.8.7",
+          "url": "21-interrupts/#2187-blocked"
+        }
+      ]
+    },
+    "READSTRING": {
+      "primary": [
+        {
+          "section": "11.4.1.2",
+          "url": "11-input-output/#11412-readstring"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "11.8",
+          "url": "11-input-output/#118-terminal-channels"
+        }
+      ]
+    },
+    "REALTIMER": {
+      "primary": [
+        {
+          "section": "21.8.14",
+          "url": "21-interrupts/#21814-runt-and-realt"
+        }
+      ],
+      "secondary": []
+    },
+    "REDEFINE": {
+      "primary": [
+        {
+          "section": "5.4",
+          "url": "05-simple-functions/#54-defining-functions-function-and-define-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 5",
+          "url": "appendix-5-initial-settings/#appendix-5-initial-settings"
+        }
+      ]
+    },
+    "REMOVE": {
+      "primary": [
+        {
+          "section": "15.7.5",
+          "url": "15-lexical-blocking/#1575-remove"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "15.8",
+          "url": "15-lexical-blocking/#158-example-another-solution-to-the-inc-problem"
+        }
+      ]
+    },
+    "RENAME": {
+      "primary": [
+        {
+          "section": "11.7.9",
+          "url": "11-input-output/#1179-rename"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ]
+    },
+    "REP": {
+      "primary": [
+        {
+          "section": "16.1",
+          "url": "16-errors-frames-etc/#161-listen"
+        }
+      ],
+      "secondary": []
+    },
+    "REPEAT": {
+      "primary": [
+        {
+          "section": "10.1",
+          "url": "10-looping/#101-prog-and-repeat-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "9.8",
+          "url": "09-functions/#98-activation-name-act-again-and-return-1"
+        },
+        {
+          "section": "24.1",
+          "url": "24-efficiency-and-tastefulness/#241-efficiency"
+        }
+      ]
+    },
+    "RESET": {
+      "primary": [
+        {
+          "section": "11.7.7",
+          "url": "11-input-output/#1177-reset"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "11.2.3",
+          "url": "11-input-output/#1123-channel-the-subr"
+        },
+        {
+          "section": "11.8",
+          "url": "11-input-output/#118-terminal-channels"
+        }
+      ]
+    },
+    "REST": {
+      "primary": [
+        {
+          "section": "7.1.3",
+          "url": "07-structured-objects/#713-rest-1"
+        },
+        {
+          "section": "14.1",
+          "url": "14-data-type-declarations/#141-patterns"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "7.4",
+          "url": "07-structured-objects/#74-examples-1"
+        },
+        {
+          "section": "8.2.4",
+          "url": "08-truth/#824-object-properties-1"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#basic-data-structures"
+        }
+      ]
+    },
+    "RESTORE": {
+      "primary": [
+        {
+          "section": "11.6.2",
+          "url": "11-input-output/#1162-restore"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.6",
+          "url": "11-input-output/#116-save-files"
+        }
+      ]
+    },
+    "RESUMABLE": {
+      "primary": [
+        {
+          "section": "20.2",
+          "url": "20-coroutines/#202-state-of-a-process"
+        }
+      ],
+      "secondary": []
+    },
+    "RESUME": {
+      "primary": [
+        {
+          "section": "20.4",
+          "url": "20-coroutines/#204-resume"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "20.6",
+          "url": "20-coroutines/#206-example"
+        },
+        {
+          "section": "20.7.1",
+          "url": "20-coroutines/#2071-break-seq"
+        },
+        {
+          "section": "21.9",
+          "url": "21-interrupts/#219-user-defined-interrupts"
+        }
+      ]
+    },
+    "RESUMER": {
+      "primary": [
+        {
+          "section": "20.7.4",
+          "url": "20-coroutines/#2074-resumer"
+        }
+      ],
+      "secondary": []
+    },
+    "RETRY": {
+      "primary": [
+        {
+          "section": "16.5",
+          "url": "16-errors-frames-etc/#165-retry"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#the-control-stack"
+        }
+      ]
+    },
+    "RETURN": {
+      "primary": [
+        {
+          "section": "9.8",
+          "url": "09-functions/#98-activation-name-act-again-and-return-1"
+        },
+        {
+          "section": "10.1.2",
+          "url": "10-looping/#1012-again-and-return-in-prog-and-repeat-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "20.8",
+          "url": "20-coroutines/#208-sneakiness-with-processes"
+        }
+      ]
+    },
+    "RGLOC": {
+      "primary": [
+        {
+          "section": "19.4",
+          "url": "19-compiled-programs/#194-pure-and-impure-code"
+        }
+      ],
+      "secondary": []
+    },
+    "ROOT": {
+      "primary": [
+        {
+          "section": "15.5",
+          "url": "15-lexical-blocking/#155-initial-state"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "15.8",
+          "url": "15-lexical-blocking/#158-example-another-solution-to-the-inc-problem"
+        }
+      ]
+    },
+    "ROT": {
+      "primary": [
+        {
+          "section": "18.6",
+          "url": "18-machine-words-and-bits/#186-bitwise-shifting-operations"
+        }
+      ],
+      "secondary": []
+    },
+    "RSUBR": {
+      "primary": [
+        {
+          "section": "19.1",
+          "url": "19-compiled-programs/#191-rsubr-the-type"
+        },
+        {
+          "section": "19.6",
+          "url": "19-compiled-programs/#196-rsubr-the-subr"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "16.3",
+          "url": "16-errors-frames-etc/#163-frame-the-type"
+        },
+        {
+          "section": "22.3",
+          "url": "22-storage-management/#223-other-storage"
+        }
+      ]
+    },
+    "RSUBR-ENTRY": {
+      "primary": [
+        {
+          "section": "19.7",
+          "url": "19-compiled-programs/#197-rsubr-entry"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "16.3",
+          "url": "16-errors-frames-etc/#163-frame-the-type"
+        }
+      ]
+    },
+    "RSUBR-LINK": {
+      "primary": [
+        {
+          "section": "19.3",
+          "url": "19-compiled-programs/#193-rsubr-linking"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 5",
+          "url": "appendix-5-initial-settings/#appendix-5-initial-settings"
+        }
+      ]
+    },
+    "rubout": {
+      "primary": [
+        {
+          "section": "1.2",
+          "url": "01-basic-introduction/#12-typing-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.1.1",
+          "url": "11-input-output/#1111-input"
+        },
+        {
+          "section": "11.8.1",
+          "url": "11-input-output/#1181-echopair"
+        }
+      ]
+    },
+    "RUNABLE": {
+      "primary": [
+        {
+          "section": "20.2",
+          "url": "20-coroutines/#202-state-of-a-process"
+        }
+      ],
+      "secondary": []
+    },
+    "RUNINT": {
+      "primary": [
+        {
+          "section": "21.5.2",
+          "url": "21-interrupts/#2152-handler"
+        }
+      ],
+      "secondary": []
+    },
+    "RUNNING": {
+      "primary": [
+        {
+          "section": "20.2",
+          "url": "20-coroutines/#202-state-of-a-process"
+        }
+      ],
+      "secondary": []
+    },
+    "RUNTIMER": {
+      "primary": [
+        {
+          "section": "21.8.14",
+          "url": "21-interrupts/#21814-runt-and-realt"
+        }
+      ],
+      "secondary": []
+    },
+    "SAVE": {
+      "primary": [
+        {
+          "section": "11.6.1",
+          "url": "11-input-output/#1161-save"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.6",
+          "url": "11-input-output/#116-save-files"
+        },
+        {
+          "section": "19.4",
+          "url": "19-compiled-programs/#194-pure-and-impure-code"
+        },
+        {
+          "section": "22.9.2",
+          "url": "22-storage-management/#2292-purify"
+        }
+      ]
+    },
+    "SEGMENT": {
+      "primary": [
+        {
+          "section": "7.7",
+          "url": "07-structured-objects/#77-segments-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "8.2.2",
+          "url": "08-truth/#822-equality-and-membership-1"
+        },
+        {
+          "section": "17.1.3.1",
+          "url": "17-macro-operations/#17131-read-finally"
+        }
+      ]
+    },
+    "SEND": {
+      "primary": [
+        {
+          "section": "23.4.1",
+          "url": "23-mdl-as-a-system-process/#2341-send-and-send-wait"
+        }
+      ],
+      "secondary": []
+    },
+    "SEND-WAIT": {
+      "primary": [
+        {
+          "section": "23.4.1",
+          "url": "23-mdl-as-a-system-process/#2341-send-and-send-wait"
+        }
+      ],
+      "secondary": []
+    },
+    "SET": {
+      "primary": [
+        {
+          "section": "4.3.1",
+          "url": "04-values-of-atoms/#431-set-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "5.3",
+          "url": "05-simple-functions/#53-application-of-functions-binding-1"
+        },
+        {
+          "section": "20.8",
+          "url": "20-coroutines/#208-sneakiness-with-processes"
+        },
+        {
+          "section": "21.8.4",
+          "url": "21-interrupts/#2184-gc"
+        },
+        {
+          "section": "22.3",
+          "url": "22-storage-management/#223-other-storage"
+        }
+      ]
+    },
+    "SETG": {
+      "primary": [
+        {
+          "section": "4.2.1",
+          "url": "04-values-of-atoms/#421-setg-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "5.3",
+          "url": "05-simple-functions/#53-application-of-functions-binding-1"
+        },
+        {
+          "section": "21.8.4",
+          "url": "21-interrupts/#2184-gc"
+        },
+        {
+          "section": "22.3",
+          "url": "22-storage-management/#223-other-storage"
+        }
+      ]
+    },
+    "SETLOC": {
+      "primary": [
+        {
+          "section": "12.3.2",
+          "url": "12-locatives/#1232-setloc"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "12.1.1",
+          "url": "12-locatives/#1211-lloc"
+        },
+        {
+          "section": "12.4",
+          "url": "12-locatives/#124-note-on-locatives"
+        }
+      ]
+    },
+    "SIN": {
+      "primary": [
+        {
+          "section": "5.5",
+          "url": "05-simple-functions/#55-examples-comments-1"
+        }
+      ],
+      "secondary": []
+    },
+    "SLEEP": {
+      "primary": [
+        {
+          "section": "21.10.2",
+          "url": "21-interrupts/#21102-sleep"
+        }
+      ],
+      "secondary": []
+    },
+    "SNAME": {
+      "primary": [
+        {
+          "section": "11.7.3",
+          "url": "11-input-output/#1173-sname"
+        }
+      ],
+      "secondary": []
+    },
+    "SNM": {
+      "primary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.6.1",
+          "url": "11-input-output/#1161-save"
+        },
+        {
+          "section": "11.7.3",
+          "url": "11-input-output/#1173-sname"
+        },
+        {
+          "section": "Appendix 5",
+          "url": "appendix-5-initial-settings/#appendix-5-initial-settings"
+        }
+      ]
+    },
+    "SORT": {
+      "primary": [
+        {
+          "section": "7.6.3.2",
+          "url": "07-structured-objects/#7632-sort"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "8.2.2",
+          "url": "08-truth/#822-equality-and-membership-1"
+        }
+      ]
+    },
+    "SORTX": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "7.6.3.2",
+          "url": "07-structured-objects/#7632-sort"
+        }
+      ]
+    },
+    "SPECIAL": {
+      "primary": [
+        {
+          "section": "14.1",
+          "url": "14-data-type-declarations/#141-patterns"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "17.2",
+          "url": "17-macro-operations/#172-eval-macros"
+        },
+        {
+          "section": "22.1.1",
+          "url": "22-storage-management/#2211-stacks-and-other-internal-vectors"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#variable-bindings"
+        }
+      ]
+    },
+    "SPECIAL-CHECK": {
+      "primary": [
+        {
+          "section": "14.7.2",
+          "url": "14-data-type-declarations/#1472-special-check-and-special-mode"
+        }
+      ],
+      "secondary": []
+    },
+    "SPECIAL-MODE": {
+      "primary": [
+        {
+          "section": "14.7.2",
+          "url": "14-data-type-declarations/#1472-special-check-and-special-mode"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "14.1",
+          "url": "14-data-type-declarations/#141-patterns"
+        }
+      ]
+    },
+    "SPLICE": {
+      "primary": [
+        {
+          "section": "17.1.3.1",
+          "url": "17-macro-operations/#17131-read-finally"
+        }
+      ],
+      "secondary": []
+    },
+    "SPNAME": {
+      "primary": [
+        {
+          "section": "15.7.8",
+          "url": "15-lexical-blocking/#1578-spname"
+        }
+      ],
+      "secondary": []
+    },
+    "SQRT": {
+      "primary": [
+        {
+          "section": "5.5",
+          "url": "05-simple-functions/#55-examples-comments-1"
+        }
+      ],
+      "secondary": []
+    },
+    "SQUOTA": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "Appendix 2",
+          "url": "appendix-2-predefined-subroutines/#appendix-2-predefined-subroutines"
+        }
+      ]
+    },
+    "STACKFORM": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "10.3.5",
+          "url": "10-looping/#1035-stackform"
+        }
+      ]
+    },
+    "STATE": {
+      "primary": [
+        {
+          "section": "20.2",
+          "url": "20-coroutines/#202-state-of-a-process"
+        }
+      ],
+      "secondary": []
+    },
+    "STORAGE": {
+      "primary": [
+        {
+          "section": "22.2.2",
+          "url": "22-storage-management/#2222-non-garbage-collected-storage-the-primtype"
+        }
+      ],
+      "secondary": []
+    },
+    "STRCOMP": {
+      "primary": [
+        {
+          "section": "8.2.2",
+          "url": "08-truth/#822-equality-and-membership-1"
+        }
+      ],
+      "secondary": []
+    },
+    "STRING": {
+      "primary": [
+        {
+          "section": "7.2.4",
+          "url": "07-structured-objects/#724-string-1"
+        },
+        {
+          "section": "7.5.3",
+          "url": "07-structured-objects/#753-list-vector-uvector-and-string-the-subrs-1"
+        },
+        {
+          "section": "7.6.6",
+          "url": "07-structured-objects/#766-string-the-primtype-and-character-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "7.6.7",
+          "url": "07-structured-objects/#767-bytes"
+        },
+        {
+          "section": "11.1.2.3",
+          "url": "11-input-output/#11123-princ"
+        },
+        {
+          "section": "17.1.3.1",
+          "url": "17-macro-operations/#17131-read-finally"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#appendix-1-a-look-inside"
+        }
+      ]
+    },
+    "STRUCTURED": {
+      "primary": [
+        {
+          "section": "14.1",
+          "url": "14-data-type-declarations/#141-patterns"
+        }
+      ],
+      "secondary": []
+    },
+    "STRUCTURED?": {
+      "primary": [
+        {
+          "section": "8.2.4",
+          "url": "08-truth/#824-object-properties-1"
+        }
+      ],
+      "secondary": []
+    },
+    "SUBR": {
+      "primary": [
+        {
+          "section": "3.3",
+          "url": "03-built-in-functions/#33-built-in-functions-type-subr-type-fsubr-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "4.2.3",
+          "url": "04-values-of-atoms/#423-note-on-subrs-and-fsubrs"
+        },
+        {
+          "section": "16.3",
+          "url": "16-errors-frames-etc/#163-frame-the-type"
+        }
+      ]
+    },
+    "Subroutine": {
+      "primary": [
+        {
+          "section": "16.3",
+          "url": "16-errors-frames-etc/#163-frame-the-type"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "3.3",
+          "url": "03-built-in-functions/#33-built-in-functions-type-subr-type-fsubr-1"
+        }
+      ]
+    },
+    "SUBSTITUTE": {
+      "primary": [
+        {
+          "section": "22.9.1",
+          "url": "22-storage-management/#2291-substitute"
+        }
+      ],
+      "secondary": []
+    },
+    "SUBSTRUC": {
+      "primary": [
+        {
+          "section": "7.1.7",
+          "url": "07-structured-objects/#717-substruc"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "7.4",
+          "url": "07-structured-objects/#74-examples-1"
+        }
+      ]
+    },
+    "SUICIDE": {
+      "primary": [
+        {
+          "section": "20.7.5",
+          "url": "20-coroutines/#2075-suicide"
+        }
+      ],
+      "secondary": []
+    },
+    "T": {
+      "primary": [
+        {
+          "section": "8.2",
+          "url": "08-truth/#82-predicates-1"
+        }
+      ],
+      "secondary": []
+    },
+    "TAG": {
+      "primary": [
+        {
+          "section": "10.4",
+          "url": "10-looping/#104-go-and-tag"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "22.1.1",
+          "url": "22-storage-management/#2211-stacks-and-other-internal-vectors"
+        }
+      ]
+    },
+    "TEMPLATE": {
+      "primary": [
+        {
+          "section": "7.2.6",
+          "url": "07-structured-objects/#726-template"
+        },
+        {
+          "section": "7.6.8",
+          "url": "07-structured-objects/#768-template"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#basic-data-structures"
+        }
+      ]
+    },
+    "Tenex": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "1.2",
+          "url": "01-basic-introduction/#12-typing-1"
+        },
+        {
+          "section": "1.3",
+          "url": "01-basic-introduction/#13-loading-a-file-1"
+        },
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "11.6.1",
+          "url": "11-input-output/#1161-save"
+        },
+        {
+          "section": "11.9",
+          "url": "11-input-output/#119-internal-channels"
+        },
+        {
+          "section": "11.10",
+          "url": "11-input-output/#1110-the-net-device-the-arpa-network"
+        },
+        {
+          "section": "11.10.3",
+          "url": "11-input-output/#11103-nets"
+        },
+        {
+          "section": "16.8",
+          "url": "16-errors-frames-etc/#168-control-s-s"
+        },
+        {
+          "section": "19.8",
+          "url": "19-compiled-programs/#198-rsubrs-in-files"
+        },
+        {
+          "section": "21.2",
+          "url": "21-interrupts/#212-event"
+        },
+        {
+          "section": "21.8.1",
+          "url": "21-interrupts/#2181-char-received"
+        },
+        {
+          "section": "21.8.6",
+          "url": "21-interrupts/#2186-clock"
+        },
+        {
+          "section": "21.8.10",
+          "url": "21-interrupts/#21810-sysdown"
+        },
+        {
+          "section": "21.8.12",
+          "url": "21-interrupts/#21812-ipc"
+        },
+        {
+          "section": "21.8.13",
+          "url": "21-interrupts/#21813-inferior"
+        },
+        {
+          "section": "21.8.14",
+          "url": "21-interrupts/#21814-runt-and-realt"
+        },
+        {
+          "section": "21.8.15",
+          "url": "21-interrupts/#21815-dangerous-interrupts"
+        },
+        {
+          "section": "Appendix 2",
+          "url": "appendix-2-predefined-subroutines/#appendix-2-predefined-subroutines"
+        }
+      ]
+    },
+    "TERPRI": {
+      "primary": [
+        {
+          "section": "11.1.2.4",
+          "url": "11-input-output/#11124-terpri"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "8.4.1",
+          "url": "08-truth/#841-and-and-or-as-short-conds"
+        },
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        }
+      ]
+    },
+    "THIS-PROCESS": {
+      "primary": [
+        {
+          "section": "20.7.2",
+          "url": "20-coroutines/#2072-main"
+        },
+        {
+          "section": "20.7.3",
+          "url": "20-coroutines/#2073-me"
+        }
+      ],
+      "secondary": []
+    },
+    "TIME": {
+      "primary": [
+        {
+          "section": "23.1",
+          "url": "23-mdl-as-a-system-process/#231-time"
+        }
+      ],
+      "secondary": []
+    },
+    "TO": {
+      "primary": [
+        {
+          "section": "11.7.9",
+          "url": "11-input-output/#1179-rename"
+        }
+      ],
+      "secondary": []
+    },
+    "TOP": {
+      "primary": [
+        {
+          "section": "7.6.2.2",
+          "url": "07-structured-objects/#7622-top-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#basic-data-structures"
+        }
+      ]
+    },
+    "TOPLEVEL": {
+      "primary": [
+        {
+          "section": "16.3.3",
+          "url": "16-errors-frames-etc/#1633-frame-the-subr"
+        }
+      ],
+      "secondary": []
+    },
+    "Tops-20": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "1.2",
+          "url": "01-basic-introduction/#12-typing-1"
+        },
+        {
+          "section": "1.3",
+          "url": "01-basic-introduction/#13-loading-a-file-1"
+        },
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "11.6.1",
+          "url": "11-input-output/#1161-save"
+        },
+        {
+          "section": "11.9",
+          "url": "11-input-output/#119-internal-channels"
+        },
+        {
+          "section": "11.10",
+          "url": "11-input-output/#1110-the-net-device-the-arpa-network"
+        },
+        {
+          "section": "11.10.3",
+          "url": "11-input-output/#11103-nets"
+        },
+        {
+          "section": "16.8",
+          "url": "16-errors-frames-etc/#168-control-s-s"
+        },
+        {
+          "section": "19.8",
+          "url": "19-compiled-programs/#198-rsubrs-in-files"
+        },
+        {
+          "section": "21.2",
+          "url": "21-interrupts/#212-event"
+        },
+        {
+          "section": "21.8.1",
+          "url": "21-interrupts/#2181-char-received"
+        },
+        {
+          "section": "21.8.6",
+          "url": "21-interrupts/#2186-clock"
+        },
+        {
+          "section": "21.8.10",
+          "url": "21-interrupts/#21810-sysdown"
+        },
+        {
+          "section": "21.8.12",
+          "url": "21-interrupts/#21812-ipc"
+        },
+        {
+          "section": "21.8.13",
+          "url": "21-interrupts/#21813-inferior"
+        },
+        {
+          "section": "21.8.14",
+          "url": "21-interrupts/#21814-runt-and-realt"
+        },
+        {
+          "section": "21.8.15",
+          "url": "21-interrupts/#21815-dangerous-interrupts"
+        },
+        {
+          "section": "Appendix 2",
+          "url": "appendix-2-predefined-subroutines/#appendix-2-predefined-subroutines"
+        }
+      ]
+    },
+    "TTYECHO": {
+      "primary": [
+        {
+          "section": "11.8.2",
+          "url": "11-input-output/#1182-ttyecho"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "16.1",
+          "url": "16-errors-frames-etc/#161-listen"
+        }
+      ]
+    },
+    "TUPLE": {
+      "primary": [
+        {
+          "section": "9.2.1",
+          "url": "09-functions/#921-tuple-and-tuple-the-type-1"
+        },
+        {
+          "section": "9.2.2",
+          "url": "09-functions/#922-tuple-the-subr-and-ituple"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "22.1.1",
+          "url": "22-storage-management/#2211-stacks-and-other-internal-vectors"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#appendix-1-a-look-inside"
+        }
+      ]
+    },
+    "TYI": {
+      "primary": [
+        {
+          "section": "11.8.3",
+          "url": "11-input-output/#1183-tyi"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.2.1",
+          "url": "11-input-output/#1121-open"
+        },
+        {
+          "section": "21.8.7",
+          "url": "21-interrupts/#2187-blocked"
+        },
+        {
+          "section": "21.8.8",
+          "url": "21-interrupts/#2188-unblocked"
+        }
+      ]
+    },
+    "TYPE": {
+      "primary": [
+        {
+          "section": "2.2",
+          "url": "02-read-evaluate-print/#22-philosophy-types-1"
+        },
+        {
+          "section": "6.3.1",
+          "url": "06-data-types/#631-type-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "8.2.4",
+          "url": "08-truth/#824-object-properties-1"
+        },
+        {
+          "section": "10.2.3",
+          "url": "10-looping/#1023-examples-1"
+        },
+        {
+          "section": "22.1.1",
+          "url": "22-storage-management/#2211-stacks-and-other-internal-vectors"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#appendix-1-a-look-inside"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#basic-data-structures"
+        }
+      ]
+    },
+    "TYPE-C": {
+      "primary": [
+        {
+          "section": "19.5",
+          "url": "19-compiled-programs/#195-type-c-and-type-w"
+        }
+      ],
+      "secondary": []
+    },
+    "TYPE-W": {
+      "primary": [
+        {
+          "section": "19.5",
+          "url": "19-compiled-programs/#195-type-c-and-type-w"
+        }
+      ],
+      "secondary": []
+    },
+    "TYPE?": {
+      "primary": [
+        {
+          "section": "8.2.4",
+          "url": "08-truth/#824-object-properties-1"
+        }
+      ],
+      "secondary": []
+    },
+    "TYPEPRIM": {
+      "primary": [
+        {
+          "section": "6.3.3",
+          "url": "06-data-types/#633-typeprim-1"
+        }
+      ],
+      "secondary": []
+    },
+    "UNAME": {
+      "primary": [
+        {
+          "section": "23.2",
+          "url": "23-mdl-as-a-system-process/#232-names"
+        }
+      ],
+      "secondary": []
+    },
+    "UNASSIGN": {
+      "primary": [
+        {
+          "section": "4.3.3",
+          "url": "04-values-of-atoms/#433-unassign"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "20.8",
+          "url": "20-coroutines/#208-sneakiness-with-processes"
+        }
+      ]
+    },
+    "UNBOUND": {
+      "primary": [],
+      "secondary": [
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#basic-data-structures"
+        },
+        {
+          "section": "Appendix 3",
+          "url": "appendix-3-predefined-types/#appendix-3-predefined-types"
+        }
+      ]
+    },
+    "UNMANIFEST": {
+      "primary": [
+        {
+          "section": "14.5.2",
+          "url": "14-data-type-declarations/#1452-manifest-and-unmanifest"
+        }
+      ],
+      "secondary": []
+    },
+    "UNPARSE": {
+      "primary": [
+        {
+          "section": "7.6.6.4",
+          "url": "07-structured-objects/#7664-unparse-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "15.7.7",
+          "url": "15-lexical-blocking/#1577-pname"
+        }
+      ]
+    },
+    "UNSPECIAL": {
+      "primary": [
+        {
+          "section": "14.1",
+          "url": "14-data-type-declarations/#141-patterns"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#the-control-stack"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#variable-bindings"
+        }
+      ]
+    },
+    "UNWIND": {
+      "primary": [
+        {
+          "section": "16.6",
+          "url": "16-errors-frames-etc/#166-unwind"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#variable-bindings"
+        }
+      ]
+    },
+    "UTYPE": {
+      "primary": [
+        {
+          "section": "7.6.5.1",
+          "url": "07-structured-objects/#7651-utype-1"
+        }
+      ],
+      "secondary": []
+    },
+    "UVECTOR": {
+      "primary": [
+        {
+          "section": "7.2.3",
+          "url": "07-structured-objects/#723-uvector-1"
+        },
+        {
+          "section": "7.5.3",
+          "url": "07-structured-objects/#753-list-vector-uvector-and-string-the-subrs-1"
+        },
+        {
+          "section": "7.6.4",
+          "url": "07-structured-objects/#764-vector-the-primtype-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "7.5.2",
+          "url": "07-structured-objects/#752-quote-1"
+        },
+        {
+          "section": "7.6.7",
+          "url": "07-structured-objects/#767-bytes"
+        },
+        {
+          "section": "24.1",
+          "url": "24-efficiency-and-tastefulness/#241-efficiency"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#appendix-1-a-look-inside"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#basic-data-structures"
+        }
+      ]
+    },
+    "VALID-TYPE?": {
+      "primary": [
+        {
+          "section": "6.4.2",
+          "url": "06-data-types/#642-valid-type"
+        }
+      ],
+      "secondary": []
+    },
+    "VALRET": {
+      "primary": [
+        {
+          "section": "23.3",
+          "url": "23-mdl-as-a-system-process/#233-exits"
+        }
+      ],
+      "secondary": []
+    },
+    "VALUE": {
+      "primary": [
+        {
+          "section": "4.4",
+          "url": "04-values-of-atoms/#44-value"
+        },
+        {
+          "section": "Chapter 14",
+          "url": "14-data-type-declarations/#chapter-14-data-type-declarations"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "20.8",
+          "url": "20-coroutines/#208-sneakiness-with-processes"
+        }
+      ]
+    },
+    "VECTOR": {
+      "primary": [
+        {
+          "section": "7.2.2",
+          "url": "07-structured-objects/#722-vector-1"
+        },
+        {
+          "section": "7.5.3",
+          "url": "07-structured-objects/#753-list-vector-uvector-and-string-the-subrs-1"
+        },
+        {
+          "section": "7.6.5",
+          "url": "07-structured-objects/#765-uvector-the-primtype-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "7.5.2",
+          "url": "07-structured-objects/#752-quote-1"
+        },
+        {
+          "section": "21.8.4",
+          "url": "21-interrupts/#2184-gc"
+        },
+        {
+          "section": "24.1",
+          "url": "24-efficiency-and-tastefulness/#241-efficiency"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#appendix-1-a-look-inside"
+        },
+        {
+          "section": "Appendix 1",
+          "url": "appendix-1-a-look-inside/#basic-data-structures"
+        }
+      ]
+    },
+    "XJNAME": {
+      "primary": [
+        {
+          "section": "23.2",
+          "url": "23-mdl-as-a-system-process/#232-names"
+        }
+      ],
+      "secondary": []
+    },
+    "XORB": {
+      "primary": [
+        {
+          "section": "18.5",
+          "url": "18-machine-words-and-bits/#185-bitwise-boolean-operations"
+        }
+      ],
+      "secondary": []
+    },
+    "XUNAME": {
+      "primary": [
+        {
+          "section": "23.2",
+          "url": "23-mdl-as-a-system-process/#232-names"
+        }
+      ],
+      "secondary": []
+    },
+    "[": {
+      "primary": [
+        {
+          "section": "7.2.2",
+          "url": "07-structured-objects/#722-vector-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.6.3.1",
+          "url": "02-read-evaluate-print/#2631-non-pnames"
+        }
+      ]
+    },
+    "\\": {
+      "primary": [
+        {
+          "section": "2.6.3.3",
+          "url": "02-read-evaluate-print/#2633--backslash-in-atoms"
+        },
+        {
+          "section": "7.2.4",
+          "url": "07-structured-objects/#724-string-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.1.2.3",
+          "url": "11-input-output/#11123-princ"
+        },
+        {
+          "section": "17.1.3.1",
+          "url": "17-macro-operations/#17131-read-finally"
+        }
+      ]
+    },
+    "]": {
+      "primary": [
+        {
+          "section": "7.2.2",
+          "url": "07-structured-objects/#722-vector-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.6.3.1",
+          "url": "02-read-evaluate-print/#2631-non-pnames"
+        }
+      ]
+    },
+    "^": {
+      "primary": [
+        {
+          "section": "Notation",
+          "url": "00-front-matter/#notation"
+        },
+        {
+          "section": "11.4.2.3",
+          "url": "11-input-output/#11423-image"
+        }
+      ],
+      "secondary": []
+    },
+    "^@": {
+      "primary": [
+        {
+          "section": "1.2",
+          "url": "01-basic-introduction/#12-typing-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "7.5.4",
+          "url": "07-structured-objects/#754-ilist-ivector-iuvector-and-istring-1"
+        },
+        {
+          "section": "11.1.1",
+          "url": "11-input-output/#1111-input"
+        },
+        {
+          "section": "11.8.1",
+          "url": "11-input-output/#1181-echopair"
+        }
+      ]
+    },
+    "^D": {
+      "primary": [
+        {
+          "section": "1.2",
+          "url": "01-basic-introduction/#12-typing-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.1.1",
+          "url": "11-input-output/#1111-input"
+        },
+        {
+          "section": "11.8.1",
+          "url": "11-input-output/#1181-echopair"
+        }
+      ]
+    },
+    "^G": {
+      "primary": [
+        {
+          "section": "1.2",
+          "url": "01-basic-introduction/#12-typing-1"
+        },
+        {
+          "section": "16.7",
+          "url": "16-errors-frames-etc/#167-control-g-g"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "21.8.1",
+          "url": "21-interrupts/#2181-char-received"
+        }
+      ]
+    },
+    "^L": {
+      "primary": [
+        {
+          "section": "1.2",
+          "url": "01-basic-introduction/#12-typing-1"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "11.1.1",
+          "url": "11-input-output/#1111-input"
+        },
+        {
+          "section": "11.8.1",
+          "url": "11-input-output/#1181-echopair"
+        }
+      ]
+    },
+    "^O": {
+      "primary": [
+        {
+          "section": "1.2",
+          "url": "01-basic-introduction/#12-typing-1"
+        },
+        {
+          "section": "16.8",
+          "url": "16-errors-frames-etc/#168-control-s-s"
+        }
+      ],
+      "secondary": []
+    },
+    "^S": {
+      "primary": [
+        {
+          "section": "1.2",
+          "url": "01-basic-introduction/#12-typing-1"
+        },
+        {
+          "section": "16.8",
+          "url": "16-errors-frames-etc/#168-control-s-s"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "16.1",
+          "url": "16-errors-frames-etc/#161-listen"
+        },
+        {
+          "section": "21.8.1",
+          "url": "21-interrupts/#2181-char-received"
+        }
+      ]
+    },
+    "{": {
+      "primary": [
+        {
+          "section": "7.2.6",
+          "url": "07-structured-objects/#726-template"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.6.3.1",
+          "url": "02-read-evaluate-print/#2631-non-pnames"
+        }
+      ]
+    },
+    "}": {
+      "primary": [
+        {
+          "section": "7.2.6",
+          "url": "07-structured-objects/#726-template"
+        }
+      ],
+      "secondary": [
+        {
+          "section": "2.6.3.1",
+          "url": "02-read-evaluate-print/#2631-non-pnames"
+        }
+      ]
+    }
+  }
+}
