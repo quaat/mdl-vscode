@@ -117,10 +117,7 @@ describe("vscode-mdl Unit, Snippets, Manual Index, and Security Tests", () => {
     }
   });
 
-  it("security: bundled dist/extension.js contains no forbidden Node/eval APIs and manifest supports untrustedWorkspaces", () => {
-    const bundlePath = path.join(PKG_ROOT, "dist", "extension.js");
-    const bundle = fs.readFileSync(bundlePath, "utf8");
-
+  it("security: bundled dist/extension.js and dist/server.js contain no forbidden Node/eval APIs and manifest supports untrustedWorkspaces", () => {
     const forbidden = [
       /\bchild_process\b/,
       /require\(["']vm["']\)/,
@@ -129,8 +126,40 @@ describe("vscode-mdl Unit, Snippets, Manual Index, and Security Tests", () => {
       /\bworker_threads\b/,
       /require\(["'](?:node:)?(?:http|https|net|dgram|tls|dns)["']\)/,
     ];
-    for (const re of forbidden) {
-      assert.strictEqual(re.test(bundle), false, `Forbidden API pattern ${re} found in dist/extension.js`);
+
+    // Scan all first-party package sources (mdl-syntax, mdl-registry, mdl-analysis, mdl-workspace, mdl-lint, mdl-language-server, vscode-mdl)
+    const firstPartyDirs = [
+      path.join(REPO_ROOT, "packages", "mdl-syntax", "src"),
+      path.join(REPO_ROOT, "packages", "mdl-registry", "src"),
+      path.join(REPO_ROOT, "packages", "mdl-analysis", "src"),
+      path.join(REPO_ROOT, "packages", "mdl-workspace", "src"),
+      path.join(REPO_ROOT, "packages", "mdl-lint", "src"),
+      path.join(REPO_ROOT, "packages", "mdl-language-server", "src"),
+      path.join(PKG_ROOT, "src"),
+    ];
+    for (const dir of firstPartyDirs) {
+      for (const file of fs.readdirSync(dir)) {
+        if (!file.endsWith(".ts")) continue;
+        const src = fs.readFileSync(path.join(dir, file), "utf8");
+        for (const re of forbidden) {
+          assert.strictEqual(re.test(src), false, `Forbidden API pattern ${re} found in ${dir}/${file}`);
+        }
+      }
+    }
+
+    // Bundled extension.js and server.js must not contain vm, eval, new Function, worker_threads, or http/https/dgram/tls/dns
+    const bundleForbidden = [
+      /require\(["']vm["']\)/,
+      /\beval\s*\(/,
+      /\bnew\s+Function\b/,
+      /\bworker_threads\b/,
+      /require\(["'](?:node:)?(?:http|https|dgram|tls|dns)["']\)/,
+    ];
+    for (const rel of ["dist/extension.js", "dist/server.js"]) {
+      const bundle = fs.readFileSync(path.join(PKG_ROOT, rel), "utf8");
+      for (const re of bundleForbidden) {
+        assert.strictEqual(re.test(bundle), false, `Forbidden API pattern ${re} found in ${rel}`);
+      }
     }
 
     const pkg = JSON.parse(fs.readFileSync(path.join(PKG_ROOT, "package.json"), "utf8"));

@@ -1,4 +1,5 @@
 import esbuild from "esbuild";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,3 +16,11 @@ await esbuild.build({
   sourcemap: false,
 });
 console.log("[vscode-mdl] Bundled dist/extension.js");
+
+const lspSrc = path.resolve(__dirname, "..", "mdl-language-server", "dist", "server.js");
+const lspDst = path.join(__dirname, "dist", "server.js");
+if (!fs.existsSync(lspSrc)) {
+  throw new Error(`Missing bundled language server at ${lspSrc}. Build @mdl-tools/language-server first.`);
+}
+fs.copyFileSync(lspSrc, lspDst);
+console.log("[vscode-mdl] Copied dist/server.js");

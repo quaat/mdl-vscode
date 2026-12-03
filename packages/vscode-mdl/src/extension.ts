@@ -1,54 +1,37 @@
+import * as path from "node:path";
 import * as vscode from "vscode";
-import { AnalysisManager } from "./analysisManager";
+import {
+  CloseAction,
+  ErrorAction,
+  LanguageClient,
+  LanguageClientOptions,
+  ServerOptions,
+  TransportKind,
+} from "vscode-languageclient/node";
 import { ParseCache } from "./cache";
 import { registerToggleObjectComment } from "./comment";
 import { MdlFoldingRangeProvider } from "./folding";
 import { MdlOnTypeFormattingProvider } from "./indent";
 import { registerLangDetection } from "./langDetect";
 import { registerManualCommands } from "./manual";
-import {
-  MdlCompletionProvider,
-  MdlHoverProvider,
-  MdlSignatureHelpProvider,
-} from "./providers";
 
 const MDL_SELECTOR: vscode.DocumentSelector = { language: "mdl" };
 
-export function activate(context: vscode.ExtensionContext): void {
-  const cache = new ParseCache();
-  const analysisManager = new AnalysisManager();
+let client: LanguageClient | undefined;
 
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  const cache = new ParseCache();
+
+  // Client-side structural editing features remain active regardless of server state
   context.subscriptions.push(
-    analysisManager,
-    vscode.workspace.onDidOpenTextDocument((doc) => {
-      if (doc.languageId === "mdl") {
-        analysisManager.publishDiagnosticsNow(doc);
-      }
-    }),
-    vscode.workspace.onDidChangeTextDocument((e) => {
-      if (e.document.languageId === "mdl") {
-        analysisManager.scheduleDiagnostics(e.document);
-      }
-    }),
     vscode.workspace.onDidCloseTextDocument((doc) => {
       cache.delete(doc.uri);
-      analysisManager.delete(doc.uri);
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("mdl")) {
         cache.clear();
-        analysisManager.refreshAll();
       }
-    })
-  );
-
-  for (const doc of vscode.workspace.textDocuments) {
-    if (doc.languageId === "mdl") {
-      analysisManager.publishDiagnosticsNow(doc);
-    }
-  }
-
-  context.subscriptions.push(
+    }),
     vscode.languages.registerFoldingRangeProvider(
       MDL_SELECTOR,
       new MdlFoldingRangeProvider(cache)
@@ -57,33 +40,62 @@ export function activate(context: vscode.ExtensionContext): void {
       MDL_SELECTOR,
       new MdlOnTypeFormattingProvider(cache),
       "\n"
-    ),
-    vscode.languages.registerHoverProvider(
-      MDL_SELECTOR,
-      new MdlHoverProvider(analysisManager)
-    ),
-    vscode.languages.registerCompletionItemProvider(
-      MDL_SELECTOR,
-      new MdlCompletionProvider(analysisManager),
-      ".",
-      ",",
-      "<",
-      "#",
-      '"'
-    ),
-    vscode.languages.registerSignatureHelpProvider(
-      MDL_SELECTOR,
-      new MdlSignatureHelpProvider(analysisManager),
-      " ",
-      "\t"
     )
   );
 
   registerToggleObjectComment(context, cache);
   registerManualCommands(context, cache);
   registerLangDetection(context);
+
+  // Launch ONLY the extension-owned bundled language server (never workspace-configured executables)
+  const serverModule = context.asAbsolutePath(path.join("dist", "server.js"));
+  const serverOptions: ServerOptions = {
+    run: { module: serverModule, transport: TransportKind.stdio },
+    debug: { module: serverModule, transport: TransportKind.stdio },
+  };
+
+  let restarts = 0;
+  const clientOptions: LanguageClientOptions = {
+    documentSelector: [{ language: "mdl" }],
+    synchronize: {
+      configurationSection: "mdl",
+      fileEvents: vscode.workspace.createFileSystemWatcher("**/*.{mdl,mud}"),
+    },
+    errorHandler: {
+      error: () => ({ action: ErrorAction.Continue }),
+      closed: () => {
+        restarts += 1;
+        if (restarts <= 3) {
+          return { action: CloseAction.Restart };
+        }
+        return { action: CloseAction.DoNotRestart };
+      },
+    },
+  };
+
+  client = new LanguageClient(
+    "mdlLanguageServer",
+    "MDL Language Server",
+    serverOptions,
+    clientOptions
+  );
+
+  context.subscriptions.push({
+    dispose: () => {
+      void client?.stop();
+    },
+  });
+
+  try {
+    await client.start();
+  } catch {
+    // Graceful fallback: basic client editing features remain operational
+  }
 }
 
-export function deactivate(): void {
-  // No persistent background resources
+export async function deactivate(): Promise<void> {
+  if (client) {
+    await client.stop();
+    client = undefined;
+  }
 }

@@ -124,13 +124,27 @@ describe("MDL VS Code Extension Integration Suite", () => {
     assert.strictEqual(strEdits?.length ?? 0, 0);
   });
 
-  it("provides hover, completion, signature help, and live diagnostics from mdl-analysis", async () => {
+  it("provides LSP hover, completion (preserving . prefix), signature help, navigation, semantic tokens, and CLI diagnostic parity", async () => {
     const doc = await vscode.workspace.openTextDocument({
       language: "mdl",
-      content: "<DEFINE ADD1 (X) #DECL ((X) FIX) <+ .X 1>>\n<NTH>\n",
+      content: "<DEFINE ADD1 (X) #DECL ((X) FIX) <+ .X 1>>\n<ADD1 2>\n<NTH>\n",
     });
     await vscode.window.showTextDocument(doc);
-    await new Promise((r) => setTimeout(r, 250));
+
+    // Wait up to 4s for LSP server startup + initial diagnostics
+    let diags: vscode.Diagnostic[] = [];
+    for (let i = 0; i < 40; i++) {
+      diags = vscode.languages.getDiagnostics(doc.uri);
+      if (diags.some((d) => d.code === "MDL-SEM-004")) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.ok(diags.some((d) => d.code === "MDL-SEM-004"));
+
+    // Verify LSP diagnostic parity with @mdl-tools/analysis
+    const { analyzeDocument, DEFAULT_ANALYSIS_CONFIG } = await import("@mdl-tools/analysis");
+    const expected = analyzeDocument(doc.getText(), DEFAULT_ANALYSIS_CONFIG);
+    assert.strictEqual(diags.length, expected.diagnostics.length);
+    assert.strictEqual(diags[0].code, expected.diagnostics[0].code);
 
     const hovers = await vscode.commands.executeCommand<vscode.Hover[]>(
       "vscode.executeHoverProvider",
@@ -153,7 +167,31 @@ describe("MDL VS Code Extension Integration Suite", () => {
     );
     assert.ok(sigs && sigs.signatures.length >= 1);
 
-    const diags = vscode.languages.getDiagnostics(doc.uri);
-    assert.ok(diags.some((d) => d.code === "MDL-SEM-004"));
+    const defs = await vscode.commands.executeCommand<vscode.Location[]>(
+      "vscode.executeDefinitionProvider",
+      doc.uri,
+      new vscode.Position(1, 2)
+    );
+    assert.ok(defs && defs.length === 1);
+    assert.strictEqual(defs[0].range.start.line, 0);
+
+    const refs = await vscode.commands.executeCommand<vscode.Location[]>(
+      "vscode.executeReferenceProvider",
+      doc.uri,
+      new vscode.Position(1, 2)
+    );
+    assert.ok(refs && refs.length >= 2);
+
+    const syms = await vscode.commands.executeCommand<vscode.DocumentSymbol[]>(
+      "vscode.executeDocumentSymbolProvider",
+      doc.uri
+    );
+    assert.ok(syms && syms.some((s) => s.name === "ADD1"));
+
+    const semTokens = await vscode.commands.executeCommand<vscode.SemanticTokens>(
+      "vscode.provideDocumentSemanticTokens",
+      doc.uri
+    );
+    assert.ok(semTokens && semTokens.data.length > 0);
   });
 });

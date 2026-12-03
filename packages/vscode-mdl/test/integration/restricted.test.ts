@@ -24,5 +24,18 @@ export async function runRestrictedChecks(): Promise<void> {
   assert.strictEqual(doc.getText(), ";<DEFINE FOO ()\n  1>\n");
   await vscode.commands.executeCommand("mdl.toggleObjectComment");
   assert.strictEqual(doc.getText(), "<DEFINE FOO ()\n  1>\n");
-  console.log("[restricted-mode] PASS: isTrusted=false, folding & commenting verified");
+
+  // Verify LSP hover operates safely in Restricted Mode without executing code
+  let hovers: vscode.Hover[] | undefined;
+  for (let i = 0; i < 30; i++) {
+    hovers = await vscode.commands.executeCommand<vscode.Hover[]>(
+      "vscode.executeHoverProvider",
+      doc.uri,
+      new vscode.Position(0, 2)
+    );
+    if (hovers && hovers.length > 0) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(hovers && hovers.length >= 1);
+  console.log("[restricted-mode] PASS: isTrusted=false, folding, commenting & LSP hover verified");
 }
