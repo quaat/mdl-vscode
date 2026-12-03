@@ -8,8 +8,8 @@ sources (`.mdl`, `.mud`, ITS archives) and modern `#lang mdl` development with
 ## Verified Status
 
 - **M0 (Phase 0 Architecture & Conformance)**: `PASS` — [M0 Report](docs/evidence/M0/REPORT.md)
-- **M1 (Phase 1 Basic VS Code Extension & `mdl-syntax`)**: `PASS` (local Linux; CI `NOT RUN`) — [M1 Report](docs/evidence/M1/REPORT.md)
-- **Next Milestone**: **M2 (Phase 2 Shared Language Intelligence)** — `mdl-analysis` registry, hover, completion, signature help, and `mdl-lint` CLI ([Development Plan](docs/DEVELOPMENT-PLAN.md)).
+- **M1 (Phase 1 Basic VS Code Extension & `mdl-syntax`)**: `PASS` (formally accepted; multi-OS CI & Restricted Mode verified) — [M1.1 Report](docs/evidence/M1.1/REPORT.md)
+- **Next Milestone**: **M2 (Phase 2 Shared Language Intelligence)** — `mdl-registry`, `mdl-analysis`, hover/completion/signature help, and `mdl-lint` CLI ([Development Plan](docs/DEVELOPMENT-PLAN.md)).
 
 ## Supported and Unsupported Capabilities (Phase 1)
 
