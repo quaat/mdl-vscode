@@ -123,4 +123,37 @@ describe("MDL VS Code Extension Integration Suite", () => {
     );
     assert.strictEqual(strEdits?.length ?? 0, 0);
   });
+
+  it("provides hover, completion, signature help, and live diagnostics from mdl-analysis", async () => {
+    const doc = await vscode.workspace.openTextDocument({
+      language: "mdl",
+      content: "<DEFINE ADD1 (X) #DECL ((X) FIX) <+ .X 1>>\n<NTH>\n",
+    });
+    await vscode.window.showTextDocument(doc);
+    await new Promise((r) => setTimeout(r, 250));
+
+    const hovers = await vscode.commands.executeCommand<vscode.Hover[]>(
+      "vscode.executeHoverProvider",
+      doc.uri,
+      new vscode.Position(0, 2)
+    );
+    assert.ok(hovers && hovers.length >= 1);
+
+    const comps = await vscode.commands.executeCommand<vscode.CompletionList>(
+      "vscode.executeCompletionItemProvider",
+      doc.uri,
+      new vscode.Position(0, 37)
+    );
+    assert.ok(comps && comps.items.some((i) => i.label === "X"));
+
+    const sigs = await vscode.commands.executeCommand<vscode.SignatureHelp>(
+      "vscode.executeSignatureHelpProvider",
+      doc.uri,
+      new vscode.Position(0, 37)
+    );
+    assert.ok(sigs && sigs.signatures.length >= 1);
+
+    const diags = vscode.languages.getDiagnostics(doc.uri);
+    assert.ok(diags.some((d) => d.code === "MDL-SEM-004"));
+  });
 });

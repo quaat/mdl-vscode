@@ -32,6 +32,8 @@
     "test:integration": "vscode-test && node test/run-restricted.mjs"
   },
   "dependencies": {
+    "@mdl-tools/analysis": "0.1.0",
+    "@mdl-tools/registry": "0.1.0",
     "@mdl-tools/syntax": "0.1.0"
   },
   "contributes": {
@@ -119,6 +121,22 @@
           "type": "string",
           "default": "https://mdl-language.readthedocs.io/en/latest/",
           "description": "Base URL for the MDL Language Manual."
+        },
+        "mdl.analysis.profile": {
+          "type": "string",
+          "enum": ["historical", "mdl-racket"],
+          "default": "historical",
+          "description": "Semantic and reader compatibility profile."
+        },
+        "mdl.diagnostics.rules": {
+          "type": "object",
+          "default": {},
+          "description": "Per-rule diagnostic severity overrides (off, info, warning, error)."
+        },
+        "mdl.diagnostics.styleRules": {
+          "type": "object",
+          "default": { "MDL-STY-001": "off" },
+          "description": "Per-rule style diagnostic severity overrides."
         }
       }
     },
