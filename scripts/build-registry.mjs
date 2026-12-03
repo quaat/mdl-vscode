@@ -13,12 +13,11 @@ const FSUBRS = new Set([
   "DEFINE",
   "FUNCTION",
   "GDECL",
-  "GO",
-  "MANIFEST",
   "OR",
   "PROG",
   "QUOTE",
   "REPEAT",
+  "STACKFORM",
   "UNWIND",
 ]);
 
@@ -59,7 +58,12 @@ function parseParams(sigArgsStr) {
   let minArgs = 0;
   let maxArgs = 0;
   let unbounded = false;
+  let ambiguous = false;
   let mode = "required";
+
+  if (sigArgsStr.includes("...") || /\bor\b/i.test(sigArgsStr)) {
+    ambiguous = true;
+  }
 
   // Tokenize inside (...), keeping <...>, (...), and "..." as single tokens
   const tokens = sigArgsStr.match(/"[^"]+"|<[^>]+>|\([^)]+\)|[^\s()<>]+/g) ?? [];
@@ -84,6 +88,7 @@ function parseParams(sigArgsStr) {
     }
     if (tok.startsWith('"') && tok.endsWith('"')) {
       mode = "other";
+      ambiguous = true;
       continue;
     }
     if (mode === "aux") continue;
@@ -100,6 +105,7 @@ function parseParams(sigArgsStr) {
     params,
     minArgs,
     maxArgs: unbounded ? null : maxArgs,
+    ambiguous,
   };
 }
 
@@ -128,9 +134,14 @@ export function generateRegistry(rootDir = ROOT) {
     covMap.set(e.name, e);
   }
 
+  const curatedPath = path.join(rootDir, "scripts", "registry-curated.json");
+  const curated = fs.existsSync(curatedPath)
+    ? JSON.parse(fs.readFileSync(curatedPath, "utf8"))
+    : {};
+
   // Parse Appendix 2
   const app2Text = fs.readFileSync(app2Path, "utf8");
-  const subroutines = {};
+  const rawSubroutines = new Map();
   const blockRe = /```\n([\s\S]*?)\n```/g;
   let m;
   while ((m = blockRe.exec(app2Text)) !== null) {
@@ -146,7 +157,7 @@ export function generateRegistry(rootDir = ROOT) {
     const declText = declIdx === -1 ? "" : lines.slice(declIdx).join("\n").trim();
     const lineNum = app2Text.slice(0, m.index).split(/\r?\n/).length;
 
-    const { params, minArgs, maxArgs } = parseParams(argsStr);
+    const { params, minArgs, maxArgs, ambiguous } = parseParams(argsStr);
     const kind = FSUBRS.has(name) ? "FSUBR" : "SUBR";
     const evalBehavior = kind === "FSUBR" ? "unevaluated-fsubr" : "evaluate-args";
     const returnConstraint = extractReturnConstraint(declText);
@@ -158,9 +169,15 @@ export function generateRegistry(rootDir = ROOT) {
       : { section: "Appendix 2", url: "appendix-2-predefined-subroutines/", sourceLine: lineNum };
 
     const runtime = mapRuntimeStatus(covMap.get(name));
-    const summary = `MDL ${kind} ${name} (${minArgs}${maxArgs === null ? "+" : maxArgs === minArgs ? "" : `..${maxArgs}`} args)${returnConstraint ? ` -> ${returnConstraint}` : ""}.`;
+    const curatedEntry = Object.prototype.hasOwnProperty.call(curated, name) ? curated[name] : null;
+    const arityVerification = ambiguous ? "ambiguous" : curatedEntry ? "verified" : "heuristic";
+    const metadataVerification = curatedEntry ? "verified" : ambiguous ? "ambiguous" : "heuristic";
+    const summary = curatedEntry
+      ? curatedEntry.summary
+      : `MDL ${kind} ${name} (${minArgs}${maxArgs === null ? "+" : maxArgs === minArgs ? "" : `..${maxArgs}`} args)${returnConstraint ? ` -> ${returnConstraint}` : ""}.`;
+    const examples = curatedEntry ? curatedEntry.examples : [];
 
-    subroutines[name] = {
+    rawSubroutines.set(name, {
       name,
       kind,
       evalBehavior,
@@ -170,16 +187,21 @@ export function generateRegistry(rootDir = ROOT) {
       minArgs,
       maxArgs,
       returnConstraint,
+      metadataVerification,
+      arityVerification,
       summary,
-      examples: [],
+      examples,
       manualRef,
       runtime,
-    };
+    });
   }
+  const subroutines = Object.fromEntries(
+    [...rawSubroutines.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+  );
 
   // Parse Appendix 3
   const app3Lines = fs.readFileSync(app3Path, "utf8").split(/\r?\n/);
-  const types = {};
+  const rawTypes = new Map();
   for (let i = 0; i < app3Lines.length; i++) {
     const line = app3Lines[i];
     if (!line.startsWith("| `")) continue;
@@ -213,21 +235,25 @@ export function generateRegistry(rootDir = ROOT) {
       .join(", ");
     const summary = `MDL predefined TYPE ${name} (PRIMTYPE ${typeprim}${flagsDesc ? `; ${flagsDesc}` : ""}).`;
 
-    types[name] = {
+    rawTypes.set(name, {
       name,
       typeprim,
       structured,
       evalNonQuote,
       applicable,
       readerFlag,
+      metadataVerification: "verified",
       summary,
       manualRef,
       runtime,
-    };
+    });
   }
+  const types = Object.fromEntries(
+    [...rawTypes.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+  );
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     provenance: {
       mdlDocsCommit: lock.sources.mdl_docs.commit,
       mdlRacketCommit: lock.sources.mdl_racket.commit,

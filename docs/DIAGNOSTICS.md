@@ -25,8 +25,8 @@ certainty tags (`proven` | `likely` | `unknown`).
 | `MDL-SEM-001` | `error` / `warning` | `proven` / `likely` | Malformed parameter `LIST` or parameter spec in `DEFINE`/`DEFMAC`/`FUNCTION`/`PROG`/`REPEAT`/`BIND` |
 | `MDL-SEM-002` | `warning` | `proven` | Duplicate parameter name in argument list |
 | `MDL-SEM-003` | `warning` | `proven` | Unknown argument-list modifier string |
-| `MDL-SEM-004` | `error` | `proven` | Definite arity mismatch on known `SUBR` (only when no `SEGMENT` `!` splice is present) |
-| `MDL-SEM-005` | `error` | `proven` | Non-applicable literal (`STRING` or `FLOAT`) in `FORM` head (`FIX` is applicable and allowed) |
+| `MDL-SEM-004` | `warning` (M2.1; was `error`) | `likely` | Probable arity mismatch on `SUBR` with verified arity (skipped if rebound, `SEGMENT` `!` splice present, or `readerUncertain`) |
+| `MDL-SEM-005` | `warning` (M2.1; was `error`) | `likely` | Non-applicable literal (`STRING` or `FLOAT`) in `FORM` head (unless `APPLYTYPE`/`EVALTYPE` customization is detected; `FIX` is applicable) |
 
 Unresolved atom names are **never** reported as errors due to dynamic binding.
 

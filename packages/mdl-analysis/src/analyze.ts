@@ -11,6 +11,27 @@ import {
 } from "@mdl-tools/syntax";
 import { AnalysisConfig, DEFAULT_ANALYSIS_CONFIG, RuleSeverity } from "./config";
 
+export type EvalContext =
+  | "evaluated"
+  | "quoted-data"
+  | "param-spec"
+  | "decl-syntax"
+  | "function-body"
+  | "fsubr-arg"
+  | "macro-body"
+  | "read-time"
+  | "unknown";
+
+export interface ParamDetail {
+  name: string;
+  rawSpelling: string;
+  pname: string;
+  trailers: string[];
+  kind: "required" | "optional" | "tuple" | "args" | "aux" | "quoted" | "other";
+  start: number;
+  end: number;
+}
+
 export interface SymbolDef {
   name: string;
   rawSpelling: string;
@@ -20,7 +41,59 @@ export interface SymbolDef {
   start: number;
   end: number;
   params?: string[];
+  paramDetails?: ParamDetail[];
+  regionId?: number;
   certainty: DiagnosticCertainty;
+}
+
+export interface BindingRegion {
+  id: number;
+  kind: "DEFINE" | "DEFMAC" | "FUNCTION" | "PROG" | "REPEAT" | "BIND";
+  start: number;
+  end: number;
+  parentId?: number;
+  activationName?: string;
+  params: ParamDetail[];
+}
+
+export type OccurrenceRole =
+  | "definition"
+  | "declaration"
+  | "assignment-global"
+  | "assignment-local"
+  | "invocation"
+  | "local-ref"
+  | "global-ref"
+  | "type-ref"
+  | "param"
+  | "quoted-atom";
+
+export interface AtomOccurrence {
+  pname: string;
+  rawSpelling: string;
+  trailers: string[];
+  identityKey: string;
+  role: OccurrenceRole;
+  evalContext: EvalContext;
+  regionId?: number;
+  start: number;
+  end: number;
+}
+
+export interface FloadCall {
+  start: number;
+  end: number;
+  literalPath?: string;
+  isConditional: boolean;
+  isDynamic: boolean;
+}
+
+export interface DocumentIndex {
+  occurrences: AtomOccurrence[];
+  bindingRegions: BindingRegion[];
+  floadCalls: FloadCall[];
+  redefinedNames: string[];
+  hasTypeCustomization: boolean;
 }
 
 export interface AnalysisDiagnostic {
@@ -40,7 +113,10 @@ export interface AnalysisResult {
   diagnostics: AnalysisDiagnostic[];
   hasReadTimeEvaluation: boolean;
   readerUncertain: boolean;
+  documentIndex: DocumentIndex;
 }
+
+const hasOwn = Object.prototype.hasOwnProperty;
 
 const VALID_ARG_MODIFIERS = new Set([
   '"AUX"',
@@ -58,6 +134,8 @@ const VALID_ARG_MODIFIERS = new Set([
 ]);
 
 const READER_CUSTOMIZATION_ATOMS = new Set(["READ-TABLE", "PARSE-TABLE"]);
+const TYPE_CUSTOMIZATION_ATOMS = new Set(["EVALTYPE", "APPLYTYPE"]);
+const CONDITIONAL_FORMS = new Set(["COND", "AND", "OR"]);
 
 function nonTriviaChildren(node: CstNode): CstNode[] {
   return node.children.filter((c) => c.kind !== "Comment" && c.kind !== "LangLine");
@@ -71,8 +149,8 @@ function atomInfo(node: CstNode): AtomToken | undefined {
 }
 
 function resolveOverride(code: string, config: AnalysisConfig): RuleSeverity | undefined {
-  if (code in config.rules) return config.rules[code];
-  if (code in config.styleRules) return config.styleRules[code];
+  if (config.rules && hasOwn.call(config.rules, code)) return config.rules[code];
+  if (config.styleRules && hasOwn.call(config.styleRules, code)) return config.styleRules[code];
   return undefined;
 }
 
@@ -83,10 +161,33 @@ function isRootOrUnqualified(atom: AtomToken): boolean {
   );
 }
 
-function atomIdentityKey(atom: AtomToken): string {
+export function atomIdentityKey(atom: { pname: string; trailers: string[] }): string {
   return atom.trailers.length === 0
     ? atom.pname
     : `${atom.pname}!-${atom.trailers.join("!-")}`;
+}
+
+function isEvaluatedContext(ctx: EvalContext): boolean {
+  return ctx === "evaluated" || ctx === "function-body" || ctx === "macro-body";
+}
+
+function normalizeRegistry(registry: MdlRegistry | undefined): MdlRegistry {
+  if (!registry || typeof registry !== "object") {
+    return {
+      schemaVersion: 2,
+      provenance: {
+        mdlDocsCommit: "",
+        mdlRacketCommit: "",
+        appendix2File: "",
+        appendix3File: "",
+        coverageFile: "",
+      },
+      manualBaseUrl: "",
+      subroutines: {},
+      types: {},
+    };
+  }
+  return registry;
 }
 
 export function analyzeDocument(
@@ -94,10 +195,24 @@ export function analyzeDocument(
   config: AnalysisConfig = DEFAULT_ANALYSIS_CONFIG,
   registry: MdlRegistry = loadRegistry()
 ): AnalysisResult {
+  const safeRegistry = normalizeRegistry(registry);
   const doc = parse(text, config.maxFileSize ? { maxFileSize: config.maxFileSize } : {});
   const lineIndex = new LineIndex(text);
   const symbols: SymbolDef[] = [];
   const rawDiagnostics: AnalysisDiagnostic[] = [...doc.diagnostics];
+  const occurrences: AtomOccurrence[] = [];
+  const bindingRegions: BindingRegion[] = [];
+  const floadCalls: FloadCall[] = [];
+  const redefinedNames = new Set<string>();
+  let hasTypeCustomization = false;
+
+  const emptyIndex: DocumentIndex = {
+    occurrences,
+    bindingRegions,
+    floadCalls,
+    redefinedNames: [],
+    hasTypeCustomization: false,
+  };
 
   if (doc.tooLarge) {
     return {
@@ -108,6 +223,7 @@ export function analyzeDocument(
       diagnostics: rawDiagnostics,
       hasReadTimeEvaluation: false,
       readerUncertain: false,
+      documentIndex: emptyIndex,
     };
   }
 
@@ -122,18 +238,43 @@ export function analyzeDocument(
     }
   };
 
+  const recordOccurrence = (
+    atom: AtomToken,
+    role: OccurrenceRole,
+    evalContext: EvalContext,
+    regionId?: number
+  ): void => {
+    occurrences.push({
+      pname: atom.pname,
+      rawSpelling: atom.text,
+      trailers: atom.trailers,
+      identityKey: atomIdentityKey(atom),
+      role,
+      evalContext,
+      regionId,
+      start: atom.start,
+      end: atom.end,
+    });
+  };
+
   interface WalkFrame {
     node: CstNode;
-    quoted: boolean;
+    ctx: EvalContext;
+    regionId?: number;
+    inConditional?: boolean;
   }
 
   const stack: WalkFrame[] = [];
   for (let i = doc.children.length - 1; i >= 0; i--) {
-    stack.push({ node: doc.children[i], quoted: false });
+    stack.push({ node: doc.children[i], ctx: "evaluated", inConditional: false });
   }
 
-  const inspectParamList = (listNode: CstNode): string[] => {
+  const inspectParamList = (
+    listNode: CstNode,
+    regionId: number
+  ): { params: string[]; paramDetails: ParamDetail[] } => {
     const params: string[] = [];
+    const paramDetails: ParamDetail[] = [];
     if (listNode.kind !== "List") {
       pushDiag({
         code: "MDL-SEM-001",
@@ -143,9 +284,10 @@ export function analyzeDocument(
         severity: "error",
         certainty: "proven",
       });
-      return params;
+      return { params, paramDetails };
     }
     const seen = new Set<string>();
+    let mode: ParamDetail["kind"] = "required";
     for (const item of nonTriviaChildren(listNode)) {
       if (item.kind === "String") {
         const raw = item.token?.text ?? "";
@@ -158,10 +300,19 @@ export function analyzeDocument(
             severity: "warning",
             certainty: "proven",
           });
+        } else {
+          if (raw === '"OPTIONAL"' || raw === '"OPT"') mode = "optional";
+          else if (raw === '"TUPLE"') mode = "tuple";
+          else if (raw === '"ARGS"') mode = "args";
+          else if (raw === '"AUX"' || raw === '"EXTRA"') mode = "aux";
+          else if (raw === '"QUOTE"') mode = "quoted";
+          else mode = "other";
         }
         continue;
       }
       let paramAtom: AtomToken | undefined;
+      let defaultExpr: CstNode | undefined;
+      let itemMode: ParamDetail["kind"] = mode;
       if (item.kind === "Atom") {
         paramAtom = atomInfo(item);
       } else if (item.kind === "List") {
@@ -169,13 +320,23 @@ export function analyzeDocument(
         if (elems.length > 0) {
           if (elems[0].kind === "Quote" && elems[0].children.length > 0) {
             paramAtom = atomInfo(elems[0].children[0]);
+            itemMode = "quoted";
           } else {
             paramAtom = atomInfo(elems[0]);
+          }
+          if (elems.length > 1) {
+            defaultExpr = elems[1];
           }
         }
       } else if (item.kind === "Quote" && item.children.length > 0) {
         paramAtom = atomInfo(item.children[0]);
+        itemMode = "quoted";
       }
+
+      if (defaultExpr) {
+        stack.push({ node: defaultExpr, ctx: "evaluated", regionId });
+      }
+
       if (!paramAtom) {
         if (!item.incomplete && !item.missingClose) {
           pushDiag({
@@ -189,13 +350,14 @@ export function analyzeDocument(
         }
         continue;
       }
+
       const paramKey = atomIdentityKey(paramAtom);
       if (seen.has(paramKey)) {
         pushDiag({
           code: "MDL-SEM-002",
           message: `Duplicate parameter '${paramAtom.text}' in argument list.`,
-          start: item.start,
-          end: item.end,
+          start: paramAtom.start,
+          end: paramAtom.end,
           severity: "warning",
           certainty: "proven",
         });
@@ -203,22 +365,34 @@ export function analyzeDocument(
         seen.add(paramKey);
         params.push(paramAtom.pname);
       }
+      const detail: ParamDetail = {
+        name: paramAtom.pname,
+        rawSpelling: paramAtom.text,
+        pname: paramAtom.pname,
+        trailers: paramAtom.trailers,
+        kind: itemMode,
+        start: paramAtom.start,
+        end: paramAtom.end,
+      };
+      paramDetails.push(detail);
+      recordOccurrence(paramAtom, "param", "param-spec", regionId);
       symbols.push({
         name: paramAtom.pname,
         rawSpelling: paramAtom.text,
         pname: paramAtom.pname,
         trailers: paramAtom.trailers,
         kind: "local",
-        start: item.start,
-        end: item.end,
+        start: paramAtom.start,
+        end: paramAtom.end,
+        regionId,
         certainty: "likely",
       });
     }
-    return params;
+    return { params, paramDetails };
   };
 
   while (stack.length > 0) {
-    const { node, quoted } = stack.pop()!;
+    const { node, ctx, regionId, inConditional } = stack.pop()!;
 
     // Compatibility checks for reader divergences (mdl-racket profile)
     if (config.profile === "mdl-racket") {
@@ -248,6 +422,10 @@ export function analyzeDocument(
       }
     }
 
+    if (node.kind === "Comment") {
+      continue;
+    }
+
     if (node.kind === "ReadMacro") {
       pushDiag({
         code: "MDL-DYN-001",
@@ -257,20 +435,70 @@ export function analyzeDocument(
         severity: "info",
         certainty: "proven",
       });
-    }
-
-    if (node.kind === "Quote" || node.kind === "Typed") {
       for (let i = node.children.length - 1; i >= 0; i--) {
-        stack.push({ node: node.children[i], quoted: true });
+        stack.push({ node: node.children[i], ctx: "read-time", regionId, inConditional });
       }
       continue;
     }
 
-    if (node.kind === "Comment") {
+    if (node.kind === "Quote") {
+      for (let i = node.children.length - 1; i >= 0; i--) {
+        stack.push({ node: node.children[i], ctx: "quoted-data", regionId, inConditional });
+      }
       continue;
     }
 
-    if (node.kind === "Form" && !quoted && !node.missingClose && !node.incomplete) {
+    if (node.kind === "Typed") {
+      const isDecl = node.prefix?.kind === "hashType" && node.prefix.typeName === "#DECL";
+      if (node.prefix?.kind === "hashType") {
+        // Record type reference on #TYPE prefix (excluding #)
+        occurrences.push({
+          pname: node.prefix.typeName.slice(1),
+          rawSpelling: node.prefix.typeName,
+          trailers: [],
+          identityKey: node.prefix.typeName.slice(1),
+          role: "type-ref",
+          evalContext: isDecl ? "decl-syntax" : ctx,
+          regionId,
+          start: node.prefix.start,
+          end: node.prefix.end,
+        });
+      }
+      const nextCtx: EvalContext = isDecl ? "decl-syntax" : "quoted-data";
+      for (let i = node.children.length - 1; i >= 0; i--) {
+        stack.push({ node: node.children[i], ctx: nextCtx, regionId, inConditional });
+      }
+      continue;
+    }
+
+    if (node.kind === "LVal" || node.kind === "GVal") {
+      const inner = nonTriviaChildren(node)[0];
+      const innerAtom = inner ? atomInfo(inner) : undefined;
+      if (innerAtom) {
+        recordOccurrence(
+          innerAtom,
+          node.kind === "LVal" ? "local-ref" : "global-ref",
+          ctx,
+          regionId
+        );
+      }
+      for (let i = node.children.length - 1; i >= 0; i--) {
+        stack.push({ node: node.children[i], ctx, regionId, inConditional });
+      }
+      continue;
+    }
+
+    if (node.kind === "Atom") {
+      const a = atomInfo(node);
+      if (a && ctx === "quoted-data") {
+        recordOccurrence(a, "quoted-atom", ctx, regionId);
+      } else if (a && ctx === "decl-syntax") {
+        recordOccurrence(a, "type-ref", ctx, regionId);
+      }
+      continue;
+    }
+
+    if (node.kind === "Form" && isEvaluatedContext(ctx) && !node.missingClose && !node.incomplete) {
       const elems = nonTriviaChildren(node);
       if (elems.length > 0) {
         const head = elems[0];
@@ -278,25 +506,35 @@ export function analyzeDocument(
         const args = elems.slice(1);
         const hasSegmentArg = args.some((a) => a.kind === "Segment");
 
-        if (head.kind === "String" || (head.kind === "Number" && head.token?.kind === "number" && head.token.subkind === "float")) {
-          pushDiag({
-            code: "MDL-SEM-005",
-            message: `Literal ${head.kind} is not an APPLICABLE object in FORM head.`,
-            start: head.start,
-            end: head.end,
-            severity: "error",
-            certainty: "proven",
-          });
+        if (
+          head.kind === "String" ||
+          (head.kind === "Number" && head.token?.kind === "number" && head.token.subkind === "float")
+        ) {
+          if (!hasTypeCustomization) {
+            pushDiag({
+              code: "MDL-SEM-005",
+              message: `Literal ${head.kind} is not an APPLICABLE object in FORM head (unless APPLYTYPE/EVALTYPE customized).`,
+              start: head.start,
+              end: head.end,
+              severity: "warning",
+              certainty: "likely",
+            });
+          }
         } else if (headAtom && isRootOrUnqualified(headAtom)) {
-          const upper = headAtom.pname.toUpperCase();
+          const headName = headAtom.pname;
+          recordOccurrence(headAtom, "invocation", ctx, regionId);
 
-          // Detect reader customization
+          if (TYPE_CUSTOMIZATION_ATOMS.has(headName)) {
+            hasTypeCustomization = true;
+          }
+
+          // Detect reader customization (case-sensitive!)
           if (
-            (upper === "SET" || upper === "SETG" || upper === "BIND") &&
+            (headName === "SET" || headName === "SETG" || headName === "BIND") &&
             args.length >= 1
           ) {
             const targetAtom = atomInfo(args[0]);
-            if (targetAtom && READER_CUSTOMIZATION_ATOMS.has(targetAtom.pname.toUpperCase())) {
+            if (targetAtom && READER_CUSTOMIZATION_ATOMS.has(targetAtom.pname)) {
               readerUncertain = true;
               pushDiag({
                 code: "MDL-DYN-002",
@@ -308,13 +546,13 @@ export function analyzeDocument(
               });
             }
           } else if (
-            upper === "PUT" &&
+            headName === "PUT" &&
             args.length >= 1 &&
             (args[0].kind === "LVal" || args[0].kind === "GVal")
           ) {
             const inner = nonTriviaChildren(args[0])[0];
             const innerAtom = inner ? atomInfo(inner) : undefined;
-            if (innerAtom && READER_CUSTOMIZATION_ATOMS.has(innerAtom.pname.toUpperCase())) {
+            if (innerAtom && READER_CUSTOMIZATION_ATOMS.has(innerAtom.pname)) {
               readerUncertain = true;
               pushDiag({
                 code: "MDL-DYN-002",
@@ -325,7 +563,7 @@ export function analyzeDocument(
                 certainty: "likely",
               });
             }
-          } else if (upper === "LINK") {
+          } else if (headName === "LINK") {
             pushDiag({
               code: "MDL-DYN-002",
               message: "LINK reader substitution introduces dynamic atom aliasing.",
@@ -336,134 +574,43 @@ export function analyzeDocument(
             });
           }
 
-          // Symbol & binding discovery
-          if ((upper === "DEFINE" || upper === "DEFMAC") && args.length >= 2) {
-            const nameAtom = atomInfo(args[0]);
-            if (nameAtom) {
-              // Optional activation ATOM before parameter LIST: <DEFINE FOO ACT (ARGS) ...>
-              let paramIdx = 1;
-              if (args[1].kind === "Atom" && args.length >= 3 && args[2].kind === "List") {
-                const actAtom = atomInfo(args[1]);
-                if (actAtom) {
-                  symbols.push({
-                    name: actAtom.pname,
-                    rawSpelling: actAtom.text,
-                    pname: actAtom.pname,
-                    trailers: actAtom.trailers,
-                    kind: "local",
-                    start: actAtom.start,
-                    end: actAtom.end,
-                    certainty: "likely",
-                  });
-                }
-                paramIdx = 2;
-              }
-              const params = inspectParamList(args[paramIdx]);
-              symbols.push({
-                name: nameAtom.pname,
-                rawSpelling: nameAtom.text,
-                pname: nameAtom.pname,
-                trailers: nameAtom.trailers,
-                kind: upper === "DEFMAC" ? "macro" : "function",
-                start: nameAtom.start,
-                end: nameAtom.end,
-                params,
-                certainty: "likely",
-              });
-              const hasDecl = args.slice(paramIdx + 1).some(
-                (a) =>
-                  a.kind === "Typed" &&
-                  a.prefix?.kind === "hashType" &&
-                  a.prefix.typeName.toUpperCase() === "#DECL"
-              );
-              if (!hasDecl && upper === "DEFINE") {
-                pushDiag({
-                  code: "MDL-STY-001",
-                  message: `Function '${nameAtom.pname}' has no #DECL declaration.`,
-                  start: nameAtom.start,
-                  end: nameAtom.end,
-                  severity: "info",
-                  certainty: "proven",
-                });
-              }
+          // Record FLOAD calls statically
+          if (headName === "FLOAD") {
+            const firstArg = args[0];
+            let literalPath: string | undefined;
+            let isDynamic = false;
+            if (firstArg?.kind === "String" && firstArg.token?.kind === "string" && !firstArg.token.unterminated) {
+              const raw = firstArg.token.text;
+              literalPath = raw.slice(1, -1).replace(/\\(.)/g, "$1");
+            } else {
+              isDynamic = true;
             }
-          } else if (
-            (upper === "FUNCTION" || upper === "PROG" || upper === "REPEAT" || upper === "BIND") &&
-            args.length >= 1
-          ) {
-            let paramIdx = 0;
-            if (args[0].kind === "Atom" && args.length >= 2 && args[1].kind === "List") {
-              const actAtom = atomInfo(args[0]);
-              if (actAtom) {
-                symbols.push({
-                  name: actAtom.pname,
-                  rawSpelling: actAtom.text,
-                  pname: actAtom.pname,
-                  trailers: actAtom.trailers,
-                  kind: "local",
-                  start: actAtom.start,
-                  end: actAtom.end,
-                  certainty: "likely",
-                });
-              }
-              paramIdx = 1;
-            }
-            inspectParamList(args[paramIdx]);
-          } else if (upper === "SETG" && args.length >= 1) {
-            const nameAtom = atomInfo(args[0]);
-            if (nameAtom) {
-              symbols.push({
-                name: nameAtom.pname,
-                rawSpelling: nameAtom.text,
-                pname: nameAtom.pname,
-                trailers: nameAtom.trailers,
-                kind: "global",
-                start: nameAtom.start,
-                end: nameAtom.end,
-                certainty: "likely",
-              });
-            }
-          } else if (upper === "SET" && args.length >= 1) {
-            const nameAtom = atomInfo(args[0]);
-            if (nameAtom) {
-              symbols.push({
-                name: nameAtom.pname,
-                rawSpelling: nameAtom.text,
-                pname: nameAtom.pname,
-                trailers: nameAtom.trailers,
-                kind: "local",
-                start: nameAtom.start,
-                end: nameAtom.end,
-                certainty: "likely",
-              });
-            }
-          } else if (upper === "NEWTYPE" && args.length >= 1) {
-            const nameAtom = atomInfo(args[0]);
-            if (nameAtom) {
-              symbols.push({
-                name: nameAtom.pname,
-                rawSpelling: nameAtom.text,
-                pname: nameAtom.pname,
-                trailers: nameAtom.trailers,
-                kind: "type",
-                start: nameAtom.start,
-                end: nameAtom.end,
-                certainty: "likely",
-              });
-            }
+            floadCalls.push({
+              start: node.start,
+              end: node.end,
+              literalPath,
+              isConditional: Boolean(inConditional),
+              isDynamic,
+            });
           }
 
-          // Registry lookup for arity & mdl-racket compatibility
-          const subr = getSubroutine(headAtom.pname, registry);
+          // Registry lookup for arity & mdl-racket compatibility (strictly case-sensitive)
+          const subr = getSubroutine(headName, safeRegistry);
           if (subr && headAtom.trailers.length === 0) {
-            if (!hasSegmentArg && (args.length < subr.minArgs || (subr.maxArgs !== null && args.length > subr.maxArgs))) {
+            if (
+              !redefinedNames.has(headName) &&
+              !readerUncertain &&
+              subr.arityVerification === "verified" &&
+              !hasSegmentArg &&
+              (args.length < subr.minArgs || (subr.maxArgs !== null && args.length > subr.maxArgs))
+            ) {
               pushDiag({
                 code: "MDL-SEM-004",
-                message: `${subr.name} expects ${subr.minArgs}${subr.maxArgs === null ? "+" : subr.maxArgs === subr.minArgs ? "" : `..${subr.maxArgs}`} arguments, got ${args.length}.`,
+                message: `${subr.name} expects ${subr.minArgs}${subr.maxArgs === null ? "+" : subr.maxArgs === subr.minArgs ? "" : `..${subr.maxArgs}`} arguments, got ${args.length} (assuming standard ${subr.name} binding).`,
                 start: head.start,
                 end: head.end,
-                severity: "error",
-                certainty: "proven",
+                severity: "warning",
+                certainty: "likely",
               });
             }
             if (
@@ -481,10 +628,239 @@ export function analyzeDocument(
             }
           }
 
-          if (upper === "QUOTE" || upper === "GDECL" || upper === "MANIFEST") {
-            // Visit children as quoted so MDL-DYN-001 / MDL-CMP-002 still fire without evaluating type specs
-            for (let i = node.children.length - 1; i >= 0; i--) {
-              stack.push({ node: node.children[i], quoted: true });
+          // Explicit semantic evaluation contexts and symbol/binding discovery
+          if ((headName === "DEFINE" || headName === "DEFMAC") && args.length >= 2) {
+            const nameAtom = atomInfo(args[0]);
+            if (nameAtom) {
+              if (isRootOrUnqualified(nameAtom)) {
+                redefinedNames.add(nameAtom.pname);
+              }
+              let paramIdx = 1;
+              let activationName: string | undefined;
+              const newRegionId = bindingRegions.length + 1;
+              if (args[1].kind === "Atom" && args.length >= 3 && args[2].kind === "List") {
+                const actAtom = atomInfo(args[1]);
+                if (actAtom) {
+                  activationName = actAtom.pname;
+                  recordOccurrence(actAtom, "param", "param-spec", newRegionId);
+                  symbols.push({
+                    name: actAtom.pname,
+                    rawSpelling: actAtom.text,
+                    pname: actAtom.pname,
+                    trailers: actAtom.trailers,
+                    kind: "local",
+                    start: actAtom.start,
+                    end: actAtom.end,
+                    regionId: newRegionId,
+                    certainty: "likely",
+                  });
+                }
+                paramIdx = 2;
+              }
+              const { params, paramDetails } = inspectParamList(args[paramIdx], newRegionId);
+              bindingRegions.push({
+                id: newRegionId,
+                kind: headName,
+                start: node.start,
+                end: node.end,
+                parentId: regionId,
+                activationName,
+                params: paramDetails,
+              });
+              recordOccurrence(nameAtom, "definition", "param-spec", newRegionId);
+              symbols.push({
+                name: nameAtom.pname,
+                rawSpelling: nameAtom.text,
+                pname: nameAtom.pname,
+                trailers: nameAtom.trailers,
+                kind: headName === "DEFMAC" ? "macro" : "function",
+                start: nameAtom.start,
+                end: nameAtom.end,
+                params,
+                paramDetails,
+                regionId: newRegionId,
+                certainty: "likely",
+              });
+
+              const bodyArgs = args.slice(paramIdx + 1);
+              const hasDecl = bodyArgs.some(
+                (a) =>
+                  a.kind === "Typed" &&
+                  a.prefix?.kind === "hashType" &&
+                  a.prefix.typeName === "#DECL"
+              );
+              if (!hasDecl && headName === "DEFINE") {
+                pushDiag({
+                  code: "MDL-STY-001",
+                  message: `Function '${nameAtom.pname}' has no #DECL declaration.`,
+                  start: nameAtom.start,
+                  end: nameAtom.end,
+                  severity: "info",
+                  certainty: "proven",
+                });
+              }
+              const bodyCtx: EvalContext = headName === "DEFMAC" ? "macro-body" : "function-body";
+              for (let i = bodyArgs.length - 1; i >= 0; i--) {
+                stack.push({
+                  node: bodyArgs[i],
+                  ctx: bodyCtx,
+                  regionId: newRegionId,
+                  inConditional: false,
+                });
+              }
+              continue;
+            }
+          } else if (
+            (headName === "FUNCTION" ||
+              headName === "PROG" ||
+              headName === "REPEAT" ||
+              headName === "BIND") &&
+            args.length >= 1
+          ) {
+            let paramIdx = 0;
+            let activationName: string | undefined;
+            const newRegionId = bindingRegions.length + 1;
+            if (args[0].kind === "Atom" && args.length >= 2 && args[1].kind === "List") {
+              const actAtom = atomInfo(args[0]);
+              if (actAtom) {
+                activationName = actAtom.pname;
+                recordOccurrence(actAtom, "param", "param-spec", newRegionId);
+                symbols.push({
+                  name: actAtom.pname,
+                  rawSpelling: actAtom.text,
+                  pname: actAtom.pname,
+                  trailers: actAtom.trailers,
+                  kind: "local",
+                  start: actAtom.start,
+                  end: actAtom.end,
+                  regionId: newRegionId,
+                  certainty: "likely",
+                });
+              }
+              paramIdx = 1;
+            }
+            const { paramDetails } = inspectParamList(args[paramIdx], newRegionId);
+            bindingRegions.push({
+              id: newRegionId,
+              kind: headName,
+              start: node.start,
+              end: node.end,
+              parentId: regionId,
+              activationName,
+              params: paramDetails,
+            });
+            const bodyArgs = args.slice(paramIdx + 1);
+            const bodyCtx: EvalContext = headName === "FUNCTION" ? "function-body" : "evaluated";
+            for (let i = bodyArgs.length - 1; i >= 0; i--) {
+              stack.push({
+                node: bodyArgs[i],
+                ctx: bodyCtx,
+                regionId: newRegionId,
+                inConditional: false,
+              });
+            }
+            continue;
+          } else if (headName === "SETG" && args.length >= 1) {
+            const nameAtom = atomInfo(args[0]);
+            if (nameAtom) {
+              if (isRootOrUnqualified(nameAtom)) {
+                redefinedNames.add(nameAtom.pname);
+              }
+              recordOccurrence(nameAtom, "assignment-global", "evaluated", regionId);
+              symbols.push({
+                name: nameAtom.pname,
+                rawSpelling: nameAtom.text,
+                pname: nameAtom.pname,
+                trailers: nameAtom.trailers,
+                kind: "global",
+                start: nameAtom.start,
+                end: nameAtom.end,
+                regionId,
+                certainty: "likely",
+              });
+            }
+            for (let i = args.length - 1; i >= 1; i--) {
+              stack.push({ node: args[i], ctx: "evaluated", regionId, inConditional });
+            }
+            continue;
+          } else if (headName === "SET" && args.length >= 1) {
+            const nameAtom = atomInfo(args[0]);
+            if (nameAtom) {
+              recordOccurrence(nameAtom, "assignment-local", "evaluated", regionId);
+              symbols.push({
+                name: nameAtom.pname,
+                rawSpelling: nameAtom.text,
+                pname: nameAtom.pname,
+                trailers: nameAtom.trailers,
+                kind: "local",
+                start: nameAtom.start,
+                end: nameAtom.end,
+                regionId,
+                certainty: "likely",
+              });
+            }
+            for (let i = args.length - 1; i >= 1; i--) {
+              stack.push({ node: args[i], ctx: "evaluated", regionId, inConditional });
+            }
+            continue;
+          } else if (headName === "NEWTYPE" && args.length >= 1) {
+            const nameAtom = atomInfo(args[0]);
+            if (nameAtom) {
+              recordOccurrence(nameAtom, "definition", "evaluated", regionId);
+              symbols.push({
+                name: nameAtom.pname,
+                rawSpelling: nameAtom.text,
+                pname: nameAtom.pname,
+                trailers: nameAtom.trailers,
+                kind: "type",
+                start: nameAtom.start,
+                end: nameAtom.end,
+                regionId,
+                certainty: "likely",
+              });
+            }
+            for (let i = args.length - 1; i >= 1; i--) {
+              stack.push({ node: args[i], ctx: "evaluated", regionId, inConditional });
+            }
+            continue;
+          } else if (headName === "QUOTE") {
+            for (let i = args.length - 1; i >= 0; i--) {
+              stack.push({ node: args[i], ctx: "quoted-data", regionId, inConditional });
+            }
+            continue;
+          } else if (headName === "GDECL" || headName === "MANIFEST") {
+            for (let i = args.length - 1; i >= 0; i--) {
+              stack.push({ node: args[i], ctx: "decl-syntax", regionId, inConditional });
+            }
+            continue;
+          } else if (headName === "COND") {
+            // Each clause is a LIST (predicate body...); clause elements are evaluated,
+            // with body expressions marked inConditional = true.
+            for (let i = args.length - 1; i >= 0; i--) {
+              const clause = args[i];
+              if (clause.kind === "List") {
+                const clauseElems = nonTriviaChildren(clause);
+                for (let j = clauseElems.length - 1; j >= 0; j--) {
+                  stack.push({
+                    node: clauseElems[j],
+                    ctx: "evaluated",
+                    regionId,
+                    inConditional: j > 0 || Boolean(inConditional),
+                  });
+                }
+              } else {
+                stack.push({ node: clause, ctx: "fsubr-arg", regionId, inConditional: true });
+              }
+            }
+            continue;
+          } else if (CONDITIONAL_FORMS.has(headName)) {
+            for (let i = args.length - 1; i >= 0; i--) {
+              stack.push({
+                node: args[i],
+                ctx: "evaluated",
+                regionId,
+                inConditional: i > 0 || Boolean(inConditional),
+              });
             }
             continue;
           }
@@ -493,7 +869,7 @@ export function analyzeDocument(
     }
 
     for (let i = node.children.length - 1; i >= 0; i--) {
-      stack.push({ node: node.children[i], quoted });
+      stack.push({ node: node.children[i], ctx, regionId, inConditional });
     }
   }
 
@@ -513,5 +889,12 @@ export function analyzeDocument(
     diagnostics,
     hasReadTimeEvaluation: doc.hasReadTimeEvaluation,
     readerUncertain,
+    documentIndex: {
+      occurrences,
+      bindingRegions,
+      floadCalls,
+      redefinedNames: [...redefinedNames],
+      hasTypeCustomization,
+    },
   };
 }

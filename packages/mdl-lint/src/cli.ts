@@ -6,11 +6,32 @@ import {
   AnalysisProfile,
   analyzeDocument,
   DEFAULT_ANALYSIS_CONFIG,
+  KNOWN_RULE_IDS,
   RuleSeverity,
   validateConfig,
 } from "@mdl-tools/analysis";
 import { loadRegistry } from "@mdl-tools/registry";
-import { DEFAULT_MAX_FILE_SIZE, HARD_MAX_FILE_SIZE } from "@mdl-tools/syntax";
+import {
+  DEFAULT_MAX_FILE_SIZE,
+  HARD_MAX_DIAGNOSTICS,
+  HARD_MAX_FILE_SIZE,
+} from "@mdl-tools/syntax";
+
+declare const __MDL_LINT_VERSION__: string | undefined;
+
+function getPackageVersion(): string {
+  if (typeof __MDL_LINT_VERSION__ === "string") {
+    return __MDL_LINT_VERSION__;
+  }
+  try {
+    const pkgPath = path.resolve(__dirname, "..", "..", "package.json");
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as { version?: string };
+    if (pkg.version) return pkg.version;
+  } catch {
+    // Fallback if package.json cannot be read
+  }
+  return "0.0.0";
+}
 
 export type OutputFormat = "text" | "json" | "sarif";
 export type FailThreshold = "error" | "warning" | "info" | "none";
@@ -30,14 +51,24 @@ export interface FileLintResult {
 export interface LintReport {
   version: 1;
   profile: AnalysisProfile;
+  strict: boolean;
+  incomplete: boolean;
+  incompleteReasons: string[];
   summary: {
     files: number;
+    skippedSymlinks: number;
     error: number;
     warning: number;
     info: number;
   };
   results: FileLintResult[];
 }
+
+const DEFAULT_MAX_FILES = 5_000;
+const HARD_MAX_FILES = 20_000;
+const DEFAULT_MAX_TOTAL_BYTES = 64 * 1024 * 1024;
+const HARD_MAX_TOTAL_BYTES = 128 * 1024 * 1024;
+const MAX_TRAVERSAL_DEPTH = 64;
 
 const SEVERITY_RANK: Record<"info" | "warning" | "error", number> = {
   info: 1,
@@ -66,12 +97,15 @@ function globToRegex(glob: string): RegExp {
 function collectFiles(
   targets: string[],
   includeGlobs: string[],
-  excludeGlobs: string[]
-): { files: string[]; errors: string[] } {
+  excludeGlobs: string[],
+  maxFiles: number
+): { files: string[]; errors: string[]; skippedSymlinks: number; capHit: boolean } {
   const includeRes = includeGlobs.map(globToRegex);
   const excludeRes = excludeGlobs.map(globToRegex);
   const files = new Set<string>();
   const errors: string[] = [];
+  let skippedSymlinks = 0;
+  let capHit = false;
 
   const matchesFilters = (relPath: string, isExplicitFile: boolean): boolean => {
     const norm = relPath.replace(/\\/g, "/");
@@ -83,6 +117,10 @@ function collectFiles(
   };
 
   for (const target of targets) {
+    if (files.size >= maxFiles) {
+      capHit = true;
+      break;
+    }
     let st: fs.Stats;
     try {
       st = fs.lstatSync(target);
@@ -91,7 +129,7 @@ function collectFiles(
       continue;
     }
     if (st.isSymbolicLink()) {
-      // Security: never follow symlinks
+      skippedSymlinks += 1;
       continue;
     }
     if (st.isFile()) {
@@ -101,9 +139,19 @@ function collectFiles(
       continue;
     }
     if (st.isDirectory()) {
-      const stack = [path.resolve(target)];
+      const stack: Array<{ dir: string; depth: number }> = [
+        { dir: path.resolve(target), depth: 0 },
+      ];
       while (stack.length > 0) {
-        const dir = stack.pop()!;
+        if (files.size >= maxFiles) {
+          capHit = true;
+          break;
+        }
+        const { dir, depth } = stack.pop()!;
+        if (depth > MAX_TRAVERSAL_DEPTH) {
+          errors.push(`Directory traversal depth limit (${MAX_TRAVERSAL_DEPTH}) exceeded at '${dir}'.`);
+          continue;
+        }
         let entries: fs.Dirent[];
         try {
           entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -122,12 +170,19 @@ function collectFiles(
             errors.push(`Failed to stat '${full}': ${(err as Error).message}`);
             continue;
           }
-          if (est.isSymbolicLink()) continue;
+          if (est.isSymbolicLink()) {
+            skippedSymlinks += 1;
+            continue;
+          }
           if (est.isDirectory()) {
-            stack.push(full);
+            stack.push({ dir: full, depth: depth + 1 });
           } else if (est.isFile()) {
             const rel = path.relative(target, full);
             if (matchesFilters(rel, false)) {
+              if (files.size >= maxFiles) {
+                capHit = true;
+                break;
+              }
               files.add(full);
             }
           }
@@ -139,10 +194,25 @@ function collectFiles(
   return {
     files: [...files].sort((a, b) => a.localeCompare(b)),
     errors,
+    skippedSymlinks,
+    capHit,
   };
 }
 
+function toPortableUri(filePath: string): string {
+  const rel = path.relative(process.cwd(), filePath).replace(/\\/g, "/");
+  if (!rel || rel.startsWith("..")) {
+    return filePath.replace(/\\/g, "/");
+  }
+  return rel;
+}
+
 function toSarif(report: LintReport, version: string): unknown {
+  const rules = [...KNOWN_RULE_IDS].sort().map((id) => ({
+    id,
+    shortDescription: { text: `MDL diagnostic rule ${id}` },
+  }));
+
   return {
     $schema: "https://json.schemastore.org/sarif-2.1.0.json",
     version: "2.1.0",
@@ -152,6 +222,7 @@ function toSarif(report: LintReport, version: string): unknown {
           driver: {
             name: "mdl-lint",
             version,
+            rules,
           },
         },
         results: report.results.flatMap((r) =>
@@ -162,12 +233,12 @@ function toSarif(report: LintReport, version: string): unknown {
             locations: [
               {
                 physicalLocation: {
-                  artifactLocation: { uri: r.file },
+                  artifactLocation: { uri: r.file.replace(/\\/g, "/") },
                   region: {
-                    startLine: d.line,
-                    startColumn: d.column,
-                    endLine: d.endLine,
-                    endColumn: d.endColumn,
+                    startLine: Math.max(1, d.line),
+                    startColumn: Math.max(1, d.column),
+                    endLine: Math.max(1, d.endLine),
+                    endColumn: Math.max(1, d.endColumn),
                   },
                 },
               },
@@ -179,11 +250,26 @@ function toSarif(report: LintReport, version: string): unknown {
   };
 }
 
+function parsePositiveInt(raw: string, flag: string): number | undefined {
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n <= 0) return undefined;
+  return n;
+}
+
 export function runCli(argv: string[]): { exitCode: number; stdout: string; stderr: string } {
+  const version = getPackageVersion();
   let format: OutputFormat = "text";
   let failOn: FailThreshold = "error";
   let configPath: string | undefined;
   let profileOverride: AnalysisProfile | undefined;
+  let strict = false;
+  let quiet = false;
+  let allowEmpty = false;
+  let maxFileSizeArg: number | undefined;
+  let maxFiles = DEFAULT_MAX_FILES;
+  let maxTotalBytes = DEFAULT_MAX_TOTAL_BYTES;
+  let maxDiagnostics = HARD_MAX_DIAGNOSTICS;
+
   const ruleOverrides: Record<string, RuleSeverity> = {};
   const includeGlobs: string[] = [];
   const excludeGlobs: string[] = [];
@@ -197,18 +283,32 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
         stdout:
           "Usage: mdl-lint [options] <file|dir>...\n" +
           "Options:\n" +
-          "  --profile <historical|mdl-racket>  Analysis profile\n" +
-          "  --config <path>                    JSON config file\n" +
+          "  --profile <historical|mdl-racket>   Analysis profile\n" +
+          "  --config <path>                     JSON config file\n" +
           "  --rule <ID>=<off|info|warning|error> Override rule severity\n" +
-          "  --include <glob>                   Include glob\n" +
-          "  --exclude <glob>                   Exclude glob\n" +
-          "  --format <text|json|sarif>         Output format (default: text)\n" +
+          "  --include <glob>                    Include glob\n" +
+          "  --exclude <glob>                    Exclude glob\n" +
+          "  --format <text|json|sarif>          Output format (default: text)\n" +
           "  --fail-on <error|warning|info|none> Exit 1 threshold (default: error)\n" +
-          "Exit codes: 0=pass, 1=diagnostics>=threshold, 2=CLI/config error\n",
+          "  --strict                            Fail (exit 2) on any incomplete analysis\n" +
+          "  --allow-empty                       Allow zero matched files without exit 2\n" +
+          "  --quiet                             Suppress non-error text diagnostics\n" +
+          "  --max-file-size <bytes>             Per-file byte limit (>= 1024)\n" +
+          "  --max-files <n>                     Maximum files to analyze\n" +
+          "  --max-total-bytes <bytes>           Maximum total bytes across all files\n" +
+          "  --max-diagnostics <n>               Maximum total diagnostics emitted\n" +
+          "  --version, -v                       Print version\n" +
+          "Exit codes: 0=pass, 1=diagnostics>=threshold, 2=CLI/config/incomplete-strict error\n",
         stderr: "",
       };
     } else if (arg === "--version" || arg === "-v") {
-      return { exitCode: 0, stdout: "0.2.0\n", stderr: "" };
+      return { exitCode: 0, stdout: `${version}\n`, stderr: "" };
+    } else if (arg === "--strict") {
+      strict = true;
+    } else if (arg === "--quiet" || arg === "-q") {
+      quiet = true;
+    } else if (arg === "--allow-empty") {
+      allowEmpty = true;
     } else if (arg === "--format" && i + 1 < argv.length) {
       const v = argv[++i];
       if (v !== "text" && v !== "json" && v !== "sarif") {
@@ -237,6 +337,9 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
       }
       const id = spec.slice(0, eq);
       const sev = spec.slice(eq + 1);
+      if (!KNOWN_RULE_IDS.has(id)) {
+        return { exitCode: 2, stdout: "", stderr: `Unknown rule ID in --rule: ${id}\n` };
+      }
       if (sev !== "off" && sev !== "info" && sev !== "warning" && sev !== "error") {
         return { exitCode: 2, stdout: "", stderr: `Invalid rule severity: ${sev}\n` };
       }
@@ -245,8 +348,32 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
       includeGlobs.push(argv[++i]);
     } else if (arg === "--exclude" && i + 1 < argv.length) {
       excludeGlobs.push(argv[++i]);
+    } else if (arg === "--max-file-size" && i + 1 < argv.length) {
+      const n = parsePositiveInt(argv[++i], "--max-file-size");
+      if (n === undefined || n < 1024) {
+        return { exitCode: 2, stdout: "", stderr: "Invalid --max-file-size: expected integer >= 1024\n" };
+      }
+      maxFileSizeArg = Math.min(n, HARD_MAX_FILE_SIZE);
+    } else if (arg === "--max-files" && i + 1 < argv.length) {
+      const n = parsePositiveInt(argv[++i], "--max-files");
+      if (n === undefined) {
+        return { exitCode: 2, stdout: "", stderr: "Invalid --max-files: expected positive integer\n" };
+      }
+      maxFiles = Math.min(n, HARD_MAX_FILES);
+    } else if (arg === "--max-total-bytes" && i + 1 < argv.length) {
+      const n = parsePositiveInt(argv[++i], "--max-total-bytes");
+      if (n === undefined) {
+        return { exitCode: 2, stdout: "", stderr: "Invalid --max-total-bytes: expected positive integer\n" };
+      }
+      maxTotalBytes = Math.min(n, HARD_MAX_TOTAL_BYTES);
+    } else if (arg === "--max-diagnostics" && i + 1 < argv.length) {
+      const n = parsePositiveInt(argv[++i], "--max-diagnostics");
+      if (n === undefined) {
+        return { exitCode: 2, stdout: "", stderr: "Invalid --max-diagnostics: expected positive integer\n" };
+      }
+      maxDiagnostics = Math.min(n, HARD_MAX_DIAGNOSTICS);
     } else if (arg.startsWith("-")) {
-      return { exitCode: 2, stdout: "", stderr: `Unknown option: ${arg}\n` };
+      return { exitCode: 2, stdout: "", stderr: `Unknown option or missing value: ${arg}\n` };
     } else {
       targets.push(arg);
     }
@@ -285,30 +412,56 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
   }
 
   if (profileOverride) config.profile = profileOverride;
+  if (maxFileSizeArg !== undefined) config.maxFileSize = maxFileSizeArg;
   for (const [id, sev] of Object.entries(ruleOverrides)) {
     if (id.startsWith("MDL-STY-")) config.styleRules[id] = sev;
     else config.rules[id] = sev;
   }
 
-  const collected = collectFiles(targets, includeGlobs, excludeGlobs);
+  const collected = collectFiles(targets, includeGlobs, excludeGlobs, maxFiles);
   if (collected.errors.length > 0) {
     return { exitCode: 2, stdout: "", stderr: collected.errors.join("\n") + "\n" };
   }
 
+  if (collected.files.length === 0 && !allowEmpty) {
+    return {
+      exitCode: 2,
+      stdout: "",
+      stderr: "No matching MDL files found (pass --allow-empty to allow empty inventories).\n",
+    };
+  }
+
   const registry = loadRegistry();
   const results: FileLintResult[] = [];
-  const summary = { files: collected.files.length, error: 0, warning: 0, info: 0 };
+  const incompleteReasons: string[] = [];
+  if (collected.skippedSymlinks > 0) {
+    incompleteReasons.push(`skipped ${collected.skippedSymlinks} symlink(s)`);
+  }
+  if (collected.capHit) {
+    incompleteReasons.push(`file count limit (${maxFiles}) reached`);
+  }
+
+  const summary = {
+    files: collected.files.length,
+    skippedSymlinks: collected.skippedSymlinks,
+    error: 0,
+    warning: 0,
+    info: 0,
+  };
   let maxRank = 0;
+  let totalBytesRead = 0;
+  let totalDiagnosticsEmitted = 0;
   const maxBytesLimit = Math.min(
     config.maxFileSize ?? DEFAULT_MAX_FILE_SIZE,
     HARD_MAX_FILE_SIZE
   );
+  const decoder = new TextDecoder("utf-8", { fatal: true });
 
   for (const file of collected.files) {
-    const relFile = path.relative(process.cwd(), file).replace(/\\/g, "/") || file;
-    let fileSize = 0;
+    const relFile = toPortableUri(file);
+    let st: fs.Stats;
     try {
-      fileSize = fs.lstatSync(file).size;
+      st = fs.lstatSync(file);
     } catch (err) {
       return {
         exitCode: 2,
@@ -316,15 +469,27 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
         stderr: `Failed to stat '${file}': ${(err as Error).message}\n`,
       };
     }
+    if (st.isSymbolicLink()) {
+      summary.skippedSymlinks += 1;
+      incompleteReasons.push(`symlink appeared during traversal: ${relFile}`);
+      continue;
+    }
+
+    const fileBytes = st.size;
+    if (totalBytesRead + fileBytes > maxTotalBytes) {
+      incompleteReasons.push(`total byte limit (${maxTotalBytes}) exceeded at ${relFile}`);
+      break;
+    }
 
     let diags: CliDiagnostic[];
-    if (fileSize > maxBytesLimit) {
+    if (fileBytes > maxBytesLimit) {
+      incompleteReasons.push(`file size limit (${maxBytesLimit} bytes) exceeded: ${relFile}`);
       summary.warning += 1;
       maxRank = Math.max(maxRank, SEVERITY_RANK.warning);
       diags = [
         {
           code: "MDL-LIM-001",
-          message: `File size ${fileSize} bytes exceeds limit of ${maxBytesLimit}`,
+          message: `File size ${fileBytes} bytes exceeds physical limit of ${maxBytesLimit}`,
           start: 0,
           end: 0,
           severity: "warning",
@@ -336,23 +501,80 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
         },
       ];
     } else {
-      const text = fs.readFileSync(file, "utf8");
-      const analysis = analyzeDocument(text, config, registry);
-      diags = analysis.diagnostics
-        .map((d) => {
-          const s = analysis.lineIndex.positionAt(d.start);
-          const e = analysis.lineIndex.positionAt(d.end);
+      let rawBuf: Buffer;
+      try {
+        rawBuf = fs.readFileSync(file);
+      } catch (err) {
+        return {
+          exitCode: 2,
+          stdout: "",
+          stderr: `Failed to read '${file}': ${(err as Error).message}\n`,
+        };
+      }
+      totalBytesRead += rawBuf.byteLength;
+      if (rawBuf.byteLength > maxBytesLimit) {
+        incompleteReasons.push(`file grew past size limit during read: ${relFile}`);
+        summary.warning += 1;
+        maxRank = Math.max(maxRank, SEVERITY_RANK.warning);
+        diags = [
+          {
+            code: "MDL-LIM-001",
+            message: `File size ${rawBuf.byteLength} bytes exceeds physical limit of ${maxBytesLimit}`,
+            start: 0,
+            end: 0,
+            severity: "warning",
+            certainty: "proven",
+            line: 1,
+            column: 1,
+            endLine: 1,
+            endColumn: 1,
+          },
+        ];
+      } else {
+        let text: string;
+        try {
+          text = decoder.decode(rawBuf);
+        } catch {
+          incompleteReasons.push(`invalid UTF-8 encoding: ${relFile}`);
+          return {
+            exitCode: 2,
+            stdout: "",
+            stderr: `Invalid UTF-8 encoding in '${relFile}'\n`,
+          };
+        }
+
+        const analysis = analyzeDocument(text, config, registry);
+        if (
+          analysis.doc.tooLarge ||
+          analysis.doc.diagnostics.some((d) => d.code === "MDL-LIM-001")
+        ) {
+          incompleteReasons.push(`logical source limit reached: ${relFile}`);
+        }
+        diags = analysis.diagnostics
+          .map((d) => {
+            const s = analysis.lineIndex.positionAt(d.start);
+            const e = analysis.lineIndex.positionAt(d.end);
+            return {
+              ...d,
+              line: s.line + 1,
+              column: s.character + 1,
+              endLine: e.line + 1,
+              endColumn: e.character + 1,
+            };
+          })
+          .sort((a, b) => a.start - b.start || a.end - b.end || a.code.localeCompare(b.code));
+
+        if (totalDiagnosticsEmitted + diags.length > maxDiagnostics) {
+          const allowed = Math.max(0, maxDiagnostics - totalDiagnosticsEmitted);
+          diags = diags.slice(0, allowed);
+          incompleteReasons.push(`diagnostic output truncated at ${maxDiagnostics}`);
+        }
+        for (const d of diags) {
           summary[d.severity] += 1;
           maxRank = Math.max(maxRank, SEVERITY_RANK[d.severity]);
-          return {
-            ...d,
-            line: s.line + 1,
-            column: s.character + 1,
-            endLine: e.line + 1,
-            endColumn: e.character + 1,
-          };
-        })
-        .sort((a, b) => a.start - b.start || a.end - b.end || a.code.localeCompare(b.code));
+        }
+        totalDiagnosticsEmitted += diags.length;
+      }
     }
 
     results.push({
@@ -361,9 +583,13 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
     });
   }
 
+  const incomplete = incompleteReasons.length > 0;
   const report: LintReport = {
     version: 1,
     profile: config.profile,
+    strict,
+    incomplete,
+    incompleteReasons,
     summary,
     results,
   };
@@ -372,17 +598,26 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
   if (format === "json") {
     stdout = JSON.stringify(report, null, 2) + "\n";
   } else if (format === "sarif") {
-    stdout = JSON.stringify(toSarif(report, "0.2.0"), null, 2) + "\n";
+    stdout = JSON.stringify(toSarif(report, version), null, 2) + "\n";
   } else {
     const lines: string[] = [];
     for (const r of results) {
       for (const d of r.diagnostics) {
+        if (quiet && d.severity !== "error") continue;
         lines.push(
           `${r.file}:${d.line}:${d.column}: ${d.severity} [${d.code}] (${d.certainty}): ${d.message}`
         );
       }
     }
     stdout = lines.length > 0 ? lines.join("\n") + "\n" : "";
+  }
+
+  if (strict && incomplete) {
+    return {
+      exitCode: 2,
+      stdout,
+      stderr: `Strict mode failed due to incomplete analysis: ${incompleteReasons.join("; ")}\n`,
+    };
   }
 
   const exitCode = maxRank >= THRESHOLD_RANK[failOn] ? 1 : 0;

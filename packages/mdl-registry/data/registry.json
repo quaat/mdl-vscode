@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "provenance": {
     "mdlDocsCommit": "89707367b951ea79bedc71f51ab213886e0f62ce",
     "mdlRacketCommit": "f17e7b9a3458443a8cbfcb00e36e822cd0da6c41",
@@ -9,78 +9,6 @@
   },
   "manualBaseUrl": "https://mdl-language.readthedocs.io/en/latest/",
   "subroutines": {
-    "*": {
-      "name": "*",
-      "kind": "SUBR",
-      "evalBehavior": "evaluate-args",
-      "rawSignature": "* (\"TUPLE\" FACTORS)",
-      "rawDecl": "#DECL ((VALUE) <OR FIX FLOAT>\n        (FACTORS) <TUPLE [REST <OR FIX FLOAT>]>)",
-      "params": [
-        {
-          "name": "FACTORS",
-          "kind": "tuple",
-          "raw": "FACTORS"
-        }
-      ],
-      "minArgs": 0,
-      "maxArgs": null,
-      "returnConstraint": "<OR FIX FLOAT>",
-      "summary": "MDL SUBR * (0+ args) -> <OR FIX FLOAT>.",
-      "examples": [],
-      "manualRef": {
-        "section": "2.6.1",
-        "url": "02-read-evaluate-print/#261-read-and-fixed-point-numbers",
-        "sourceLine": 37
-      },
-      "runtime": {
-        "status": "partially-verified",
-        "mdlRacketCoverageStatus": "PARTIAL",
-        "implementationCandidates": [
-          {
-            "file": "mdl/runtime/core.rkt",
-            "kind": "runtime operator binding",
-            "line": 4872
-          }
-        ],
-        "issues": []
-      }
-    },
-    "+": {
-      "name": "+",
-      "kind": "SUBR",
-      "evalBehavior": "evaluate-args",
-      "rawSignature": "+ (\"TUPLE\" TERMS)",
-      "rawDecl": "#DECL ((VALUE) <OR FIX FLOAT>\n        (TERMS) <TUPLE [REST <OR FIX FLOAT>]>)",
-      "params": [
-        {
-          "name": "TERMS",
-          "kind": "tuple",
-          "raw": "TERMS"
-        }
-      ],
-      "minArgs": 0,
-      "maxArgs": null,
-      "returnConstraint": "<OR FIX FLOAT>",
-      "summary": "MDL SUBR + (0+ args) -> <OR FIX FLOAT>.",
-      "examples": [],
-      "manualRef": {
-        "section": "3.4",
-        "url": "03-built-in-functions/#34-examples--and-fix-arithmetic-1",
-        "sourceLine": 44
-      },
-      "runtime": {
-        "status": "partially-verified",
-        "mdlRacketCoverageStatus": "PARTIAL",
-        "implementationCandidates": [
-          {
-            "file": "mdl/runtime/core.rkt",
-            "kind": "runtime operator binding",
-            "line": 4870
-          }
-        ],
-        "issues": []
-      }
-    },
     "-": {
       "name": "-",
       "kind": "SUBR",
@@ -102,8 +30,13 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "<OR FIX FLOAT>",
-      "summary": "MDL SUBR - (0+ args) -> <OR FIX FLOAT>.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Subtracts subsequent numbers from the first, negates a single number, or returns 0 with no arguments.",
+      "examples": [
+        "<- 10 3>",
+        "<- 5>"
+      ],
       "manualRef": {
         "section": "3.4",
         "url": "03-built-in-functions/#34-examples--and-fix-arithmetic-1",
@@ -117,6 +50,47 @@
             "file": "mdl/runtime/core.rkt",
             "kind": "runtime operator binding",
             "line": 4871
+          }
+        ],
+        "issues": []
+      }
+    },
+    "*": {
+      "name": "*",
+      "kind": "SUBR",
+      "evalBehavior": "evaluate-args",
+      "rawSignature": "* (\"TUPLE\" FACTORS)",
+      "rawDecl": "#DECL ((VALUE) <OR FIX FLOAT>\n        (FACTORS) <TUPLE [REST <OR FIX FLOAT>]>)",
+      "params": [
+        {
+          "name": "FACTORS",
+          "kind": "tuple",
+          "raw": "FACTORS"
+        }
+      ],
+      "minArgs": 0,
+      "maxArgs": null,
+      "returnConstraint": "<OR FIX FLOAT>",
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Multiplies zero or more FIX or FLOAT numbers, returning 1 with no arguments.",
+      "examples": [
+        "<* 3 4>",
+        "<* 2.0 3>"
+      ],
+      "manualRef": {
+        "section": "2.6.1",
+        "url": "02-read-evaluate-print/#261-read-and-fixed-point-numbers",
+        "sourceLine": 37
+      },
+      "runtime": {
+        "status": "partially-verified",
+        "mdlRacketCoverageStatus": "PARTIAL",
+        "implementationCandidates": [
+          {
+            "file": "mdl/runtime/core.rkt",
+            "kind": "runtime operator binding",
+            "line": 4872
           }
         ],
         "issues": []
@@ -143,8 +117,13 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "<OR FIX FLOAT>",
-      "summary": "MDL SUBR / (0+ args) -> <OR FIX FLOAT>.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Divides the first number by subsequent numbers (integer division when all arguments are FIX), or takes the reciprocal of one argument.",
+      "examples": [
+        "</ 10 2>",
+        "</ 7 2>"
+      ],
       "manualRef": {
         "section": "3.4",
         "url": "03-built-in-functions/#34-examples--and-fix-arithmetic-1",
@@ -158,6 +137,139 @@
             "file": "mdl/runtime/core.rkt",
             "kind": "runtime operator binding",
             "line": 4873
+          }
+        ],
+        "issues": []
+      }
+    },
+    "+": {
+      "name": "+",
+      "kind": "SUBR",
+      "evalBehavior": "evaluate-args",
+      "rawSignature": "+ (\"TUPLE\" TERMS)",
+      "rawDecl": "#DECL ((VALUE) <OR FIX FLOAT>\n        (TERMS) <TUPLE [REST <OR FIX FLOAT>]>)",
+      "params": [
+        {
+          "name": "TERMS",
+          "kind": "tuple",
+          "raw": "TERMS"
+        }
+      ],
+      "minArgs": 0,
+      "maxArgs": null,
+      "returnConstraint": "<OR FIX FLOAT>",
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Adds zero or more FIX or FLOAT numbers, returning 0 with no arguments, or a FLOAT if any argument is FLOAT.",
+      "examples": [
+        "<+ 1 2 3>",
+        "<+ 1 2.5>"
+      ],
+      "manualRef": {
+        "section": "3.4",
+        "url": "03-built-in-functions/#34-examples--and-fix-arithmetic-1",
+        "sourceLine": 44
+      },
+      "runtime": {
+        "status": "partially-verified",
+        "mdlRacketCoverageStatus": "PARTIAL",
+        "implementationCandidates": [
+          {
+            "file": "mdl/runtime/core.rkt",
+            "kind": "runtime operator binding",
+            "line": 4870
+          }
+        ],
+        "issues": []
+      }
+    },
+    "=?": {
+      "name": "=?",
+      "kind": "SUBR",
+      "evalBehavior": "evaluate-args",
+      "rawSignature": "=? (OBJECT-1 OBJECT-2)",
+      "rawDecl": "#DECL ((VALUE) <OR 'T '#FALSE ()>\n        (OBJECT-1 OBJECT-2) ANY)",
+      "params": [
+        {
+          "name": "OBJECT-1",
+          "kind": "required",
+          "raw": "OBJECT-1"
+        },
+        {
+          "name": "OBJECT-2",
+          "kind": "required",
+          "raw": "OBJECT-2"
+        }
+      ],
+      "minArgs": 2,
+      "maxArgs": 2,
+      "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Tests structural equality between two MDL objects, recursively comparing structured elements.",
+      "examples": [
+        "<=? '(1 2) '(1 2)>",
+        "<=? \"abc\" \"abc\">"
+      ],
+      "manualRef": {
+        "section": "8.2.2",
+        "url": "08-truth/#822-equality-and-membership-1",
+        "sourceLine": 94
+      },
+      "runtime": {
+        "status": "partially-verified",
+        "mdlRacketCoverageStatus": "PARTIAL",
+        "implementationCandidates": [
+          {
+            "file": "mdl/runtime/core.rkt",
+            "kind": "runtime operator binding",
+            "line": 4889
+          }
+        ],
+        "issues": []
+      }
+    },
+    "==?": {
+      "name": "==?",
+      "kind": "SUBR",
+      "evalBehavior": "evaluate-args",
+      "rawSignature": "==? (OBJECT-1 OBJECT-2)",
+      "rawDecl": "#DECL ((VALUE) <OR 'T '#FALSE ()>\n        (OBJECT-1 OBJECT-2) ANY)",
+      "params": [
+        {
+          "name": "OBJECT-1",
+          "kind": "required",
+          "raw": "OBJECT-1"
+        },
+        {
+          "name": "OBJECT-2",
+          "kind": "required",
+          "raw": "OBJECT-2"
+        }
+      ],
+      "minArgs": 2,
+      "maxArgs": 2,
+      "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Tests whether two objects are identical (EQ) — same immediate value or same pointer/object identity.",
+      "examples": [
+        "<==? .X .X>",
+        "<==? 'FOO 'FOO>"
+      ],
+      "manualRef": {
+        "section": "8.2.2",
+        "url": "08-truth/#822-equality-and-membership-1",
+        "sourceLine": 87
+      },
+      "runtime": {
+        "status": "partially-verified",
+        "mdlRacketCoverageStatus": "PARTIAL",
+        "implementationCandidates": [
+          {
+            "file": "mdl/runtime/core.rkt",
+            "kind": "runtime operator binding",
+            "line": 4895
           }
         ],
         "issues": []
@@ -179,8 +291,12 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
-      "summary": "MDL SUBR 0? (1 args) -> <OR 'T '#FALSE ()>.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Tests whether a numeric argument is zero.",
+      "examples": [
+        "<0? 0>"
+      ],
       "manualRef": {
         "section": "8.2.1",
         "url": "08-truth/#821-arithmetic-1",
@@ -215,8 +331,12 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
-      "summary": "MDL SUBR 1? (1 args) -> <OR 'T '#FALSE ()>.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Tests whether a numeric argument is equal to one.",
+      "examples": [
+        "<1? 1>"
+      ],
       "manualRef": {
         "section": "8.2.1",
         "url": "08-truth/#821-arithmetic-1",
@@ -251,6 +371,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "PROCESS",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR 1STEP (1 args) -> PROCESS.",
       "examples": [],
       "manualRef": {
@@ -262,88 +384,6 @@
         "status": "unknown",
         "mdlRacketCoverageStatus": "NOT_TESTED",
         "implementationCandidates": [],
-        "issues": []
-      }
-    },
-    "==?": {
-      "name": "==?",
-      "kind": "SUBR",
-      "evalBehavior": "evaluate-args",
-      "rawSignature": "==? (OBJECT-1 OBJECT-2)",
-      "rawDecl": "#DECL ((VALUE) <OR 'T '#FALSE ()>\n        (OBJECT-1 OBJECT-2) ANY)",
-      "params": [
-        {
-          "name": "OBJECT-1",
-          "kind": "required",
-          "raw": "OBJECT-1"
-        },
-        {
-          "name": "OBJECT-2",
-          "kind": "required",
-          "raw": "OBJECT-2"
-        }
-      ],
-      "minArgs": 2,
-      "maxArgs": 2,
-      "returnConstraint": "<OR 'T '#FALSE ()>",
-      "summary": "MDL SUBR ==? (2 args) -> <OR 'T '#FALSE ()>.",
-      "examples": [],
-      "manualRef": {
-        "section": "8.2.2",
-        "url": "08-truth/#822-equality-and-membership-1",
-        "sourceLine": 87
-      },
-      "runtime": {
-        "status": "partially-verified",
-        "mdlRacketCoverageStatus": "PARTIAL",
-        "implementationCandidates": [
-          {
-            "file": "mdl/runtime/core.rkt",
-            "kind": "runtime operator binding",
-            "line": 4895
-          }
-        ],
-        "issues": []
-      }
-    },
-    "=?": {
-      "name": "=?",
-      "kind": "SUBR",
-      "evalBehavior": "evaluate-args",
-      "rawSignature": "=? (OBJECT-1 OBJECT-2)",
-      "rawDecl": "#DECL ((VALUE) <OR 'T '#FALSE ()>\n        (OBJECT-1 OBJECT-2) ANY)",
-      "params": [
-        {
-          "name": "OBJECT-1",
-          "kind": "required",
-          "raw": "OBJECT-1"
-        },
-        {
-          "name": "OBJECT-2",
-          "kind": "required",
-          "raw": "OBJECT-2"
-        }
-      ],
-      "minArgs": 2,
-      "maxArgs": 2,
-      "returnConstraint": "<OR 'T '#FALSE ()>",
-      "summary": "MDL SUBR =? (2 args) -> <OR 'T '#FALSE ()>.",
-      "examples": [],
-      "manualRef": {
-        "section": "8.2.2",
-        "url": "08-truth/#822-equality-and-membership-1",
-        "sourceLine": 94
-      },
-      "runtime": {
-        "status": "partially-verified",
-        "mdlRacketCoverageStatus": "PARTIAL",
-        "implementationCandidates": [
-          {
-            "file": "mdl/runtime/core.rkt",
-            "kind": "runtime operator binding",
-            "line": 4889
-          }
-        ],
         "issues": []
       }
     },
@@ -363,6 +403,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR FIX FLOAT>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ABS (1 args) -> <OR FIX FLOAT>.",
       "examples": [],
       "manualRef": {
@@ -404,6 +446,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "CHANNEL",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ACCESS (2 args) -> CHANNEL.",
       "examples": [],
       "manualRef": {
@@ -434,6 +478,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "STRING",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ACTIVATE-CHARS (0..1 args) -> STRING.",
       "examples": [],
       "manualRef": {
@@ -464,8 +510,12 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "ANY",
-      "summary": "MDL SUBR AGAIN (0..1 args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Jumps back to the start of the innermost (or specified activation) PROG, REPEAT, or FUNCTION body.",
+      "examples": [
+        "<AGAIN>"
+      ],
       "manualRef": {
         "section": "9.8",
         "url": "09-functions/#98-activation-name-act-again-and-return-1",
@@ -499,6 +549,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "<VECTOR [REST ATOM]>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ALLTYPES (0 args) -> <VECTOR [REST ATOM]>.",
       "examples": [],
       "manualRef": {
@@ -529,8 +581,12 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "<OR FALSE ANY>",
-      "summary": "MDL FSUBR AND (0+ args) -> <OR FALSE ANY>.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Short-circuiting FSUBR that evaluates arguments left to right, returning #FALSE () on the first false result or the last value.",
+      "examples": [
+        "<AND <G? .X 0> <L? .X 10>>"
+      ],
       "manualRef": {
         "section": "8.2.3",
         "url": "08-truth/#823-boolean-operators-1",
@@ -570,6 +626,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "<OR FALSE ANY>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR AND? (0+ args) -> <OR FALSE ANY>.",
       "examples": [],
       "manualRef": {
@@ -606,6 +664,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "WORD",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ANDB (0+ args) -> WORD.",
       "examples": [],
       "manualRef": {
@@ -642,6 +702,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR APPLICABLE? (1 args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -677,6 +739,8 @@
       "minArgs": 1,
       "maxArgs": null,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR APPLY (1+ args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -718,6 +782,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "<OR ATOM APPLICABLE '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR APPLYTYPE (1..2 args) -> <OR ATOM APPLICABLE '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -748,6 +814,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "TUPLE",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ARGS (1 args) -> TUPLE.",
       "examples": [],
       "manualRef": {
@@ -778,6 +846,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR CHARACTER FIX>",
+      "metadataVerification": "ambiguous",
+      "arityVerification": "ambiguous",
       "summary": "MDL SUBR ASCII (1 args) -> <OR CHARACTER FIX>.",
       "examples": [],
       "manualRef": {
@@ -819,8 +889,12 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "<OR 'T '#FALSE ()>",
-      "summary": "MDL SUBR ASSIGNED? (1..2 args) -> <OR 'T '#FALSE ()>.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Tests whether an ATOM currently has a local value (LVAL) bound.",
+      "examples": [
+        "<ASSIGNED? 'X>"
+      ],
       "manualRef": {
         "section": "9.1",
         "url": "09-functions/#91-optional-1",
@@ -849,6 +923,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "<OR ASOC '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ASSOCIATIONS (0 args) -> <OR ASOC '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -884,6 +960,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "LOCATIVE",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR AT (1..2 args) -> LOCATIVE.",
       "examples": [],
       "manualRef": {
@@ -914,6 +992,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "FLOAT",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ATAN (1 args) -> FLOAT.",
       "examples": [],
       "manualRef": {
@@ -944,6 +1024,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "ATOM",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ATOM (1 args) -> ATOM.",
       "examples": [],
       "manualRef": {
@@ -985,6 +1067,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR AVALUE (1 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -1020,6 +1104,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "<OR VECTOR TUPLE UVECTOR STORAGE STRING BYTES TEMPLATE>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR BACK (1..2 args) -> <OR VECTOR TUPLE UVECTOR STORAGE STRING BYTES TEMPLATE>.",
       "examples": [],
       "manualRef": {
@@ -1056,8 +1142,12 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "ANY",
-      "summary": "MDL FSUBR BIND (0+ args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Binding FSUBR like PROG without an implicit RETURN/AGAIN activation target.",
+      "examples": [
+        "<BIND ((X 10)) <+ .X 5>>"
+      ],
       "manualRef": {
         "section": "10.1.2",
         "url": "10-looping/#1012-again-and-return-in-prog-and-repeat-1",
@@ -1091,6 +1181,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "BITS",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR BITS (1..2 args) -> BITS.",
       "examples": [],
       "manualRef": {
@@ -1202,6 +1294,8 @@
       "minArgs": 0,
       "maxArgs": 15,
       "returnConstraint": "FIX",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR BLOAT (0..15 args) -> FIX.",
       "examples": [],
       "manualRef": {
@@ -1238,6 +1332,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "<UVECTOR [27 FIX]>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR BLOAT-STAT (0..1 args) -> <UVECTOR [27 FIX]>.",
       "examples": [],
       "manualRef": {
@@ -1268,6 +1364,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR OBLIST <LIST [REST <OR OBLIST 'DEFAULT>]>>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR BLOCK (1 args) -> <OR OBLIST <LIST [REST <OR OBLIST 'DEFAULT>]>>.",
       "examples": [],
       "manualRef": {
@@ -1309,6 +1407,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR BOUND? (1..2 args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -1344,6 +1444,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "PROCESS",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR BREAK-SEQ (2 args) -> PROCESS.",
       "examples": [],
       "manualRef": {
@@ -1374,6 +1476,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "CHANNEL",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR BUFOUT (0..1 args) -> CHANNEL.",
       "examples": [],
       "manualRef": {
@@ -1404,6 +1508,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "FIX",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR BYTE-SIZE (1 args) -> FIX.",
       "examples": [],
       "manualRef": {
@@ -1439,6 +1545,8 @@
       "minArgs": 1,
       "maxArgs": null,
       "returnConstraint": "BYTES",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR BYTES (1+ args) -> BYTES.",
       "examples": [],
       "manualRef": {
@@ -1463,6 +1571,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "<LIST [REST CHANNEL]>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR CHANLIST (0 args) -> <LIST [REST CHANNEL]>.",
       "examples": [],
       "manualRef": {
@@ -1498,6 +1608,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "CHANNEL",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR CHANNEL (0+ args) -> CHANNEL.",
       "examples": [],
       "manualRef": {
@@ -1539,6 +1651,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR CHTYPE (2 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -1582,6 +1696,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "<PRIMTYPE UVECTOR>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR CHUTYPE (2 args) -> <PRIMTYPE UVECTOR>.",
       "examples": [],
       "manualRef": {
@@ -1618,6 +1734,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "CHANNEL",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR CLOSE (1 args) -> CHANNEL.",
       "examples": [],
       "manualRef": {
@@ -1653,6 +1771,8 @@
       "minArgs": 1,
       "maxArgs": null,
       "returnConstraint": "CLOSURE",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR CLOSURE (1+ args) -> CLOSURE.",
       "examples": [],
       "manualRef": {
@@ -1683,8 +1803,12 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "ANY",
-      "summary": "MDL FSUBR COND (0+ args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Conditional FSUBR taking (predicate body...) clauses; evaluates predicates in order and executes the body of the first non-false clause.",
+      "examples": [
+        "<COND (<0? .X> 0) (T <+ .X 1>)>"
+      ],
       "manualRef": {
         "section": "8.3",
         "url": "08-truth/#83-cond-1",
@@ -1729,8 +1853,12 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "LIST",
-      "summary": "MDL SUBR CONS (2 args) -> LIST.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Prepends an object onto a LIST, returning a new LIST node.",
+      "examples": [
+        "<CONS 1 '(2 3)>"
+      ],
       "manualRef": {
         "section": "7.6.1.2",
         "url": "07-structured-objects/#7612-cons",
@@ -1759,6 +1887,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "FLOAT",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR COS (1 args) -> FLOAT.",
       "examples": [],
       "manualRef": {
@@ -1789,6 +1919,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "'T",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR CRLF (0..1 args) -> 'T.",
       "examples": [],
       "manualRef": {
@@ -1825,6 +1957,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR DECL-CHECK (0..1 args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -1860,6 +1994,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR DECL? (2 args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -1901,8 +2037,12 @@
       "minArgs": 1,
       "maxArgs": null,
       "returnConstraint": "ATOM",
-      "summary": "MDL FSUBR DEFINE (1+ args) -> ATOM.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "FSUBR defining a named FUNCTION and assigning it as the global value (GVAL) of the given ATOM.",
+      "examples": [
+        "<DEFINE ADD1 (X) #DECL ((X) FIX) <+ .X 1>>"
+      ],
       "manualRef": {
         "section": "5.4",
         "url": "05-simple-functions/#54-defining-functions-function-and-define-1",
@@ -1947,8 +2087,12 @@
       "minArgs": 1,
       "maxArgs": null,
       "returnConstraint": "ATOM",
-      "summary": "MDL FSUBR DEFMAC (1+ args) -> ATOM.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "FSUBR defining a named MACRO and assigning it as the global value (GVAL) of the given ATOM.",
+      "examples": [
+        "<DEFMAC INC (VAR) <FORM SET .VAR <FORM + <FORM LVAL .VAR> 1>>>"
+      ],
       "manualRef": {
         "section": "17.2.1",
         "url": "17-macro-operations/#1721-defmac-and-expand",
@@ -1988,6 +2132,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR DEMSIG (1 args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -2018,6 +2164,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "IHEADER",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR DISABLE (1 args) -> IHEADER.",
       "examples": [],
       "manualRef": {
@@ -2064,6 +2212,8 @@
       "minArgs": 1,
       "maxArgs": 3,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR DISMISS (1..3 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -2099,6 +2249,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "CHANNEL",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ECHOPAIR (2 args) -> CHANNEL.",
       "examples": [],
       "manualRef": {
@@ -2129,8 +2281,12 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
-      "summary": "MDL SUBR EMPTY? (1 args) -> <OR 'T '#FALSE ()>.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Tests whether a structured object has zero elements.",
+      "examples": [
+        "<EMPTY? '()>"
+      ],
       "manualRef": {
         "section": "8.2.4",
         "url": "08-truth/#824-object-properties-1",
@@ -2165,6 +2321,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "IHEADER",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ENABLE (1 args) -> IHEADER.",
       "examples": [],
       "manualRef": {
@@ -2195,6 +2353,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "<OR OBLIST <LIST [REST <OR OBLIST 'DEFAULT>]>>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ENDBLOCK (0 args) -> <OR OBLIST <LIST [REST <OR OBLIST 'DEFAULT>]>>.",
       "examples": [],
       "manualRef": {
@@ -2231,6 +2391,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "FIX",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ENTRY-LOC (1 args) -> FIX.",
       "examples": [],
       "manualRef": {
@@ -2261,6 +2423,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "WORD",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR EQVB (0+ args) -> WORD.",
       "examples": [],
       "manualRef": {
@@ -2302,6 +2466,8 @@
       "minArgs": 0,
       "maxArgs": 2,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ERRET (0..2 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -2338,6 +2504,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ERROR (0+ args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -2368,6 +2536,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "OBLIST",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ERRORS (0 args) -> OBLIST.",
       "examples": [],
       "manualRef": {
@@ -2403,6 +2573,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR EVAL (1..2 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -2440,6 +2612,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "<OR ATOM APPLICABLE '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR EVALTYPE (1..2 args) -> <OR ATOM APPLICABLE '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -2480,6 +2654,8 @@
       "minArgs": 1,
       "maxArgs": 3,
       "returnConstraint": "IHEADER",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR EVENT (1..3 args) -> IHEADER.",
       "examples": [],
       "manualRef": {
@@ -2516,6 +2692,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "FLOAT",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR EXP (1 args) -> FLOAT.",
       "examples": [],
       "manualRef": {
@@ -2546,6 +2724,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR EXPAND (1 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -2582,6 +2762,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "<OR 'T <FALSE STRING FIX>>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR FILE-EXISTS? (0+ args) -> <OR 'T <FALSE STRING FIX>>.",
       "examples": [],
       "manualRef": {
@@ -2612,6 +2794,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "FIX",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR FILE-LENGTH (1 args) -> FIX.",
       "examples": [],
       "manualRef": {
@@ -2647,6 +2831,8 @@
       "minArgs": 0,
       "maxArgs": 2,
       "returnConstraint": "FIX",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR FILECOPY (0..2 args) -> FIX.",
       "examples": [],
       "manualRef": {
@@ -2677,6 +2863,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "FIX",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR FIX (1 args) -> FIX.",
       "examples": [],
       "manualRef": {
@@ -2728,6 +2916,8 @@
       "minArgs": 2,
       "maxArgs": 3,
       "returnConstraint": "<OR FIX '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR FLATSIZE (2..3 args) -> <OR FIX '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -2758,8 +2948,12 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "'\"DONE\"",
-      "summary": "MDL SUBR FLOAD (0+ args) -> '\"DONE\".",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "SUBR that reads and evaluates MDL expressions from a file specified by a STRING path.",
+      "examples": [
+        "<FLOAD \"defs.mud\">"
+      ],
       "manualRef": {
         "section": "1.3",
         "url": "01-basic-introduction/#13-loading-a-file-1",
@@ -2794,6 +2988,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "FLOAT",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR FLOAT (1 args) -> FLOAT.",
       "examples": [],
       "manualRef": {
@@ -2835,8 +3031,12 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "FORM",
-      "summary": "MDL SUBR FORM (0+ args) -> FORM.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Constructs a FORM from its evaluated arguments.",
+      "examples": [
+        "<FORM + 1 2>"
+      ],
       "manualRef": {
         "section": "3.1",
         "url": "03-built-in-functions/#31-representation-1",
@@ -2876,6 +3076,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "FRAME",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR FRAME (0..1 args) -> FRAME.",
       "examples": [],
       "manualRef": {
@@ -2912,6 +3114,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR PROCESS '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR FREE-RUN (1 args) -> <OR PROCESS '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -2942,6 +3146,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR VECTOR UVECTOR STRING BYTES>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR FREEZE (1 args) -> <OR VECTOR UVECTOR STRING BYTES>.",
       "examples": [],
       "manualRef": {
@@ -2972,6 +3178,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "ATOM",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR FUNCT (1 args) -> ATOM.",
       "examples": [],
       "manualRef": {
@@ -3002,8 +3210,12 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "FUNCTION",
-      "summary": "MDL FSUBR FUNCTION (0+ args) -> FUNCTION.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "FSUBR constructing an anonymous FUNCTION object from an optional activation ATOM, parameter LIST, optional #DECL, and body forms.",
+      "examples": [
+        "<FUNCTION (X) #DECL ((X) FIX) <+ .X 1>>"
+      ],
       "manualRef": {
         "section": "5.1",
         "url": "05-simple-functions/#51-general-1",
@@ -3032,47 +3244,6 @@
         "issues": []
       }
     },
-    "G=?": {
-      "name": "G=?",
-      "kind": "SUBR",
-      "evalBehavior": "evaluate-args",
-      "rawSignature": "G=? (NUMBER-1 NUMBER-2)",
-      "rawDecl": "#DECL ((VALUE) <OR 'T '#FALSE ()>\n        (NUMBER-1 NUMBER-2) <OR FIX FLOAT>)",
-      "params": [
-        {
-          "name": "NUMBER-1",
-          "kind": "required",
-          "raw": "NUMBER-1"
-        },
-        {
-          "name": "NUMBER-2",
-          "kind": "required",
-          "raw": "NUMBER-2"
-        }
-      ],
-      "minArgs": 2,
-      "maxArgs": 2,
-      "returnConstraint": "<OR 'T '#FALSE ()>",
-      "summary": "MDL SUBR G=? (2 args) -> <OR 'T '#FALSE ()>.",
-      "examples": [],
-      "manualRef": {
-        "section": "8.2.1",
-        "url": "08-truth/#821-arithmetic-1",
-        "sourceLine": 617
-      },
-      "runtime": {
-        "status": "partially-verified",
-        "mdlRacketCoverageStatus": "PARTIAL",
-        "implementationCandidates": [
-          {
-            "file": "mdl/runtime/core.rkt",
-            "kind": "runtime operator binding",
-            "line": 4888
-          }
-        ],
-        "issues": []
-      }
-    },
     "G?": {
       "name": "G?",
       "kind": "SUBR",
@@ -3094,8 +3265,12 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "<OR 'T '#FALSE ()>",
-      "summary": "MDL SUBR G? (2 args) -> <OR 'T '#FALSE ()>.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Tests whether the first number is strictly greater than the second.",
+      "examples": [
+        "<G? 3 2>"
+      ],
       "manualRef": {
         "section": "8.2.1",
         "url": "08-truth/#821-arithmetic-1",
@@ -3109,6 +3284,49 @@
             "file": "mdl/runtime/core.rkt",
             "kind": "runtime operator binding",
             "line": 4887
+          }
+        ],
+        "issues": []
+      }
+    },
+    "G=?": {
+      "name": "G=?",
+      "kind": "SUBR",
+      "evalBehavior": "evaluate-args",
+      "rawSignature": "G=? (NUMBER-1 NUMBER-2)",
+      "rawDecl": "#DECL ((VALUE) <OR 'T '#FALSE ()>\n        (NUMBER-1 NUMBER-2) <OR FIX FLOAT>)",
+      "params": [
+        {
+          "name": "NUMBER-1",
+          "kind": "required",
+          "raw": "NUMBER-1"
+        },
+        {
+          "name": "NUMBER-2",
+          "kind": "required",
+          "raw": "NUMBER-2"
+        }
+      ],
+      "minArgs": 2,
+      "maxArgs": 2,
+      "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
+      "summary": "MDL SUBR G=? (2 args) -> <OR 'T '#FALSE ()>.",
+      "examples": [],
+      "manualRef": {
+        "section": "8.2.1",
+        "url": "08-truth/#821-arithmetic-1",
+        "sourceLine": 617
+      },
+      "runtime": {
+        "status": "partially-verified",
+        "mdlRacketCoverageStatus": "PARTIAL",
+        "implementationCandidates": [
+          {
+            "file": "mdl/runtime/core.rkt",
+            "kind": "runtime operator binding",
+            "line": 4888
           }
         ],
         "issues": []
@@ -3130,8 +3348,12 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
-      "summary": "MDL SUBR GASSIGNED? (1 args) -> <OR 'T '#FALSE ()>.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Tests whether an ATOM currently has a global value (GVAL) bound.",
+      "examples": [
+        "<GASSIGNED? 'FOO>"
+      ],
       "manualRef": {
         "section": "9.1",
         "url": "09-functions/#91-optional-1",
@@ -3166,6 +3388,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR GBOUND? (1 args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -3206,6 +3430,8 @@
       "minArgs": 0,
       "maxArgs": 3,
       "returnConstraint": "FIX",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR GC (0..3 args) -> FIX.",
       "examples": [],
       "manualRef": {
@@ -3247,6 +3473,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "<OR ANY <UVECTOR <PRIMTYPE WORD>>>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR GC-DUMP (2 args) -> <OR ANY <UVECTOR <PRIMTYPE WORD>>>.",
       "examples": [],
       "manualRef": {
@@ -3277,6 +3505,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR GC-MON (0..1 args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -3312,6 +3542,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "ANY",
+      "metadataVerification": "ambiguous",
+      "arityVerification": "ambiguous",
       "summary": "MDL SUBR GC-READ (1..2 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -3342,8 +3574,12 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "ANY",
-      "summary": "MDL FSUBR GDECL (0+ args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "FSUBR declaring the types of global values for specified ATOMs.",
+      "examples": [
+        "<GDECL (COUNT) FIX>"
+      ],
       "manualRef": {
         "section": "14.5.1",
         "url": "14-data-type-declarations/#1451-gdecl-and-manifest",
@@ -3388,8 +3624,12 @@
       "minArgs": 2,
       "maxArgs": 3,
       "returnConstraint": "ANY",
-      "summary": "MDL SUBR GET (2..3 args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Retrieves the Nth element of a structured object or a property associated with an ATOM/object.",
+      "examples": [
+        "<GET .VEC 1>"
+      ],
       "manualRef": {
         "section": "7.1.5",
         "url": "07-structured-objects/#715-get",
@@ -3424,6 +3664,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR ATOM FORM '#FALSE ()>",
+      "metadataVerification": "ambiguous",
+      "arityVerification": "ambiguous",
       "summary": "MDL SUBR GET-DECL (1 args) -> <OR ATOM FORM '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -3459,6 +3701,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "WORD",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR GETBITS (2 args) -> WORD.",
       "examples": [],
       "manualRef": {
@@ -3505,6 +3749,8 @@
       "minArgs": 2,
       "maxArgs": 3,
       "returnConstraint": "<OR LOCATIVE LOCAS ANY>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR GETL (2..3 args) -> <OR LOCATIVE LOCAS ANY>.",
       "examples": [],
       "manualRef": {
@@ -3545,6 +3791,8 @@
       "minArgs": 2,
       "maxArgs": 3,
       "returnConstraint": "<OR LOCAS ANY>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR GETPL (2..3 args) -> <OR LOCAS ANY>.",
       "examples": [],
       "manualRef": {
@@ -3585,6 +3833,8 @@
       "minArgs": 2,
       "maxArgs": 3,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR GETPROP (2..3 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -3622,6 +3872,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "LOCD",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR GLOC (1..2 args) -> LOCD.",
       "examples": [],
       "manualRef": {
@@ -3638,8 +3890,8 @@
     },
     "GO": {
       "name": "GO",
-      "kind": "FSUBR",
-      "evalBehavior": "unevaluated-fsubr",
+      "kind": "SUBR",
+      "evalBehavior": "evaluate-args",
       "rawSignature": "GO (LABEL)",
       "rawDecl": "#DECL ((VALUE) ANY\n        (LABEL) <OR ATOM TAG>)",
       "params": [
@@ -3652,7 +3904,9 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "ANY",
-      "summary": "MDL FSUBR GO (1 args) -> ANY.",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
+      "summary": "MDL SUBR GO (1 args) -> ANY.",
       "examples": [],
       "manualRef": {
         "section": "10.4",
@@ -3703,6 +3957,8 @@
       "minArgs": 3,
       "maxArgs": 3,
       "returnConstraint": "<OR <PRIMTYPE VECTOR> <PRIMTYPE UVECTOR>>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR GROW (3 args) -> <OR <PRIMTYPE VECTOR> <PRIMTYPE UVECTOR>>.",
       "examples": [],
       "manualRef": {
@@ -3733,6 +3989,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "ATOM",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR GUNASSIGN (1 args) -> ATOM.",
       "examples": [],
       "manualRef": {
@@ -3769,8 +4027,13 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "ANY",
-      "summary": "MDL SUBR GVAL (1 args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Retrieves the global value (GVAL) of an ATOM; abbreviated by the reader prefix ,X.",
+      "examples": [
+        "<GVAL 'DEFINE>",
+        ",DEFINE"
+      ],
       "manualRef": {
         "section": "4.2.2",
         "url": "04-values-of-atoms/#422-gval-1",
@@ -3822,6 +4085,8 @@
       "minArgs": 2,
       "maxArgs": 3,
       "returnConstraint": "HANDLER",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR HANDLER (2..3 args) -> HANDLER.",
       "examples": [],
       "manualRef": {
@@ -3863,6 +4128,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR HANG (0..1 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -3903,6 +4170,8 @@
       "minArgs": 2,
       "maxArgs": 3,
       "returnConstraint": "BYTES",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR IBYTES (2..3 args) -> BYTES.",
       "examples": [],
       "manualRef": {
@@ -3938,6 +4207,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "FORM",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR IFORM (1..2 args) -> FORM.",
       "examples": [],
       "manualRef": {
@@ -3973,6 +4244,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "LIST",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ILIST (1..2 args) -> LIST.",
       "examples": [],
       "manualRef": {
@@ -4010,6 +4283,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "FIX",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR IMAGE (1..2 args) -> FIX.",
       "examples": [],
       "manualRef": {
@@ -4046,6 +4321,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR IN (1 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -4076,6 +4353,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "FIX",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR INDEX (1 args) -> FIX.",
       "examples": [],
       "manualRef": {
@@ -4106,6 +4385,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR INDICATOR (1 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -4141,6 +4422,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "ATOM",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR INSERT (2 args) -> ATOM.",
       "examples": [],
       "manualRef": {
@@ -4177,6 +4460,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "FIX",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR INT-LEVEL (0..1 args) -> FIX.",
       "examples": [],
       "manualRef": {
@@ -4218,6 +4503,8 @@
       "minArgs": 1,
       "maxArgs": null,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR INTERRUPT (1+ args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -4242,6 +4529,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "OBLIST",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR INTERRUPTS (0 args) -> OBLIST.",
       "examples": [],
       "manualRef": {
@@ -4297,6 +4586,8 @@
       "minArgs": 4,
       "maxArgs": 6,
       "returnConstraint": "'T",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR IPC-HANDLER (4..6 args) -> 'T.",
       "examples": [],
       "manualRef": {
@@ -4321,6 +4612,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "'T",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR IPC-OFF (0 args) -> 'T.",
       "examples": [],
       "manualRef": {
@@ -4356,6 +4649,8 @@
       "minArgs": 0,
       "maxArgs": 2,
       "returnConstraint": "'T",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR IPC-ON (0..2 args) -> 'T.",
       "examples": [],
       "manualRef": {
@@ -4391,6 +4686,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "STORAGE",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ISTORAGE (1..2 args) -> STORAGE.",
       "examples": [],
       "manualRef": {
@@ -4426,6 +4723,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "STRING",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ISTRING (1..2 args) -> STRING.",
       "examples": [],
       "manualRef": {
@@ -4464,6 +4763,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ITEM (1 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -4499,6 +4800,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "TUPLE",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ITUPLE (1..2 args) -> TUPLE.",
       "examples": [],
       "manualRef": {
@@ -4534,6 +4837,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "UVECTOR",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR IUVECTOR (1..2 args) -> UVECTOR.",
       "examples": [],
       "manualRef": {
@@ -4577,6 +4882,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "VECTOR",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR IVECTOR (1..2 args) -> VECTOR.",
       "examples": [],
       "manualRef": {
@@ -4609,6 +4916,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "STRING",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR JNAME (0 args) -> STRING.",
       "examples": [],
       "manualRef": {
@@ -4620,47 +4929,6 @@
         "status": "unknown",
         "mdlRacketCoverageStatus": "NOT_TESTED",
         "implementationCandidates": [],
-        "issues": []
-      }
-    },
-    "L=?": {
-      "name": "L=?",
-      "kind": "SUBR",
-      "evalBehavior": "evaluate-args",
-      "rawSignature": "L=? (NUMBER-1 NUMBER-2)",
-      "rawDecl": "#DECL ((VALUE) <OR 'T '#FALSE ()>\n        (NUMBER-1 NUMBER-2) <OR FIX FLOAT>)",
-      "params": [
-        {
-          "name": "NUMBER-1",
-          "kind": "required",
-          "raw": "NUMBER-1"
-        },
-        {
-          "name": "NUMBER-2",
-          "kind": "required",
-          "raw": "NUMBER-2"
-        }
-      ],
-      "minArgs": 2,
-      "maxArgs": 2,
-      "returnConstraint": "<OR 'T '#FALSE ()>",
-      "summary": "MDL SUBR L=? (2 args) -> <OR 'T '#FALSE ()>.",
-      "examples": [],
-      "manualRef": {
-        "section": "8.2.1",
-        "url": "08-truth/#821-arithmetic-1",
-        "sourceLine": 916
-      },
-      "runtime": {
-        "status": "partially-verified",
-        "mdlRacketCoverageStatus": "PARTIAL",
-        "implementationCandidates": [
-          {
-            "file": "mdl/runtime/core.rkt",
-            "kind": "runtime operator binding",
-            "line": 4886
-          }
-        ],
         "issues": []
       }
     },
@@ -4685,8 +4953,12 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "<OR 'T '#FALSE ()>",
-      "summary": "MDL SUBR L? (2 args) -> <OR 'T '#FALSE ()>.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Tests whether the first number is strictly less than the second.",
+      "examples": [
+        "<L? 1 2>"
+      ],
       "manualRef": {
         "section": "8.2.1",
         "url": "08-truth/#821-arithmetic-1",
@@ -4700,6 +4972,49 @@
             "file": "mdl/runtime/core.rkt",
             "kind": "runtime operator binding",
             "line": 4885
+          }
+        ],
+        "issues": []
+      }
+    },
+    "L=?": {
+      "name": "L=?",
+      "kind": "SUBR",
+      "evalBehavior": "evaluate-args",
+      "rawSignature": "L=? (NUMBER-1 NUMBER-2)",
+      "rawDecl": "#DECL ((VALUE) <OR 'T '#FALSE ()>\n        (NUMBER-1 NUMBER-2) <OR FIX FLOAT>)",
+      "params": [
+        {
+          "name": "NUMBER-1",
+          "kind": "required",
+          "raw": "NUMBER-1"
+        },
+        {
+          "name": "NUMBER-2",
+          "kind": "required",
+          "raw": "NUMBER-2"
+        }
+      ],
+      "minArgs": 2,
+      "maxArgs": 2,
+      "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
+      "summary": "MDL SUBR L=? (2 args) -> <OR 'T '#FALSE ()>.",
+      "examples": [],
+      "manualRef": {
+        "section": "8.2.1",
+        "url": "08-truth/#821-arithmetic-1",
+        "sourceLine": 916
+      },
+      "runtime": {
+        "status": "partially-verified",
+        "mdlRacketCoverageStatus": "PARTIAL",
+        "implementationCandidates": [
+          {
+            "file": "mdl/runtime/core.rkt",
+            "kind": "runtime operator binding",
+            "line": 4886
           }
         ],
         "issues": []
@@ -4721,6 +5036,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR LEGAL? (1 args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -4751,8 +5068,12 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "FIX",
-      "summary": "MDL SUBR LENGTH (1 args) -> FIX.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Returns the number of elements in a structured object as a FIX.",
+      "examples": [
+        "<LENGTH '(A B C)>"
+      ],
       "manualRef": {
         "section": "7.1.1",
         "url": "07-structured-objects/#711-length-1",
@@ -4792,6 +5113,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "<OR FIX '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR LENGTH? (2 args) -> <OR FIX '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -4838,6 +5161,8 @@
       "minArgs": 2,
       "maxArgs": 3,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR LINK (2..3 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -4868,8 +5193,12 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "LIST",
-      "summary": "MDL SUBR LIST (0+ args) -> LIST.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Constructs a LIST from its evaluated arguments.",
+      "examples": [
+        "<LIST 1 2 3>"
+      ],
       "manualRef": {
         "section": "7.2.1",
         "url": "07-structured-objects/#721-list-1",
@@ -4909,6 +5238,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR LISTEN (0+ args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -4944,6 +5275,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "LOCD",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR LLOC (1..2 args) -> LOCD.",
       "examples": [],
       "manualRef": {
@@ -4979,6 +5312,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "'\"DONE\"",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR LOAD (1..2 args) -> '\"DONE\".",
       "examples": [],
       "manualRef": {
@@ -5009,6 +5344,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR LOCATIVE? (1 args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -5039,6 +5376,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "FLOAT",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR LOG (1 args) -> FLOAT.",
       "examples": [],
       "manualRef": {
@@ -5063,6 +5402,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "'#FALSE (",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR LOGOUT (0 args) -> '#FALSE (.",
       "examples": [],
       "manualRef": {
@@ -5098,6 +5439,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "<OR ATOM '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR LOOKUP (2 args) -> <OR ATOM '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -5154,6 +5497,8 @@
       "minArgs": 0,
       "maxArgs": 5,
       "returnConstraint": "LIST",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR LPARSE (0..5 args) -> LIST.",
       "examples": [],
       "manualRef": {
@@ -5189,6 +5534,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "WORD",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR LSH (2 args) -> WORD.",
       "examples": [],
       "manualRef": {
@@ -5230,8 +5577,13 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "ANY",
-      "summary": "MDL SUBR LVAL (1..2 args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Retrieves the local value (LVAL) of an ATOM; abbreviated by the reader prefix .X.",
+      "examples": [
+        "<LVAL 'X>",
+        ".X"
+      ],
       "manualRef": {
         "section": "4.3.2",
         "url": "04-values-of-atoms/#432-lval-1",
@@ -5263,6 +5615,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "PROCESS",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR MAIN (0 args) -> PROCESS.",
       "examples": [],
       "manualRef": {
@@ -5279,8 +5633,8 @@
     },
     "MANIFEST": {
       "name": "MANIFEST",
-      "kind": "FSUBR",
-      "evalBehavior": "unevaluated-fsubr",
+      "kind": "SUBR",
+      "evalBehavior": "evaluate-args",
       "rawSignature": "MANIFEST (\"TUPLE\" ATOMS)",
       "rawDecl": "#DECL ((VALUE) 'T\n        (ATOMS) <TUPLE [REST ATOM]>)",
       "params": [
@@ -5293,8 +5647,12 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "'T",
-      "summary": "MDL FSUBR MANIFEST (0+ args) -> 'T.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "SUBR declaring that specified global ATOMs hold constant/manifest values.",
+      "examples": [
+        "<MANIFEST 'VERSION>"
+      ],
       "manualRef": {
         "section": "14.5.1",
         "url": "14-data-type-declarations/#1451-gdecl-and-manifest",
@@ -5329,6 +5687,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR MANIFEST? (1 args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -5369,6 +5729,8 @@
       "minArgs": 2,
       "maxArgs": null,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR MAPF (2+ args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -5405,6 +5767,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": null,
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR MAPLEAVE (0..1 args).",
       "examples": [],
       "manualRef": {
@@ -5451,6 +5815,8 @@
       "minArgs": 2,
       "maxArgs": null,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR MAPR (2+ args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -5487,6 +5853,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": null,
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR MAPRET (0+ args).",
       "examples": [],
       "manualRef": {
@@ -5523,6 +5891,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": null,
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR MAPSTOP (0+ args).",
       "examples": [],
       "manualRef": {
@@ -5559,6 +5929,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "<OR FIX FLOAT>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR MAX (0+ args) -> <OR FIX FLOAT>.",
       "examples": [],
       "manualRef": {
@@ -5589,6 +5961,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "PROCESS",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ME (0 args) -> PROCESS.",
       "examples": [],
       "manualRef": {
@@ -5624,6 +5998,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "<OR STRUCTURED '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR MEMBER (2 args) -> <OR STRUCTURED '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -5665,6 +6041,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "<OR STRUCTURED '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR MEMQ (2 args) -> <OR STRUCTURED '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -5701,6 +6079,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "<OR FIX FLOAT>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR MIN (0+ args) -> <OR FIX FLOAT>.",
       "examples": [],
       "manualRef": {
@@ -5742,6 +6122,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "OBLIST",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR MOBLIST (1..2 args) -> OBLIST.",
       "examples": [],
       "manualRef": {
@@ -5783,8 +6165,12 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "FIX",
-      "summary": "MDL SUBR MOD (2 args) -> FIX.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Computes the integer remainder of dividing the first FIX argument by the second FIX argument.",
+      "examples": [
+        "<MOD 10 3>"
+      ],
       "manualRef": {
         "section": "3.4",
         "url": "03-built-in-functions/#34-examples--and-fix-arithmetic-1",
@@ -5819,6 +6205,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR MONAD? (1 args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -5830,47 +6218,6 @@
         "status": "unknown",
         "mdlRacketCoverageStatus": "NOT_TESTED",
         "implementationCandidates": [],
-        "issues": []
-      }
-    },
-    "N==?": {
-      "name": "N==?",
-      "kind": "SUBR",
-      "evalBehavior": "evaluate-args",
-      "rawSignature": "N==? (OBJECT-1 OBJECT-2)",
-      "rawDecl": "#DECL ((VALUE) <OR 'T '#FALSE ()>\n        (OBJECT-1 OBJECT-2) ANY)",
-      "params": [
-        {
-          "name": "OBJECT-1",
-          "kind": "required",
-          "raw": "OBJECT-1"
-        },
-        {
-          "name": "OBJECT-2",
-          "kind": "required",
-          "raw": "OBJECT-2"
-        }
-      ],
-      "minArgs": 2,
-      "maxArgs": 2,
-      "returnConstraint": "<OR 'T '#FALSE ()>",
-      "summary": "MDL SUBR N==? (2 args) -> <OR 'T '#FALSE ()>.",
-      "examples": [],
-      "manualRef": {
-        "section": "8.2.2",
-        "url": "08-truth/#822-equality-and-membership-1",
-        "sourceLine": 1148
-      },
-      "runtime": {
-        "status": "partially-verified",
-        "mdlRacketCoverageStatus": "PARTIAL",
-        "implementationCandidates": [
-          {
-            "file": "mdl/runtime/core.rkt",
-            "kind": "runtime operator binding",
-            "line": 4896
-          }
-        ],
         "issues": []
       }
     },
@@ -5895,8 +6242,12 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "<OR 'T '#FALSE ()>",
-      "summary": "MDL SUBR N=? (2 args) -> <OR 'T '#FALSE ()>.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Tests whether two objects are not structurally equal (negation of =?).",
+      "examples": [
+        "<N=? '(1 2) '(1 3)>"
+      ],
       "manualRef": {
         "section": "8.2.2",
         "url": "08-truth/#822-equality-and-membership-1",
@@ -5910,6 +6261,51 @@
             "file": "mdl/runtime/core.rkt",
             "kind": "runtime operator binding",
             "line": 4890
+          }
+        ],
+        "issues": []
+      }
+    },
+    "N==?": {
+      "name": "N==?",
+      "kind": "SUBR",
+      "evalBehavior": "evaluate-args",
+      "rawSignature": "N==? (OBJECT-1 OBJECT-2)",
+      "rawDecl": "#DECL ((VALUE) <OR 'T '#FALSE ()>\n        (OBJECT-1 OBJECT-2) ANY)",
+      "params": [
+        {
+          "name": "OBJECT-1",
+          "kind": "required",
+          "raw": "OBJECT-1"
+        },
+        {
+          "name": "OBJECT-2",
+          "kind": "required",
+          "raw": "OBJECT-2"
+        }
+      ],
+      "minArgs": 2,
+      "maxArgs": 2,
+      "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Tests whether two objects are not identical (negation of ==?).",
+      "examples": [
+        "<N==? .A .B>"
+      ],
+      "manualRef": {
+        "section": "8.2.2",
+        "url": "08-truth/#822-equality-and-membership-1",
+        "sourceLine": 1148
+      },
+      "runtime": {
+        "status": "partially-verified",
+        "mdlRacketCoverageStatus": "PARTIAL",
+        "implementationCandidates": [
+          {
+            "file": "mdl/runtime/core.rkt",
+            "kind": "runtime operator binding",
+            "line": 4896
           }
         ],
         "issues": []
@@ -5931,6 +6327,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR CHANNEL '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR NETACC (1 args) -> <OR CHANNEL '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -5961,6 +6359,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "CHANNEL",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR NETS (1 args) -> CHANNEL.",
       "examples": [],
       "manualRef": {
@@ -5991,6 +6391,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<UVECTOR FIX FIX FIX>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR NETSTATE (1 args) -> <UVECTOR FIX FIX FIX>.",
       "examples": [],
       "manualRef": {
@@ -6031,8 +6433,12 @@
       "minArgs": 2,
       "maxArgs": 3,
       "returnConstraint": "ATOM",
-      "summary": "MDL SUBR NEWTYPE (2..3 args) -> ATOM.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Defines a new user TYPE derived from an existing PRIMTYPE, optionally specifying EVALTYPE or APPLYTYPE.",
+      "examples": [
+        "<NEWTYPE POINT VECTOR>"
+      ],
       "manualRef": {
         "section": "6.4.3",
         "url": "06-data-types/#643-newtype",
@@ -6069,6 +6475,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR ASOC '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR NEXT (1 args) -> <OR ASOC '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -6104,6 +6512,8 @@
       "minArgs": 0,
       "maxArgs": 2,
       "returnConstraint": "<OR CHARACTER FIX>",
+      "metadataVerification": "ambiguous",
+      "arityVerification": "ambiguous",
       "summary": "MDL SUBR NEXTCHR (0..2 args) -> <OR CHARACTER FIX>.",
       "examples": [],
       "manualRef": {
@@ -6134,8 +6544,12 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
-      "summary": "MDL SUBR NOT (1 args) -> <OR 'T '#FALSE ()>.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Logical negation SUBR returning T if its argument is FALSE, or #FALSE () otherwise.",
+      "examples": [
+        "<NOT <0? .X>>"
+      ],
       "manualRef": {
         "section": "8.2.3",
         "url": "08-truth/#823-boolean-operators-1",
@@ -6180,8 +6594,12 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "ANY",
-      "summary": "MDL SUBR NTH (1..2 args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Returns the Nth element (1-based) of a structured object (LIST, VECTOR, UVECTOR, STRING, etc.).",
+      "examples": [
+        "<NTH '(A B C) 2>"
+      ],
       "manualRef": {
         "section": "7.1.2",
         "url": "07-structured-objects/#712-nth-1",
@@ -6216,6 +6634,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR OBLIST '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR OBLIST? (1 args) -> <OR OBLIST '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -6257,6 +6677,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "<OR HANDLER IHEADER '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR OFF (1..2 args) -> <OR HANDLER IHEADER '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -6298,6 +6720,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "OFFSET",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR OFFSET (2 args) -> OFFSET.",
       "examples": [],
       "manualRef": {
@@ -6348,6 +6772,8 @@
       "minArgs": 3,
       "maxArgs": 5,
       "returnConstraint": "HANDLER",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ON (3..5 args) -> HANDLER.",
       "examples": [],
       "manualRef": {
@@ -6389,6 +6815,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "<OR CHANNEL <FALSE STRING STRING FIX>>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR OPEN (0+ args) -> <OR CHANNEL <FALSE STRING STRING FIX>>.",
       "examples": [],
       "manualRef": {
@@ -6430,6 +6858,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "<OR CHANNEL <FALSE STRING STRING FIX>>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR OPEN-NR (0+ args) -> <OR CHANNEL <FALSE STRING STRING FIX>>.",
       "examples": [],
       "manualRef": {
@@ -6460,8 +6890,12 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "<OR FALSE ANY>",
-      "summary": "MDL FSUBR OR (0+ args) -> <OR FALSE ANY>.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Short-circuiting FSUBR that evaluates arguments left to right, returning the first non-false value or #FALSE ().",
+      "examples": [
+        "<OR .X 42>"
+      ],
       "manualRef": {
         "section": "8.2.3",
         "url": "08-truth/#823-boolean-operators-1",
@@ -6501,6 +6935,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "<OR FALSE ANY>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR OR? (0+ args) -> <OR FALSE ANY>.",
       "examples": [],
       "manualRef": {
@@ -6531,6 +6967,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "WORD",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ORB (0+ args) -> WORD.",
       "examples": [],
       "manualRef": {
@@ -6567,6 +7005,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR OVERFLOW (0..1 args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -6617,6 +7057,8 @@
       "minArgs": 0,
       "maxArgs": 5,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR PARSE (0..5 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -6652,6 +7094,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "PCODE",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR PCODE (2 args) -> PCODE.",
       "examples": [],
       "manualRef": {
@@ -6682,6 +7126,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "STRING",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR PNAME (1 args) -> STRING.",
       "examples": [],
       "manualRef": {
@@ -6718,6 +7164,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "ATOM",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR PRIMTYPE (1 args) -> ATOM.",
       "examples": [],
       "manualRef": {
@@ -6754,6 +7202,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "PRIMTYPE-C",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR PRIMTYPE-C (1 args) -> PRIMTYPE-C.",
       "examples": [],
       "manualRef": {
@@ -6789,8 +7239,12 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "ANY",
-      "summary": "MDL SUBR PRIN1 (1..2 args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Prints an object in readable MDL syntax (with quotes and escapes) to the output channel.",
+      "examples": [
+        "<PRIN1 '(A B)>"
+      ],
       "manualRef": {
         "section": "11.1.2.2",
         "url": "11-input-output/#11122-prin1",
@@ -6830,8 +7284,12 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "ANY",
-      "summary": "MDL SUBR PRINC (1..2 args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Prints an object in human-readable form (without string quotes) to the output channel.",
+      "examples": [
+        "<PRINC \"hello\">"
+      ],
       "manualRef": {
         "section": "11.1.2.3",
         "url": "11-input-output/#11123-princ",
@@ -6871,6 +7329,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR PRINT (1..2 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -6908,6 +7368,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "<<OR UVECTOR STORAGE> [REST <PRIMTYPE WORD>]>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR PRINTB (2 args) -> <<OR UVECTOR STORAGE> [REST <PRIMTYPE WORD>]>.",
       "examples": [],
       "manualRef": {
@@ -6948,6 +7410,8 @@
       "minArgs": 1,
       "maxArgs": 3,
       "returnConstraint": "FIX",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR PRINTSTRING (1..3 args) -> FIX.",
       "examples": [],
       "manualRef": {
@@ -6989,6 +7453,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "<OR ATOM APPLICABLE '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR PRINTTYPE (1..2 args) -> <OR ATOM APPLICABLE '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -7019,6 +7485,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "PROCESS",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR PROCESS (1 args) -> PROCESS.",
       "examples": [],
       "manualRef": {
@@ -7049,8 +7517,12 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "ANY",
-      "summary": "MDL FSUBR PROG (0+ args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Sequential binding and looping FSUBR with optional activation ATOM, local parameter LIST, and body expressions; supports RETURN and AGAIN.",
+      "examples": [
+        "<PROG ((I 0)) <COND (<G? .I 3> <RETURN .I>)> <SET I <+ .I 1>> <AGAIN>>"
+      ],
       "manualRef": {
         "section": "10.1",
         "url": "10-looping/#101-prog-and-repeat-1",
@@ -7090,6 +7562,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR PURIFY (0+ args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -7130,8 +7604,12 @@
       "minArgs": 2,
       "maxArgs": 3,
       "returnConstraint": "ANY",
-      "summary": "MDL SUBR PUT (2..3 args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Mutates the Nth element of a structured object, or associates a property value on an ATOM/object.",
+      "examples": [
+        "<PUT .VEC 1 99>"
+      ],
       "manualRef": {
         "section": "7.1.4",
         "url": "07-structured-objects/#714-put-1",
@@ -7171,6 +7649,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "<OR LOCD OFFSET>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR PUT-DECL (2 args) -> <OR LOCD OFFSET>.",
       "examples": [],
       "manualRef": {
@@ -7211,6 +7691,8 @@
       "minArgs": 2,
       "maxArgs": 3,
       "returnConstraint": "<PRIMTYPE WORD>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR PUTBITS (2..3 args) -> <PRIMTYPE WORD>.",
       "examples": [],
       "manualRef": {
@@ -7257,6 +7739,8 @@
       "minArgs": 2,
       "maxArgs": 3,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR PUTPROP (2..3 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -7294,6 +7778,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "<PRIMTYPE LIST>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR PUTREST (2 args) -> <PRIMTYPE LIST>.",
       "examples": [],
       "manualRef": {
@@ -7324,6 +7810,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "'#FALSE (",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR QUIT (0 args) -> '#FALSE (.",
       "examples": [],
       "manualRef": {
@@ -7365,6 +7853,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "CHARACTER",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR QUITTER (2 args) -> CHARACTER.",
       "examples": [],
       "manualRef": {
@@ -7395,8 +7885,13 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "ANY",
-      "summary": "MDL FSUBR QUOTE (0+ args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "FSUBR returning its single argument unevaluated; abbreviated by the reader prefix '.",
+      "examples": [
+        "<QUOTE <+ 1 2>>",
+        "'(1 2 3)"
+      ],
       "manualRef": {
         "section": "7.5.2",
         "url": "07-structured-objects/#752-quote-1",
@@ -7441,6 +7936,8 @@
       "minArgs": 0,
       "maxArgs": 2,
       "returnConstraint": "FIX",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR RANDOM (0..2 args) -> FIX.",
       "examples": [],
       "manualRef": {
@@ -7492,6 +7989,8 @@
       "minArgs": 0,
       "maxArgs": 4,
       "returnConstraint": "ANY",
+      "metadataVerification": "ambiguous",
+      "arityVerification": "ambiguous",
       "summary": "MDL SUBR READ (0..4 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -7532,6 +8031,8 @@
       "minArgs": 2,
       "maxArgs": 3,
       "returnConstraint": "FIX",
+      "metadataVerification": "ambiguous",
+      "arityVerification": "ambiguous",
       "summary": "MDL SUBR READB (2..3 args) -> FIX.",
       "examples": [],
       "manualRef": {
@@ -7567,6 +8068,8 @@
       "minArgs": 0,
       "maxArgs": 2,
       "returnConstraint": "<OR CHARACTER FIX>",
+      "metadataVerification": "ambiguous",
+      "arityVerification": "ambiguous",
       "summary": "MDL SUBR READCHR (0..2 args) -> <OR CHARACTER FIX>.",
       "examples": [],
       "manualRef": {
@@ -7612,6 +8115,8 @@
       "minArgs": 1,
       "maxArgs": 4,
       "returnConstraint": "FIX",
+      "metadataVerification": "ambiguous",
+      "arityVerification": "ambiguous",
       "summary": "MDL SUBR READSTRING (1..4 args) -> FIX.",
       "examples": [],
       "manualRef": {
@@ -7648,6 +8153,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "<OR FIX FLOAT '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR REALTIMER (0..1 args) -> <OR FIX FLOAT '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -7683,6 +8190,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "<OR ATOM '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR REMOVE (1..2 args) -> <OR ATOM '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -7719,6 +8228,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "<OR 'T <FALSE STRING FIX>>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR RENAME (0+ args) -> <OR 'T <FALSE STRING FIX>>.",
       "examples": [],
       "manualRef": {
@@ -7743,6 +8254,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR REP (0 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -7779,8 +8292,12 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "ANY",
-      "summary": "MDL FSUBR REPEAT (0+ args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Looping FSUBR like PROG that automatically repeats from the top of its body unless RETURN is called.",
+      "examples": [
+        "<REPEAT ((I 0)) <COND (<G? .I 3> <RETURN .I>)> <SET I <+ .I 1>>>"
+      ],
       "manualRef": {
         "section": "10.1",
         "url": "10-looping/#101-prog-and-repeat-1",
@@ -7820,6 +8337,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR CHANNEL <FALSE STRING STRING FIX>>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR RESET (1 args) -> <OR CHANNEL <FALSE STRING STRING FIX>>.",
       "examples": [],
       "manualRef": {
@@ -7861,8 +8380,12 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "STRUCTURED",
-      "summary": "MDL SUBR REST (1..2 args) -> STRUCTURED.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Returns a structured view advanced past the first N elements (default 1) without copying.",
+      "examples": [
+        "<REST '(A B C) 1>"
+      ],
       "manualRef": {
         "section": "7.1.3",
         "url": "07-structured-objects/#713-rest-1",
@@ -7912,6 +8435,8 @@
       "minArgs": 0,
       "maxArgs": 4,
       "returnConstraint": "'\"RESTORED\"",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR RESTORE (0..4 args) -> '\"RESTORED\".",
       "examples": [],
       "manualRef": {
@@ -7953,6 +8478,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR RESUME (1..2 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -7983,6 +8510,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "<OR PROCESS '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR RESUMER (0..1 args) -> <OR PROCESS '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -8013,6 +8542,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": null,
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR RETRY (0..1 args).",
       "examples": [],
       "manualRef": {
@@ -8048,8 +8579,12 @@
       "minArgs": 0,
       "maxArgs": 2,
       "returnConstraint": "ANY",
-      "summary": "MDL SUBR RETURN (0..2 args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Exits the innermost (or specified activation) PROG or REPEAT, returning the given value (default T).",
+      "examples": [
+        "<RETURN 42>"
+      ],
       "manualRef": {
         "section": "9.8",
         "url": "09-functions/#98-activation-name-act-again-and-return-1",
@@ -8094,6 +8629,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "LOCR",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR RGLOC (1..2 args) -> LOCR.",
       "examples": [],
       "manualRef": {
@@ -8118,6 +8655,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "OBLIST",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ROOT (0 args) -> OBLIST.",
       "examples": [],
       "manualRef": {
@@ -8159,6 +8698,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "WORD",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR ROT (2 args) -> WORD.",
       "examples": [],
       "manualRef": {
@@ -8189,6 +8730,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "RSUBR",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR RSUBR (1 args) -> RSUBR.",
       "examples": [],
       "manualRef": {
@@ -8224,6 +8767,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "RSUBR-ENTRY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR RSUBR-ENTRY (2 args) -> RSUBR-ENTRY.",
       "examples": [],
       "manualRef": {
@@ -8254,6 +8799,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR RSUBR-LINK (0..1 args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -8284,6 +8831,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR RUNINT (0+ args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -8314,6 +8863,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "<OR FIX FLOAT '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR RUNTIMER (0..1 args) -> <OR FIX FLOAT '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -8344,6 +8895,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "'\"SAVED\"",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR SAVE (0+ args) -> '\"SAVED\".",
       "examples": [],
       "manualRef": {
@@ -8405,6 +8958,8 @@
       "minArgs": 3,
       "maxArgs": 6,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR SEND (3..6 args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -8460,6 +9015,8 @@
       "minArgs": 3,
       "maxArgs": 6,
       "returnConstraint": "'T",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR SEND-WAIT (3..6 args) -> 'T.",
       "examples": [],
       "manualRef": {
@@ -8500,8 +9057,12 @@
       "minArgs": 2,
       "maxArgs": 3,
       "returnConstraint": "ANY",
-      "summary": "MDL SUBR SET (2..3 args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Binds or updates the local value (LVAL) of an ATOM in the current dynamic environment.",
+      "examples": [
+        "<SET X 10>"
+      ],
       "manualRef": {
         "section": "4.3.1",
         "url": "04-values-of-atoms/#431-set-1",
@@ -8548,8 +9109,12 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "ANY",
-      "summary": "MDL SUBR SETG (2 args) -> ANY.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Binds or updates the global value (GVAL) of an ATOM.",
+      "examples": [
+        "<SETG PI 3.14159>"
+      ],
       "manualRef": {
         "section": "4.2.1",
         "url": "04-values-of-atoms/#421-setg-1",
@@ -8596,6 +9161,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR SETLOC (2 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -8628,6 +9195,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "FLOAT",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR SIN (1 args) -> FLOAT.",
       "examples": [],
       "manualRef": {
@@ -8663,6 +9232,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "ANY",
+      "metadataVerification": "ambiguous",
+      "arityVerification": "ambiguous",
       "summary": "MDL SUBR SLEEP (1..2 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -8699,6 +9270,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "STRING",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR SNAME (0..1 args) -> STRING.",
       "examples": [],
       "manualRef": {
@@ -8749,6 +9322,8 @@
       "minArgs": 2,
       "maxArgs": null,
       "returnConstraint": "<OR <PRIMTYPE VECTOR> <PRIMTYPE TUPLE> <PRIMTYPE UVECTOR>>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR SORT (2+ args) -> <OR <PRIMTYPE VECTOR> <PRIMTYPE TUPLE> <PRIMTYPE UVECTOR>>.",
       "examples": [],
       "manualRef": {
@@ -8779,6 +9354,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR SPECIAL-CHECK (0..1 args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -8809,6 +9386,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "<OR 'SPECIAL 'UNSPECIAL>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR SPECIAL-MODE (0..1 args) -> <OR 'SPECIAL 'UNSPECIAL>.",
       "examples": [],
       "manualRef": {
@@ -8839,6 +9418,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "STRING",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR SPNAME (1 args) -> STRING.",
       "examples": [],
       "manualRef": {
@@ -8875,6 +9456,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "FLOAT",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR SQRT (1 args) -> FLOAT.",
       "examples": [],
       "manualRef": {
@@ -8907,6 +9490,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR FIX '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR SQUOTA (1 args) -> <OR FIX '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -8923,8 +9508,8 @@
     },
     "STACKFORM": {
       "name": "STACKFORM",
-      "kind": "SUBR",
-      "evalBehavior": "evaluate-args",
+      "kind": "FSUBR",
+      "evalBehavior": "unevaluated-fsubr",
       "rawSignature": "STACKFORM (\"ARGS\" ARGS)",
       "rawDecl": "#DECL ((VALUE) ANY\n        (ARGS) LIST)",
       "params": [
@@ -8937,7 +9522,9 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "ANY",
-      "summary": "MDL SUBR STACKFORM (0+ args) -> ANY.",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
+      "summary": "MDL FSUBR STACKFORM (0+ args) -> ANY.",
       "examples": [],
       "manualRef": {
         "section": "10.3.5",
@@ -8967,6 +9554,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "ATOM",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR STATE (1 args) -> ATOM.",
       "examples": [],
       "manualRef": {
@@ -9002,6 +9591,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "<OR '1 '0 '-1>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR STRCOMP (2 args) -> <OR '1 '0 '-1>.",
       "examples": [],
       "manualRef": {
@@ -9032,8 +9623,12 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "STRING",
-      "summary": "MDL SUBR STRING (0+ args) -> STRING.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Concatenates STRING or CHARACTER arguments into a new STRING.",
+      "examples": [
+        "<STRING \"hello \" \"world\">"
+      ],
       "manualRef": {
         "section": "7.2.4",
         "url": "07-structured-objects/#724-string-1",
@@ -9075,6 +9670,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR 'T '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR STRUCTURED? (1 args) -> <OR 'T '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -9110,6 +9707,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR SUBSTITUTE (2 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -9155,6 +9754,8 @@
       "minArgs": 1,
       "maxArgs": 4,
       "returnConstraint": "<OR LIST VECTOR UVECTOR STRING BYTES>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR SUBSTRUC (1..4 args) -> <OR LIST VECTOR UVECTOR STRING BYTES>.",
       "examples": [],
       "manualRef": {
@@ -9196,6 +9797,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR SUICIDE (1..2 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -9226,6 +9829,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "TAG",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR TAG (1 args) -> TAG.",
       "examples": [],
       "manualRef": {
@@ -9256,6 +9861,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "'#FALSE (",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR TERPRI (0..1 args) -> '#FALSE (.",
       "examples": [],
       "manualRef": {
@@ -9292,6 +9899,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "FLOAT",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR TIME (0+ args) -> FLOAT.",
       "examples": [],
       "manualRef": {
@@ -9328,6 +9937,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR VECTOR TUPLE UVECTOR STORAGE STRING BYTES TEMPLATE>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR TOP (1 args) -> <OR VECTOR TUPLE UVECTOR STORAGE STRING BYTES TEMPLATE>.",
       "examples": [],
       "manualRef": {
@@ -9369,6 +9980,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "CHANNEL",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR TTYECHO (2 args) -> CHANNEL.",
       "examples": [],
       "manualRef": {
@@ -9399,6 +10012,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "TUPLE",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR TUPLE (0+ args) -> TUPLE.",
       "examples": [],
       "manualRef": {
@@ -9435,6 +10050,8 @@
       "minArgs": 0,
       "maxArgs": 1,
       "returnConstraint": "CHARACTER",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR TYI (0..1 args) -> CHARACTER.",
       "examples": [],
       "manualRef": {
@@ -9465,8 +10082,12 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "ATOM",
-      "summary": "MDL SUBR TYPE (1 args) -> ATOM.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Returns the MDL TYPE ATOM of an object.",
+      "examples": [
+        "<TYPE 42>"
+      ],
       "manualRef": {
         "section": "2.2",
         "url": "02-read-evaluate-print/#22-philosophy-types-1",
@@ -9508,6 +10129,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "TYPE-C",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR TYPE-C (1..2 args) -> TYPE-C.",
       "examples": [],
       "manualRef": {
@@ -9548,6 +10171,8 @@
       "minArgs": 1,
       "maxArgs": 3,
       "returnConstraint": "TYPE-W",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR TYPE-W (1..3 args) -> TYPE-W.",
       "examples": [],
       "manualRef": {
@@ -9583,6 +10208,8 @@
       "minArgs": 1,
       "maxArgs": null,
       "returnConstraint": "<OR ATOM '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR TYPE? (1+ args) -> <OR ATOM '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -9619,6 +10246,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "ATOM",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR TYPEPRIM (1 args) -> ATOM.",
       "examples": [],
       "manualRef": {
@@ -9649,6 +10278,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "STRING",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR UNAME (0 args) -> STRING.",
       "examples": [],
       "manualRef": {
@@ -9684,6 +10315,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "ATOM",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR UNASSIGN (1..2 args) -> ATOM.",
       "examples": [],
       "manualRef": {
@@ -9714,6 +10347,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "'T",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR UNMANIFEST (0+ args) -> 'T.",
       "examples": [],
       "manualRef": {
@@ -9749,6 +10384,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "STRING",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR UNPARSE (1..2 args) -> STRING.",
       "examples": [],
       "manualRef": {
@@ -9790,6 +10427,8 @@
       "minArgs": 2,
       "maxArgs": 2,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL FSUBR UNWIND (2 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -9831,6 +10470,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "ATOM",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR UTYPE (1 args) -> ATOM.",
       "examples": [],
       "manualRef": {
@@ -9867,6 +10508,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "UVECTOR",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR UVECTOR (0+ args) -> UVECTOR.",
       "examples": [],
       "manualRef": {
@@ -9908,6 +10551,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "<OR TYPE-C '#FALSE ()>",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR VALID-TYPE? (1 args) -> <OR TYPE-C '#FALSE ()>.",
       "examples": [],
       "manualRef": {
@@ -9938,6 +10583,8 @@
       "minArgs": 1,
       "maxArgs": 1,
       "returnConstraint": "'#FALSE (",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR VALRET (1 args) -> '#FALSE (.",
       "examples": [],
       "manualRef": {
@@ -9973,6 +10620,8 @@
       "minArgs": 1,
       "maxArgs": 2,
       "returnConstraint": "ANY",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR VALUE (1..2 args) -> ANY.",
       "examples": [],
       "manualRef": {
@@ -10009,8 +10658,12 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "VECTOR",
-      "summary": "MDL SUBR VECTOR (0+ args) -> VECTOR.",
-      "examples": [],
+      "metadataVerification": "verified",
+      "arityVerification": "verified",
+      "summary": "Constructs a VECTOR from its evaluated arguments.",
+      "examples": [
+        "<VECTOR 1 2 3>"
+      ],
       "manualRef": {
         "section": "7.2.2",
         "url": "07-structured-objects/#722-vector-1",
@@ -10044,6 +10697,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "STRING",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR XJNAME (0 args) -> STRING.",
       "examples": [],
       "manualRef": {
@@ -10074,6 +10729,8 @@
       "minArgs": 0,
       "maxArgs": null,
       "returnConstraint": "WORD",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR XORB (0+ args) -> WORD.",
       "examples": [],
       "manualRef": {
@@ -10104,6 +10761,8 @@
       "minArgs": 0,
       "maxArgs": 0,
       "returnConstraint": "STRING",
+      "metadataVerification": "heuristic",
+      "arityVerification": "heuristic",
       "summary": "MDL SUBR XUNAME (0 args) -> STRING.",
       "examples": [],
       "manualRef": {
@@ -10120,34 +10779,6 @@
     }
   },
   "types": {
-    "TYPE": {
-      "name": "TYPE",
-      "typeprim": "TYPEPRIM",
-      "structured": true,
-      "evalNonQuote": true,
-      "applicable": true,
-      "readerFlag": null,
-      "summary": "MDL predefined TYPE TYPE (PRIMTYPE TYPEPRIM; structured, evaluated, applicable).",
-      "manualRef": {
-        "section": "2.2",
-        "url": "02-read-evaluate-print/#22-philosophy-types-1",
-        "sourceLine": 16
-      },
-      "runtime": {
-        "status": "divergent",
-        "mdlRacketCoverageStatus": "KNOWN_DEFECT",
-        "implementationCandidates": [
-          {
-            "file": "mdl/runtime/core.rkt",
-            "kind": "runtime operator binding",
-            "line": 4767
-          }
-        ],
-        "issues": [
-          "129"
-        ]
-      }
-    },
     "ACTIVATION": {
       "name": "ACTIVATION",
       "typeprim": "FRAME",
@@ -10155,6 +10786,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "X",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE ACTIVATION (PRIMTYPE FRAME).",
       "manualRef": {
         "section": "9.8",
@@ -10181,6 +10813,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "B",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE ASOC (PRIMTYPE ASOC).",
       "manualRef": {
         "section": "13.4",
@@ -10201,6 +10834,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE ATOM (PRIMTYPE ATOM).",
       "manualRef": {
         "section": "15.7.4",
@@ -10232,6 +10866,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE BITS (PRIMTYPE WORD).",
       "manualRef": {
         "section": "18.2",
@@ -10263,6 +10898,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE BYTES (PRIMTYPE BYTES; structured).",
       "manualRef": {
         "section": "7.2.5",
@@ -10283,6 +10919,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "X",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE CHANNEL (PRIMTYPE VECTOR; structured).",
       "manualRef": {
         "section": "11.2",
@@ -10309,6 +10946,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE CHARACTER (PRIMTYPE WORD).",
       "manualRef": {
         "section": "7.6.6",
@@ -10335,6 +10973,7 @@
       "evalNonQuote": false,
       "applicable": true,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE CLOSURE (PRIMTYPE LIST; structured, applicable).",
       "manualRef": {
         "section": "9.11",
@@ -10355,6 +10994,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE CODE (PRIMTYPE UVECTOR; structured).",
       "manualRef": {
         "section": "19.4",
@@ -10375,6 +11015,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE DECL (PRIMTYPE LIST; structured).",
       "manualRef": {
         "section": "Chapter 14",
@@ -10401,6 +11042,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE DISMISS (PRIMTYPE ATOM).",
       "manualRef": {
         "section": "20.7.6",
@@ -10421,6 +11063,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "B",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE ENVIRONMENT (PRIMTYPE FRAME).",
       "manualRef": {
         "section": "9.7",
@@ -10441,6 +11084,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE FALSE (PRIMTYPE LIST; structured).",
       "manualRef": {
         "section": "8.1",
@@ -10467,6 +11111,7 @@
       "evalNonQuote": false,
       "applicable": true,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE FIX (PRIMTYPE WORD; applicable).",
       "manualRef": {
         "section": "2.6.1",
@@ -10498,6 +11143,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE FLOAT (PRIMTYPE WORD).",
       "manualRef": {
         "section": "2.6.2",
@@ -10529,6 +11175,7 @@
       "evalNonQuote": true,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE FORM (PRIMTYPE LIST; structured, evaluated).",
       "manualRef": {
         "section": "3.1",
@@ -10560,6 +11207,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "B",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE FRAME (PRIMTYPE FRAME).",
       "manualRef": {
         "section": "16.3",
@@ -10586,6 +11234,7 @@
       "evalNonQuote": false,
       "applicable": true,
       "readerFlag": "X",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE FSUBR (PRIMTYPE WORD; applicable).",
       "manualRef": {
         "section": "3.3",
@@ -10606,6 +11255,7 @@
       "evalNonQuote": false,
       "applicable": true,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE FUNCTION (PRIMTYPE LIST; structured, applicable).",
       "manualRef": {
         "section": "5.1",
@@ -10642,6 +11292,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "X",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE HANDLER (PRIMTYPE VECTOR; structured).",
       "manualRef": {
         "section": "21.3",
@@ -10673,6 +11324,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "X",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE IHEADER (PRIMTYPE VECTOR; structured).",
       "manualRef": {
         "section": "21.5",
@@ -10699,6 +11351,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "X",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE ILLEGAL (PRIMTYPE WORD).",
       "manualRef": {
         "section": "22.1.1",
@@ -10719,6 +11372,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "X",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE INTERNAL (PRIMTYPE INTERNAL-TYPE).",
       "manualRef": {
         "section": "Appendix 3",
@@ -10739,6 +11393,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "X",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE LINK (PRIMTYPE ATOM).",
       "manualRef": {
         "section": "17.1.2",
@@ -10759,6 +11414,7 @@
       "evalNonQuote": true,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE LIST (PRIMTYPE LIST; structured, evaluated).",
       "manualRef": {
         "section": "7.2.1",
@@ -10790,6 +11446,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "B",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE LOCA (PRIMTYPE LOCA).",
       "manualRef": {
         "section": "12.1.3",
@@ -10810,6 +11467,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "B",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE LOCAS (PRIMTYPE LOCAS).",
       "manualRef": {
         "section": "12.1.4",
@@ -10830,6 +11488,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "B",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE LOCB (PRIMTYPE LOCB).",
       "manualRef": {
         "section": "12.1.3",
@@ -10850,6 +11509,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "%",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE LOCD (PRIMTYPE LOCD).",
       "manualRef": {
         "section": "12.1.1",
@@ -10870,6 +11530,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "B",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE LOCL (PRIMTYPE LOCL).",
       "manualRef": {
         "section": "12.1.3",
@@ -10890,6 +11551,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "%",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE LOCR (PRIMTYPE LOCR).",
       "manualRef": {
         "section": "19.4",
@@ -10910,6 +11572,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "B",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE LOCS (PRIMTYPE LOCS).",
       "manualRef": {
         "section": "12.1.3",
@@ -10930,6 +11593,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "B",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE LOCT (PRIMTYPE LOCT).",
       "manualRef": {
         "section": "12.1.3",
@@ -10950,6 +11614,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "B",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE LOCU (PRIMTYPE LOCU).",
       "manualRef": {
         "section": "12.1.3",
@@ -10970,6 +11635,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "B",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE LOCV (PRIMTYPE LOCV).",
       "manualRef": {
         "section": "12.1.3",
@@ -10990,6 +11656,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE LOSE (PRIMTYPE WORD).",
       "manualRef": {
         "section": "7.5.4",
@@ -11016,6 +11683,7 @@
       "evalNonQuote": false,
       "applicable": true,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE MACRO (PRIMTYPE LIST; structured, applicable).",
       "manualRef": {
         "section": "17.2.1",
@@ -11042,6 +11710,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "X",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE OBLIST (PRIMTYPE UVECTOR; structured).",
       "manualRef": {
         "section": "15.2.1",
@@ -11068,6 +11737,7 @@
       "evalNonQuote": false,
       "applicable": true,
       "readerFlag": "%",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE OFFSET (PRIMTYPE OFFSET; applicable).",
       "manualRef": {
         "section": "14.8",
@@ -11088,6 +11758,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "%",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE PCODE (PRIMTYPE WORD).",
       "manualRef": {
         "section": "19.4",
@@ -11108,6 +11779,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "%",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE PRIMTYPE-C (PRIMTYPE WORD).",
       "manualRef": {
         "section": "19.5",
@@ -11128,6 +11800,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "B",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE PROCESS (PRIMTYPE PROCESS).",
       "manualRef": {
         "section": "20.1",
@@ -11148,6 +11821,7 @@
       "evalNonQuote": false,
       "applicable": true,
       "readerFlag": "%",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE QUICK-ENTRY (PRIMTYPE VECTOR; structured, applicable).",
       "manualRef": {
         "section": "19.3",
@@ -11168,6 +11842,7 @@
       "evalNonQuote": false,
       "applicable": true,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE QUICK-RSUBR (PRIMTYPE VECTOR; structured, applicable).",
       "manualRef": {
         "section": "19.3",
@@ -11188,6 +11863,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "X",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE READA (PRIMTYPE FRAME).",
       "manualRef": {
         "section": "17.1.3.1",
@@ -11208,6 +11884,7 @@
       "evalNonQuote": false,
       "applicable": true,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE RSUBR (PRIMTYPE VECTOR; structured, applicable).",
       "manualRef": {
         "section": "19.1",
@@ -11228,6 +11905,7 @@
       "evalNonQuote": false,
       "applicable": true,
       "readerFlag": "%",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE RSUBR-ENTRY (PRIMTYPE VECTOR; structured, applicable).",
       "manualRef": {
         "section": "19.7",
@@ -11248,6 +11926,7 @@
       "evalNonQuote": true,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE SEGMENT (PRIMTYPE LIST; structured, evaluated).",
       "manualRef": {
         "section": "7.7",
@@ -11274,6 +11953,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE SPLICE (PRIMTYPE LIST; structured).",
       "manualRef": {
         "section": "17.1.3.1",
@@ -11294,6 +11974,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE STORAGE (PRIMTYPE STORAGE; structured).",
       "manualRef": {
         "section": "22.2.2",
@@ -11314,6 +11995,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE STRING (PRIMTYPE STRING; structured).",
       "manualRef": {
         "section": "7.2.4",
@@ -11347,6 +12029,7 @@
       "evalNonQuote": false,
       "applicable": true,
       "readerFlag": "X",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE SUBR (PRIMTYPE WORD; applicable).",
       "manualRef": {
         "section": "3.3",
@@ -11367,6 +12050,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "X",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE TAG (PRIMTYPE VECTOR; structured).",
       "manualRef": {
         "section": "10.4",
@@ -11387,6 +12071,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "B",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE TEMPLATE (PRIMTYPE TEMPLATE; structured).",
       "manualRef": {
         "section": "7.2.6",
@@ -11407,6 +12092,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE TIME (PRIMTYPE WORD).",
       "manualRef": {
         "section": "23.1",
@@ -11433,6 +12119,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "B",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE TUPLE (PRIMTYPE TUPLE; structured).",
       "manualRef": {
         "section": "9.2.1",
@@ -11452,6 +12139,35 @@
         "issues": []
       }
     },
+    "TYPE": {
+      "name": "TYPE",
+      "typeprim": "TYPEPRIM",
+      "structured": true,
+      "evalNonQuote": true,
+      "applicable": true,
+      "readerFlag": null,
+      "metadataVerification": "verified",
+      "summary": "MDL predefined TYPE TYPE (PRIMTYPE TYPEPRIM; structured, evaluated, applicable).",
+      "manualRef": {
+        "section": "2.2",
+        "url": "02-read-evaluate-print/#22-philosophy-types-1",
+        "sourceLine": 16
+      },
+      "runtime": {
+        "status": "divergent",
+        "mdlRacketCoverageStatus": "KNOWN_DEFECT",
+        "implementationCandidates": [
+          {
+            "file": "mdl/runtime/core.rkt",
+            "kind": "runtime operator binding",
+            "line": 4767
+          }
+        ],
+        "issues": [
+          "129"
+        ]
+      }
+    },
     "TYPE-C": {
       "name": "TYPE-C",
       "typeprim": "WORD",
@@ -11459,6 +12175,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "%",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE TYPE-C (PRIMTYPE WORD).",
       "manualRef": {
         "section": "19.5",
@@ -11479,6 +12196,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "%",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE TYPE-W (PRIMTYPE WORD).",
       "manualRef": {
         "section": "19.5",
@@ -11499,6 +12217,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": "X",
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE UNBOUND (PRIMTYPE WORD).",
       "manualRef": {
         "section": "Appendix 1",
@@ -11519,6 +12238,7 @@
       "evalNonQuote": true,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE UVECTOR (PRIMTYPE UVECTOR; structured, evaluated).",
       "manualRef": {
         "section": "7.2.3",
@@ -11550,6 +12270,7 @@
       "evalNonQuote": true,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE VECTOR (PRIMTYPE VECTOR; structured, evaluated).",
       "manualRef": {
         "section": "7.2.2",
@@ -11581,6 +12302,7 @@
       "evalNonQuote": false,
       "applicable": false,
       "readerFlag": null,
+      "metadataVerification": "verified",
       "summary": "MDL predefined TYPE WORD (PRIMTYPE WORD).",
       "manualRef": {
         "section": "Appendix 3",

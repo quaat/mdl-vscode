@@ -1,5 +1,5 @@
 import { getSubroutine, getType, loadRegistry, MdlRegistry } from "@mdl-tools/registry";
-import { CstNode, innermostOpenContainerAt, nodeAt, Token } from "@mdl-tools/syntax";
+import { CstNode, innermostOpenContainerAt, Token } from "@mdl-tools/syntax";
 import { AnalysisResult } from "./analyze";
 
 export interface HoverInfo {
@@ -155,6 +155,13 @@ export function getCompletions(
   }
   const container = innermostOpenContainerAt(analysis.doc, offset);
 
+  const subrList = registry?.subroutines && typeof registry.subroutines === "object"
+    ? Object.values(registry.subroutines)
+    : [];
+  const typeList = registry?.types && typeof registry.types === "object"
+    ? Object.values(registry.types)
+    : [];
+
   // After `.`: local candidates
   if (tok && tok.kind === "prefix" && tok.prefix === ".") {
     const seen = new Set<string>();
@@ -178,7 +185,7 @@ export function getCompletions(
         out.push({ label: s.pname, kind: "variable", detail: `Global ${s.kind}` });
       }
     }
-    for (const subr of Object.values(registry.subroutines)) {
+    for (const subr of subrList) {
       if (!seen.has(subr.name)) {
         seen.add(subr.name);
         out.push({ label: subr.name, kind: "function", detail: subr.kind });
@@ -189,7 +196,7 @@ export function getCompletions(
 
   // After `#` or inside hashType
   if (tok && (tok.kind === "hashType" || (tok.kind === "atom" && tok.text === "#"))) {
-    return Object.values(registry.types).map((t) => ({
+    return typeList.map((t) => ({
       label: t.name,
       kind: "type",
       detail: `PRIMTYPE ${t.typeprim}`,
@@ -204,7 +211,7 @@ export function getCompletions(
       kind: "modifier",
       detail: "Argument list modifier",
     }));
-    for (const t of Object.values(registry.types)) {
+    for (const t of typeList) {
       out.push({ label: t.name, kind: "type", detail: `TYPE (${t.typeprim})` });
     }
     return out;
@@ -217,7 +224,7 @@ export function getCompletions(
       out.push({ label: s.pname, kind: "function", detail: `Workspace ${s.kind}` });
     }
   }
-  for (const subr of Object.values(registry.subroutines)) {
+  for (const subr of subrList) {
     out.push({
       label: subr.name,
       kind: subr.kind === "FSUBR" ? "keyword" : "function",
@@ -254,6 +261,12 @@ export function getSignatureHelp(
 
   const head = elems[0];
   if (head.kind !== "Atom" || head.token?.kind !== "atom") return undefined;
+  if (
+    head.token.trailers.length > 0 &&
+    !(head.token.trailers.length === 1 && head.token.trailers[0] === "")
+  ) {
+    return undefined;
+  }
   const subr = getSubroutine(head.token.pname, registry);
   if (!subr) return undefined;
 

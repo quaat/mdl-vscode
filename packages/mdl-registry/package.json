@@ -8,5 +8,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "mocha out/test/*.test.js"
+  },
+  "devDependencies": {
+    "@mdl-tools/syntax": "0.2.0"
   }
 }

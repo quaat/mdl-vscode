@@ -8,6 +8,28 @@ export interface AnalysisConfig {
   maxFileSize?: number;
 }
 
+export const KNOWN_RULE_IDS = new Set<string>([
+  "MDL-SYN-001",
+  "MDL-SYN-002",
+  "MDL-SYN-003",
+  "MDL-SYN-004",
+  "MDL-SYN-005",
+  "MDL-SYN-006",
+  "MDL-SYN-007",
+  "MDL-SYN-008",
+  "MDL-LIM-001",
+  "MDL-SEM-001",
+  "MDL-SEM-002",
+  "MDL-SEM-003",
+  "MDL-SEM-004",
+  "MDL-SEM-005",
+  "MDL-CMP-001",
+  "MDL-CMP-002",
+  "MDL-DYN-001",
+  "MDL-DYN-002",
+  "MDL-STY-001",
+]);
+
 export const DEFAULT_ANALYSIS_CONFIG: AnalysisConfig = {
   profile: "historical",
   rules: {},
@@ -19,6 +41,7 @@ export const DEFAULT_ANALYSIS_CONFIG: AnalysisConfig = {
 const VALID_PROFILES = new Set<string>(["historical", "mdl-racket"]);
 const VALID_SEVERITIES = new Set<string>(["off", "info", "warning", "error"]);
 const ALLOWED_TOP_KEYS = new Set<string>(["profile", "rules", "styleRules", "maxFileSize"]);
+const hasOwn = Object.prototype.hasOwnProperty;
 
 export function validateConfig(raw: unknown): {
   valid: boolean;
@@ -43,7 +66,7 @@ export function validateConfig(raw: unknown): {
     }
   }
 
-  if (obj.profile !== undefined) {
+  if (hasOwn.call(obj, "profile") && obj.profile !== undefined) {
     if (typeof obj.profile !== "string" || !VALID_PROFILES.has(obj.profile)) {
       errors.push(`Invalid profile '${String(obj.profile)}'; expected 'historical' or 'mdl-racket'.`);
     } else {
@@ -61,7 +84,12 @@ export function validateConfig(raw: unknown): {
       errors.push(`'${fieldName}' must be an object mapping rule IDs to severities.`);
       return;
     }
-    for (const [ruleId, sev] of Object.entries(input as Record<string, unknown>)) {
+    for (const ruleId of Object.keys(input as Record<string, unknown>)) {
+      if (!KNOWN_RULE_IDS.has(ruleId)) {
+        errors.push(`Unknown rule ID '${ruleId}' in ${fieldName}.`);
+        continue;
+      }
+      const sev = (input as Record<string, unknown>)[ruleId];
       if (typeof sev !== "string" || !VALID_SEVERITIES.has(sev)) {
         errors.push(
           `Invalid severity '${String(sev)}' for ${fieldName}['${ruleId}']; expected off|info|warning|error.`
@@ -72,11 +100,19 @@ export function validateConfig(raw: unknown): {
     }
   };
 
-  parseSeverityMap(obj.rules, "rules", config.rules);
-  parseSeverityMap(obj.styleRules, "styleRules", config.styleRules);
+  if (hasOwn.call(obj, "rules")) {
+    parseSeverityMap(obj.rules, "rules", config.rules);
+  }
+  if (hasOwn.call(obj, "styleRules")) {
+    parseSeverityMap(obj.styleRules, "styleRules", config.styleRules);
+  }
 
-  if (obj.maxFileSize !== undefined) {
-    if (typeof obj.maxFileSize !== "number" || !Number.isFinite(obj.maxFileSize) || obj.maxFileSize < 1024) {
+  if (hasOwn.call(obj, "maxFileSize") && obj.maxFileSize !== undefined) {
+    if (
+      typeof obj.maxFileSize !== "number" ||
+      !Number.isFinite(obj.maxFileSize) ||
+      obj.maxFileSize < 1024
+    ) {
       errors.push("'maxFileSize' must be a number >= 1024.");
     } else {
       config.maxFileSize = obj.maxFileSize;

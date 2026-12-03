@@ -1,0 +1,59 @@
+{
+  "totalFiles": 108,
+  "totalErrors": 0,
+  "totalWarnings": 6,
+  "bySeverity": {
+    "error": 0,
+    "warning": 6,
+    "info": 2085
+  },
+  "byCode": {
+    "MDL-DYN-001": 2085,
+    "MDL-DYN-002": 6
+  },
+  "errorFiles": [],
+  "warningSample": [
+    {
+      "file": "mdlzork/mdlzork_771212/patched_confusion/77act1.mud",
+      "code": "MDL-DYN-002",
+      "certainty": "likely",
+      "message": "Dynamic READ-TABLE customization makes subsequent reader behavior uncertain.",
+      "line": 5
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/78act1.mud",
+      "code": "MDL-DYN-002",
+      "certainty": "likely",
+      "message": "Dynamic READ-TABLE customization makes subsequent reader behavior uncertain.",
+      "line": 5
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/act1.mud",
+      "code": "MDL-DYN-002",
+      "certainty": "likely",
+      "message": "Dynamic READ-TABLE customization makes subsequent reader behavior uncertain.",
+      "line": 6
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/act1.mud",
+      "code": "MDL-DYN-002",
+      "certainty": "likely",
+      "message": "Dynamic READ-TABLE customization makes subsequent reader behavior uncertain.",
+      "line": 6
+    },
+    {
+      "file": "mit_zork/zork/lcf/act1.37",
+      "code": "MDL-DYN-002",
+      "certainty": "likely",
+      "message": "Dynamic READ-TABLE customization makes subsequent reader behavior uncertain.",
+      "line": 5
+    },
+    {
+      "file": "mit_zork/zork/lcf/act1.38",
+      "code": "MDL-DYN-002",
+      "certainty": "likely",
+      "message": "Dynamic READ-TABLE customization makes subsequent reader behavior uncertain.",
+      "line": 5
+    }
+  ]
+}

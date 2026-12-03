@@ -30,6 +30,9 @@ export interface RuntimeEvidence {
   notes?: string;
 }
 
+export type MetadataVerification = "verified" | "heuristic" | "ambiguous" | "unverified";
+export type ArityVerification = "verified" | "heuristic" | "ambiguous";
+
 export interface SubroutineEntry {
   name: string;
   kind: SubroutineKind;
@@ -40,6 +43,8 @@ export interface SubroutineEntry {
   minArgs: number;
   maxArgs: number | null;
   returnConstraint: string | null;
+  metadataVerification: MetadataVerification;
+  arityVerification: ArityVerification;
   summary: string;
   examples: string[];
   manualRef: ManualRef;
@@ -53,13 +58,14 @@ export interface TypeEntry {
   evalNonQuote: boolean;
   applicable: boolean;
   readerFlag: "X" | "B" | "%" | null;
+  metadataVerification: MetadataVerification;
   summary: string;
   manualRef: ManualRef;
   runtime: RuntimeEvidence;
 }
 
 export interface MdlRegistry {
-  schemaVersion: 1;
+  schemaVersion: 2;
   provenance: {
     mdlDocsCommit: string;
     mdlRacketCommit: string;

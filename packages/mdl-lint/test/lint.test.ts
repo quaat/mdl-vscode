@@ -5,18 +5,25 @@ import * as path from "node:path";
 import { analyzeDocument, DEFAULT_ANALYSIS_CONFIG } from "@mdl-tools/analysis";
 import { LintReport, runCli } from "../src/cli";
 
-describe("@mdl-tools/lint CLI and Editor Parity (M2D)", () => {
+describe("@mdl-tools/lint CLI and Editor Parity (M2D / M2.1)", () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-lint-test-"));
 
   after(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it("supports text, json, sarif formats and documented exit codes (0, 1, 2)", () => {
+  it("supports text, json, sarif formats, --version from package.json, and documented exit codes (0, 1, 2)", () => {
     const okFile = path.join(tmpDir, "ok.mdl");
     const errFile = path.join(tmpDir, "err.mdl");
     fs.writeFileSync(okFile, "<DEFINE FOO (X) #DECL ((X) FIX) <+ .X 1>>\n", "utf8");
-    fs.writeFileSync(errFile, "<NTH>\n", "utf8");
+    fs.writeFileSync(errFile, "<DEFINE FOO 123 1>\n", "utf8");
+
+    const verRes = runCli(["--version"]);
+    assert.strictEqual(verRes.exitCode, 0);
+    const pkg = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, "..", "..", "package.json"), "utf8")
+    );
+    assert.strictEqual(verRes.stdout.trim(), pkg.version);
 
     const passRes = runCli(["--format", "json", okFile]);
     assert.strictEqual(passRes.exitCode, 0);
@@ -30,37 +37,56 @@ describe("@mdl-tools/lint CLI and Editor Parity (M2D)", () => {
     assert.strictEqual(sarifRes.exitCode, 1);
     const sarif = JSON.parse(sarifRes.stdout);
     assert.strictEqual(sarif.version, "2.1.0");
-    assert.strictEqual(sarif.runs[0].results[0].ruleId, "MDL-SEM-004");
+    assert.ok(Array.isArray(sarif.runs[0].tool.driver.rules) && sarif.runs[0].tool.driver.rules.length >= 15);
+    assert.strictEqual(sarif.runs[0].results[0].ruleId, "MDL-SEM-001");
+    assert.ok(!sarif.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri.includes("\\"));
 
     const badArg = runCli(["--format", "xml", okFile]);
     assert.strictEqual(badArg.exitCode, 2);
   });
 
-  it("refuses symlinks and rejects invalid JSON config without executing", () => {
+  it("enforces --strict, --allow-empty, --max-file-size, --quiet, and invalid UTF-8 handling", () => {
+    const emptyDir = path.join(tmpDir, "empty-dir");
+    fs.mkdirSync(emptyDir, { recursive: true });
+    assert.strictEqual(runCli([emptyDir]).exitCode, 2);
+    assert.strictEqual(runCli(["--allow-empty", "--format", "json", emptyDir]).exitCode, 0);
+
     const realFile = path.join(tmpDir, "real.mdl");
     const linkFile = path.join(tmpDir, "link.mdl");
     fs.writeFileSync(realFile, "<NTH>\n", "utf8");
     fs.symlinkSync(realFile, linkFile);
 
-    const res = runCli(["--format", "json", linkFile]);
-    assert.strictEqual(res.exitCode, 0);
-    const report = JSON.parse(res.stdout) as LintReport;
-    assert.strictEqual(report.summary.files, 0);
+    // Symlink skipped: without --strict and with --allow-empty -> 0; with --strict -> 2
+    const nonStrict = runCli(["--allow-empty", "--format", "json", linkFile]);
+    assert.strictEqual(nonStrict.exitCode, 0);
+    const strictLink = runCli(["--strict", "--allow-empty", "--format", "json", linkFile]);
+    assert.strictEqual(strictLink.exitCode, 2);
 
-    const badCfg = path.join(tmpDir, "bad.json");
-    fs.writeFileSync(badCfg, '{"profile": "unknown"}', "utf8");
-    const cfgRes = runCli(["--config", badCfg, realFile]);
-    assert.strictEqual(cfgRes.exitCode, 2);
-
-    // Pre-read size check emits MDL-LIM-001 cleanly without OOM
+    // --max-file-size with --strict -> exit 2
     const bigFile = path.join(tmpDir, "big.mdl");
     fs.writeFileSync(bigFile, "<+ 1 2>\n".repeat(300), "utf8");
-    const smallCfg = path.join(tmpDir, "small-max.json");
-    fs.writeFileSync(smallCfg, JSON.stringify({ maxFileSize: 1024 }), "utf8");
-    const bigRes = runCli(["--config", smallCfg, "--format", "json", bigFile]);
+    const bigRes = runCli(["--max-file-size", "1024", "--format", "json", bigFile]);
     assert.strictEqual(bigRes.exitCode, 0);
-    const bigReport = JSON.parse(bigRes.stdout) as LintReport;
-    assert.strictEqual(bigReport.results[0].diagnostics[0].code, "MDL-LIM-001");
+    const bigStrict = runCli(["--strict", "--max-file-size", "1024", "--format", "json", bigFile]);
+    assert.strictEqual(bigStrict.exitCode, 2);
+
+    // --quiet suppresses warnings/info in text mode
+    const warnFile = path.join(tmpDir, "warn.mdl");
+    fs.writeFileSync(warnFile, "<NTH>\n", "utf8");
+    const noisyText = runCli([warnFile]);
+    assert.ok(noisyText.stdout.includes("MDL-SEM-004"));
+    const quietText = runCli(["--quiet", warnFile]);
+    assert.strictEqual(quietText.stdout, "");
+
+    // Invalid UTF-8 triggers exit 2
+    const badUtf8 = path.join(tmpDir, "bad-utf8.mdl");
+    fs.writeFileSync(badUtf8, Buffer.from([0xff, 0xfe, 0x00]));
+    assert.strictEqual(runCli([badUtf8]).exitCode, 2);
+
+    // Invalid JSON config rejected
+    const badCfg = path.join(tmpDir, "bad.json");
+    fs.writeFileSync(badCfg, '{"profile": "unknown"}', "utf8");
+    assert.strictEqual(runCli(["--config", badCfg, realFile]).exitCode, 2);
   });
 
   it("editor/CLI parity: produces identical diagnostics, ranges, severities, and certainties as analyzeDocument", () => {

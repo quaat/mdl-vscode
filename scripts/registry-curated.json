@@ -1,0 +1,202 @@
+{
+  "+": {
+    "summary": "Adds zero or more FIX or FLOAT numbers, returning 0 with no arguments, or a FLOAT if any argument is FLOAT.",
+    "examples": ["<+ 1 2 3>", "<+ 1 2.5>"]
+  },
+  "-": {
+    "summary": "Subtracts subsequent numbers from the first, negates a single number, or returns 0 with no arguments.",
+    "examples": ["<- 10 3>", "<- 5>"]
+  },
+  "*": {
+    "summary": "Multiplies zero or more FIX or FLOAT numbers, returning 1 with no arguments.",
+    "examples": ["<* 3 4>", "<* 2.0 3>"]
+  },
+  "/": {
+    "summary": "Divides the first number by subsequent numbers (integer division when all arguments are FIX), or takes the reciprocal of one argument.",
+    "examples": ["</ 10 2>", "</ 7 2>"]
+  },
+  "MOD": {
+    "summary": "Computes the integer remainder of dividing the first FIX argument by the second FIX argument.",
+    "examples": ["<MOD 10 3>"]
+  },
+  "==?": {
+    "summary": "Tests whether two objects are identical (EQ) — same immediate value or same pointer/object identity.",
+    "examples": ["<==? .X .X>", "<==? 'FOO 'FOO>"]
+  },
+  "=?": {
+    "summary": "Tests structural equality between two MDL objects, recursively comparing structured elements.",
+    "examples": ["<=? '(1 2) '(1 2)>", "<=? \"abc\" \"abc\">"]
+  },
+  "N==?": {
+    "summary": "Tests whether two objects are not identical (negation of ==?).",
+    "examples": ["<N==? .A .B>"]
+  },
+  "N=?": {
+    "summary": "Tests whether two objects are not structurally equal (negation of =?).",
+    "examples": ["<N=? '(1 2) '(1 3)>"]
+  },
+  "L?": {
+    "summary": "Tests whether the first number is strictly less than the second.",
+    "examples": ["<L? 1 2>"]
+  },
+  "G?": {
+    "summary": "Tests whether the first number is strictly greater than the second.",
+    "examples": ["<G? 3 2>"]
+  },
+  "0?": {
+    "summary": "Tests whether a numeric argument is zero.",
+    "examples": ["<0? 0>"]
+  },
+  "1?": {
+    "summary": "Tests whether a numeric argument is equal to one.",
+    "examples": ["<1? 1>"]
+  },
+  "AND": {
+    "summary": "Short-circuiting FSUBR that evaluates arguments left to right, returning #FALSE () on the first false result or the last value.",
+    "examples": ["<AND <G? .X 0> <L? .X 10>>"]
+  },
+  "OR": {
+    "summary": "Short-circuiting FSUBR that evaluates arguments left to right, returning the first non-false value or #FALSE ().",
+    "examples": ["<OR .X 42>"]
+  },
+  "NOT": {
+    "summary": "Logical negation SUBR returning T if its argument is FALSE, or #FALSE () otherwise.",
+    "examples": ["<NOT <0? .X>>"]
+  },
+  "COND": {
+    "summary": "Conditional FSUBR taking (predicate body...) clauses; evaluates predicates in order and executes the body of the first non-false clause.",
+    "examples": ["<COND (<0? .X> 0) (T <+ .X 1>)>"]
+  },
+  "PROG": {
+    "summary": "Sequential binding and looping FSUBR with optional activation ATOM, local parameter LIST, and body expressions; supports RETURN and AGAIN.",
+    "examples": ["<PROG ((I 0)) <COND (<G? .I 3> <RETURN .I>)> <SET I <+ .I 1>> <AGAIN>>"]
+  },
+  "REPEAT": {
+    "summary": "Looping FSUBR like PROG that automatically repeats from the top of its body unless RETURN is called.",
+    "examples": ["<REPEAT ((I 0)) <COND (<G? .I 3> <RETURN .I>)> <SET I <+ .I 1>>>"]
+  },
+  "BIND": {
+    "summary": "Binding FSUBR like PROG without an implicit RETURN/AGAIN activation target.",
+    "examples": ["<BIND ((X 10)) <+ .X 5>>"]
+  },
+  "RETURN": {
+    "summary": "Exits the innermost (or specified activation) PROG or REPEAT, returning the given value (default T).",
+    "examples": ["<RETURN 42>"]
+  },
+  "AGAIN": {
+    "summary": "Jumps back to the start of the innermost (or specified activation) PROG, REPEAT, or FUNCTION body.",
+    "examples": ["<AGAIN>"]
+  },
+  "FUNCTION": {
+    "summary": "FSUBR constructing an anonymous FUNCTION object from an optional activation ATOM, parameter LIST, optional #DECL, and body forms.",
+    "examples": ["<FUNCTION (X) #DECL ((X) FIX) <+ .X 1>>"]
+  },
+  "DEFINE": {
+    "summary": "FSUBR defining a named FUNCTION and assigning it as the global value (GVAL) of the given ATOM.",
+    "examples": ["<DEFINE ADD1 (X) #DECL ((X) FIX) <+ .X 1>>"]
+  },
+  "DEFMAC": {
+    "summary": "FSUBR defining a named MACRO and assigning it as the global value (GVAL) of the given ATOM.",
+    "examples": ["<DEFMAC INC (VAR) <FORM SET .VAR <FORM + <FORM LVAL .VAR> 1>>>"]
+  },
+  "QUOTE": {
+    "summary": "FSUBR returning its single argument unevaluated; abbreviated by the reader prefix '.",
+    "examples": ["<QUOTE <+ 1 2>>", "'(1 2 3)"]
+  },
+  "SET": {
+    "summary": "Binds or updates the local value (LVAL) of an ATOM in the current dynamic environment.",
+    "examples": ["<SET X 10>"]
+  },
+  "SETG": {
+    "summary": "Binds or updates the global value (GVAL) of an ATOM.",
+    "examples": ["<SETG PI 3.14159>"]
+  },
+  "LVAL": {
+    "summary": "Retrieves the local value (LVAL) of an ATOM; abbreviated by the reader prefix .X.",
+    "examples": ["<LVAL 'X>", ".X"]
+  },
+  "GVAL": {
+    "summary": "Retrieves the global value (GVAL) of an ATOM; abbreviated by the reader prefix ,X.",
+    "examples": ["<GVAL 'DEFINE>", ",DEFINE"]
+  },
+  "ASSIGNED?": {
+    "summary": "Tests whether an ATOM currently has a local value (LVAL) bound.",
+    "examples": ["<ASSIGNED? 'X>"]
+  },
+  "GASSIGNED?": {
+    "summary": "Tests whether an ATOM currently has a global value (GVAL) bound.",
+    "examples": ["<GASSIGNED? 'FOO>"]
+  },
+  "NTH": {
+    "summary": "Returns the Nth element (1-based) of a structured object (LIST, VECTOR, UVECTOR, STRING, etc.).",
+    "examples": ["<NTH '(A B C) 2>"]
+  },
+  "REST": {
+    "summary": "Returns a structured view advanced past the first N elements (default 1) without copying.",
+    "examples": ["<REST '(A B C) 1>"]
+  },
+  "PUT": {
+    "summary": "Mutates the Nth element of a structured object, or associates a property value on an ATOM/object.",
+    "examples": ["<PUT .VEC 1 99>"]
+  },
+  "GET": {
+    "summary": "Retrieves the Nth element of a structured object or a property associated with an ATOM/object.",
+    "examples": ["<GET .VEC 1>"]
+  },
+  "LENGTH": {
+    "summary": "Returns the number of elements in a structured object as a FIX.",
+    "examples": ["<LENGTH '(A B C)>"]
+  },
+  "EMPTY?": {
+    "summary": "Tests whether a structured object has zero elements.",
+    "examples": ["<EMPTY? '()>"]
+  },
+  "CONS": {
+    "summary": "Prepends an object onto a LIST, returning a new LIST node.",
+    "examples": ["<CONS 1 '(2 3)>"]
+  },
+  "LIST": {
+    "summary": "Constructs a LIST from its evaluated arguments.",
+    "examples": ["<LIST 1 2 3>"]
+  },
+  "VECTOR": {
+    "summary": "Constructs a VECTOR from its evaluated arguments.",
+    "examples": ["<VECTOR 1 2 3>"]
+  },
+  "FORM": {
+    "summary": "Constructs a FORM from its evaluated arguments.",
+    "examples": ["<FORM + 1 2>"]
+  },
+  "STRING": {
+    "summary": "Concatenates STRING or CHARACTER arguments into a new STRING.",
+    "examples": ["<STRING \"hello \" \"world\">"]
+  },
+  "TYPE": {
+    "summary": "Returns the MDL TYPE ATOM of an object.",
+    "examples": ["<TYPE 42>"]
+  },
+  "NEWTYPE": {
+    "summary": "Defines a new user TYPE derived from an existing PRIMTYPE, optionally specifying EVALTYPE or APPLYTYPE.",
+    "examples": ["<NEWTYPE POINT VECTOR>"]
+  },
+  "GDECL": {
+    "summary": "FSUBR declaring the types of global values for specified ATOMs.",
+    "examples": ["<GDECL (COUNT) FIX>"]
+  },
+  "MANIFEST": {
+    "summary": "SUBR declaring that specified global ATOMs hold constant/manifest values.",
+    "examples": ["<MANIFEST 'VERSION>"]
+  },
+  "FLOAD": {
+    "summary": "SUBR that reads and evaluates MDL expressions from a file specified by a STRING path.",
+    "examples": ["<FLOAD \"defs.mud\">"]
+  },
+  "PRINC": {
+    "summary": "Prints an object in human-readable form (without string quotes) to the output channel.",
+    "examples": ["<PRINC \"hello\">"]
+  },
+  "PRIN1": {
+    "summary": "Prints an object in readable MDL syntax (with quotes and escapes) to the output channel.",
+    "examples": ["<PRIN1 '(A B)>"]
+  }
+}
