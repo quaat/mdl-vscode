@@ -1,0 +1,50 @@
+[
+  {
+    "id": "D-01",
+    "construct": "!\"c legacy CHARACTER",
+    "manual": "Section 7.6.6: !\" followed by an ASCII character inputs a CHARACTER.",
+    "mdlRacket": "parser.rkt lines 185-196 only handle !\\ and ![; !\" is read as splice + string.",
+    "ourBehavior": "Lexer emits a character token for !\"c; toRacketAst emulates parser.rkt.",
+    "rationale": "Manual is normative for historical MDL syntax; differential projection preserves oracle alignment."
+  },
+  {
+    "id": "D-02",
+    "construct": "#type object general typed literal",
+    "manual": "Sections 6.2 and 7.6.7: #TYPE representation (e.g., #3 {4 1 7}, #LIST (1 2)).",
+    "mdlRacket": "parser.rkt lines 206-232 restrict #NAME to #DECL (, #FALSE (, #X {, and #Letter followed by digit/*/-/+/\".",
+    "ourBehavior": "Lexer/parser parse general #TYPE payload; toRacketAst emulates parser.rkt atom fallback.",
+    "rationale": "Supports full historical MDL typed notation while remaining differentials-compatible."
+  },
+  {
+    "id": "D-03",
+    "construct": "..X nested LVAL",
+    "manual": "Section 4.3.2: .X is LVAL; ..X is LVAL of LVAL.",
+    "mdlRacket": "parser.rkt lines 170-171 raise a reader error on unescaped ..X (mdl-racket issue #134).",
+    "ourBehavior": "Parser produces LVal(LVal(Atom)); toRacketAst flags documented divergence.",
+    "rationale": "Avoids rejecting valid historical/manual syntax; MDL-Racket issue #134 tracks runtime alignment."
+  },
+  {
+    "id": "D-04",
+    "construct": "!> on non-segment FORM and !] on VECTOR",
+    "manual": "Sections 7.2.3 and 7.7.1: !] closes ![ and !> closes !<.",
+    "mdlRacket": "parser.rkt lines 121-131 reject !] on [ and !> on non-segment <.",
+    "ourBehavior": "Error-tolerant CST closes the container and emits warning MDL-SYN-006 / MDL-SYN-007; toRacketAst flags documented divergence.",
+    "rationale": "Preserves CST structure during editing while surfacing the mismatch."
+  },
+  {
+    "id": "D-05",
+    "construct": "%% read-time side-effect macro",
+    "manual": "Section 17.1.1: %% evaluates object at read time and discards result.",
+    "mdlRacket": "parser.rkt lines 197-204 treat %% as error only if read-eval is set; otherwise percent(percent(node)).",
+    "ourBehavior": "Lexer emits single prefix %% and ReadMacro node; toRacketAst projects to nested percent when comparing without read-eval.",
+    "rationale": "Direct representation of %% in CST without evaluating."
+  },
+  {
+    "id": "D-06",
+    "construct": "#lang mdl directive",
+    "manual": "Not in historical MDL manual; Racket module language header.",
+    "mdlRacket": "mdl/lang/reader.rkt consumes #lang mdl before calling parse-mdl.",
+    "ourBehavior": "Lexer emits langLine token at offset 0; dump-ast.rkt strips leading #lang mdl before calling parse-mdl.",
+    "rationale": "Required for modern MDL-Racket module files."
+  }
+]
