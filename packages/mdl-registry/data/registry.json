@@ -8650,19 +8650,9 @@
       "rawDecl": "#DECL ((VALUE) ANY\n        (UNHANG) ANY)",
       "params": [
         {
-          "name": "<OR",
+          "name": "<OR FIX FLOAT>",
           "kind": "required",
-          "raw": "<OR"
-        },
-        {
-          "name": "FIX",
-          "kind": "required",
-          "raw": "FIX"
-        },
-        {
-          "name": "FLOAT>",
-          "kind": "required",
-          "raw": "FLOAT>"
+          "raw": "<OR FIX FLOAT>"
         },
         {
           "name": "(UNHANG <>)",
@@ -8670,10 +8660,10 @@
           "raw": "(UNHANG <>)"
         }
       ],
-      "minArgs": 3,
-      "maxArgs": 4,
+      "minArgs": 1,
+      "maxArgs": 2,
       "returnConstraint": "ANY",
-      "summary": "MDL SUBR SLEEP (3..4 args) -> ANY.",
+      "summary": "MDL SUBR SLEEP (1..2 args) -> ANY.",
       "examples": [],
       "manualRef": {
         "section": "21.10.2",

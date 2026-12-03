@@ -1,0 +1,10 @@
+{
+  "totalFiles": 108,
+  "totalErrors": 0,
+  "byCode": {
+    "MDL-DYN-001": 1441,
+    "MDL-DYN-002": 6,
+    "MDL-SEM-001": 11
+  },
+  "errorFiles": []
+}

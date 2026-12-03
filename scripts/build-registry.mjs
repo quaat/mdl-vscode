@@ -61,8 +61,8 @@ function parseParams(sigArgsStr) {
   let unbounded = false;
   let mode = "required";
 
-  // Tokenize inside (...)
-  const tokens = sigArgsStr.match(/"[^"]+"|\([^)]+\)|[^\s()]+/g) ?? [];
+  // Tokenize inside (...), keeping <...>, (...), and "..." as single tokens
+  const tokens = sigArgsStr.match(/"[^"]+"|<[^>]+>|\([^)]+\)|[^\s()<>]+/g) ?? [];
   for (const tok of tokens) {
     if (tok === '"OPTIONAL"' || tok === '"OPT"') {
       mode = "optional";

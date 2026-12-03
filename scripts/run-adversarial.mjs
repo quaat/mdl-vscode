@@ -12,12 +12,16 @@ const {
 } = require(path.join(ROOT, "packages", "mdl-syntax", "out", "src", "index.js"));
 
 function measureNs(fn) {
-  // Warm up once
+  // Warm up once, then take median of 3 runs to avoid single-run GC jitter
   fn();
-  const t0 = process.hrtime.bigint();
-  fn();
-  const dt = Number(process.hrtime.bigint() - t0) / 1e6; // ms
-  return Math.max(dt, 0.05);
+  const runs = [];
+  for (let i = 0; i < 3; i++) {
+    const t0 = process.hrtime.bigint();
+    fn();
+    runs.push(Number(process.hrtime.bigint() - t0) / 1e6);
+  }
+  runs.sort((a, b) => a - b);
+  return Math.max(runs[1], 0.05);
 }
 
 const sizes = [10_000, 40_000, 160_000];
