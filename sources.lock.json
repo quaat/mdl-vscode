@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "sources": {
+    "mdl_docs": {
+      "url": "https://github.com/taradinoc/mdl-docs.git",
+      "commit": "89707367b951ea79bedc71f51ab213886e0f62ce",
+      "purpose": "Normative MDL language manual transcription",
+      "license_note": "No license file in upstream repo; link only, do not vendor prose"
+    },
+    "mit_zork": {
+      "url": "https://github.com/MITDDC/zork.git",
+      "commit": "d94501340842e006791fce0757dc0043b8ec8916",
+      "purpose": "Unmodified historical source for December 1977 Zork",
+      "license_note": "MIT-0, to the extent MIT holds rights"
+    },
+    "mdlzork": {
+      "url": "https://github.com/heasm66/mdlzork.git",
+      "commit": "bdcd4a671b4707f7acad5a2e3aa3cc9f51bf19b3",
+      "purpose": "Reconstructed 1977 game corpus (never copy Confusion GPL-3.0 code)",
+      "license_note": "Confusion is GPL-3.0; inspect licenses/provenance for reconstructed game"
+    },
+    "mdl_racket": {
+      "url": "https://github.com/quaat/mdl-racket.git",
+      "commit": "f17e7b9a3458443a8cbfcb00e36e822cd0da6c41",
+      "purpose": "MDL-Racket reader oracle and conformance coverage inventory",
+      "license_note": "MIT-0"
+    }
+  }
+}

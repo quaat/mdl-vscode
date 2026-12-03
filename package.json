@@ -1,0 +1,35 @@
+{
+  "name": "mdl-vscode-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT-0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "test:integration": "npm run test:integration --workspace=packages/vscode-mdl",
+    "test:differential": "node scripts/differential.mjs",
+    "fetch-corpora": "node scripts/fetch-corpora.mjs",
+    "package": "node scripts/package-vsix.mjs"
+  },
+  "devDependencies": {
+    "@types/mocha": "10.0.10",
+    "@types/node": "26.6.11",
+    "@types/vscode": "1.90.0",
+    "@vscode/test-cli": "0.0.15",
+    "@vscode/test-electron": "3.1.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "fast-check": "4.11.0",
+    "mocha": "12.0.3",
+    "typescript": "7.0.2",
+    "vscode-oniguruma": "2.0.1",
+    "vscode-textmate": "9.4.0",
+    "vscode-tmgrammar-test": "0.1.3"
+  }
+}

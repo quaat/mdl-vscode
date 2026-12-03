@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.mdl -text
+*.mud -text
+**/fixtures/** -text
