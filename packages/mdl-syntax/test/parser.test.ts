@@ -77,5 +77,32 @@ describe("MDL CST Parser (traceability & error tolerance)", () => {
     const d03 = toRacketAst(parse("\n  ..X"));
     assert.strictEqual(d03.ok, true);
     assert.ok(d03.divergenceSites.some((s) => s.id === "D-03" && s.line === 2));
+
+    // Review findings #1, #2, #3, #6
+    assert.strictEqual(toRacketAst(parse(". X")).ok, false);
+    assert.strictEqual(toRacketAst(parse(".(X)")).ok, false);
+    const d03num = toRacketAst(parse("..5"));
+    assert.strictEqual(d03num.ok, true);
+    assert.ok(d03num.divergenceSites.some((s) => s.id === "D-03" && s.line === 1));
+
+    const gvalNum = toRacketAst(parse(",123"));
+    assert.strictEqual(gvalNum.nodes[0].kind, "global");
+    assert.strictEqual(gvalNum.nodes[0].value, "123");
+
+    const gvalWs = toRacketAst(parse(", FOO"));
+    assert.strictEqual(gvalWs.nodes[0].kind, "global");
+    assert.deepStrictEqual(gvalWs.nodes[0].value, { kind: "atom", value: "FOO", line: 1, column: 3 });
+
+    const wordDot = toRacketAst(parse("#WORD .5"));
+    assert.strictEqual(wordDot.nodes.length, 2);
+    assert.strictEqual(wordDot.nodes[0].value, "#WORD");
+    assert.strictEqual(wordDot.nodes[1].value, ".5");
+
+    assert.strictEqual(toRacketAst(parse("#DECL FOO")).ok, false);
+
+    // Deeply nested toRacketAst must not overflow the JS call stack
+    const deep = "(".repeat(6000) + "1" + ")".repeat(6000);
+    const deepAst = toRacketAst(parse(deep));
+    assert.strictEqual(deepAst.ok, true);
   });
 });

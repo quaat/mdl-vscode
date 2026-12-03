@@ -17,10 +17,10 @@
   },
   {
     "id": "D-03",
-    "construct": "..X nested LVAL",
+    "construct": "..X / ..5 nested LVAL",
     "manual": "Section 4.3.2: .X is LVAL; ..X is LVAL of LVAL.",
-    "mdlRacket": "parser.rkt lines 170-171 raise a reader error on unescaped ..X (mdl-racket issue #134).",
-    "ourBehavior": "Parser produces LVal(LVal(Atom)); toRacketAst flags documented divergence.",
+    "mdlRacket": "parser.rkt lines 165-171 raise a reader error on unescaped ..X/..5 (mdl-racket issue #134) and on . X / .(X).",
+    "ourBehavior": "Parser produces LVal(LVal(Atom)) or LVal(Number(.5)); toRacketAst flags ..X/..5 as D-03 and rejects . X / .(X) for differential alignment.",
     "rationale": "Avoids rejecting valid historical/manual syntax; MDL-Racket issue #134 tracks runtime alignment."
   },
   {

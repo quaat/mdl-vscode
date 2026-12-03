@@ -22,7 +22,6 @@ export interface RacketProjectionResult {
 }
 
 function unescapeString(raw: string): string {
-  // raw includes surrounding quotes
   const inner = raw.slice(1, raw.endsWith('"') && raw.length >= 2 ? -1 : raw.length);
   let out = "";
   for (let i = 0; i < inner.length; i++) {
@@ -77,7 +76,11 @@ function payloadOf(node: CstNode): CstNode | undefined {
 }
 
 function startsTypedPayloadChar(node: CstNode): boolean {
-  if (node.kind === "String" || node.kind === "Number") return true;
+  if (node.kind === "String") return true;
+  if (node.kind === "Number" && node.token) {
+    const c = node.token.text[0];
+    return c !== ".";
+  }
   if (node.kind === "Atom" && node.token) {
     const c = node.token.text[0];
     return c === "*" || c === "-" || c === "+" || (c >= "0" && c <= "9");
@@ -85,9 +88,25 @@ function startsTypedPayloadChar(node: CstNode): boolean {
   return false;
 }
 
+class ProjectionAbort extends Error {
+  constructor(
+    message: string,
+    public readonly line: number,
+    public readonly column: number
+  ) {
+    super(message);
+  }
+}
+
+interface WorkItem {
+  node: CstNode;
+  target: RacketAstNode[];
+  onDone?: (produced: RacketAstNode | null) => void;
+}
+
 /**
- * Projects a CST DocumentNode to mdl/parser.rkt's JSON AST shape.
- * Emulates documented parser.rkt quirks (D-01..D-06) and records their IDs.
+ * Iteratively projects a CST DocumentNode to mdl/parser.rkt's JSON AST shape.
+ * Emulates documented parser.rkt quirks (D-01..D-06) and records their sites.
  */
 export function toRacketAst(doc: DocumentNode, sourceText?: string): RacketProjectionResult {
   const text = sourceText ?? doc.tokens.map((t) => t.text).join("");
@@ -126,152 +145,278 @@ export function toRacketAst(doc: DocumentNode, sourceText?: string): RacketProje
     }
   }
 
-  const convert = (node: CstNode): RacketAstNode | null => {
-    const lc = lineCol1Based(starts, node.start);
-    switch (node.kind) {
-      case "LangLine":
-        recordDivergence("D-06", lc.line, lc.column);
-        return null;
-      case "Comment":
-        return null;
-      case "String": {
-        const tok = node.token as StringToken;
-        return { kind: "string", value: unescapeString(tok.text), ...lc };
-      }
-      case "Character": {
-        const raw = node.token?.text ?? "";
-        if (raw.startsWith('!"')) {
-          recordDivergence("D-01", lc.line, lc.column);
+  const rootNodes: RacketAstNode[] = [];
+  const work: WorkItem[] = [];
+
+  const scheduleList = (children: CstNode[], target: RacketAstNode[]): void => {
+    for (let i = children.length - 1; i >= 0; i--) {
+      const ch = children[i];
+      if (ch.kind === "Typed" && ch.prefix?.kind === "hashType") {
+        const p = payloadOf(ch);
+        const name = ch.prefix.typeName;
+        const isSpecial =
+          name.toUpperCase() === "#DECL" ||
+          name.toUpperCase() === "#FALSE" ||
+          (p && (p.kind === "Template" || (/^#[A-Za-z]/.test(name) && startsTypedPayloadChar(p))));
+        if (!isSpecial && p) {
+          work.push({ node: p, target });
         }
-        return { kind: "character", value: { char: raw.slice(2) }, ...lc };
       }
-      case "Number":
-        return { kind: "atom", value: node.token?.text ?? "", ...lc };
-      case "Atom": {
-        const tok = node.token!;
-        if (tok.kind === "atom") {
-          return {
-            kind: tok.escaped ? "escaped-atom" : "atom",
-            value: unescapeAtomText(tok.text),
-            ...lc,
-          };
-        }
-        return { kind: "atom", value: tok.text, ...lc };
-      }
-      case "Form":
-      case "List":
-      case "Vector":
-      case "UVector":
-      case "Template": {
-        const kindMap: Record<string, string> = {
-          Form: "form",
-          List: "list",
-          Vector: "vector",
-          UVector: "uvector",
-          Template: "brace",
-        };
-        const items: RacketAstNode[] = [];
-        for (const ch of node.children) {
-          pushConverted(ch, items);
-        }
-        return { kind: kindMap[node.kind], value: items, ...lc };
-      }
-      case "Quote": {
-        const p = payloadOf(node);
-        return { kind: "quote", value: p ? convert(p) : null, ...lc };
-      }
-      case "LVal": {
-        const p = payloadOf(node);
-        if (p && p.kind === "LVal") {
-          recordDivergence("D-03", lc.line, lc.column);
-        }
-        if (p && p.kind === "Atom" && p.token?.kind === "atom") {
-          return { kind: "local", value: p.token.text.replace(/\\(.)/g, "$1"), ...lc };
-        }
-        return { kind: "local", value: p ? convert(p)?.value : "", ...lc };
-      }
-      case "GVal": {
-        const p = payloadOf(node);
-        if (p && p.kind === "Atom" && p.token?.kind === "atom") {
-          return { kind: "global", value: unescapeAtomText(p.token.text), ...lc };
-        }
-        return { kind: "global", value: p ? convert(p) : null, ...lc };
-      }
-      case "Segment": {
-        const p = payloadOf(node);
-        return { kind: "splice", value: p ? convert(p) : null, ...lc };
-      }
-      case "ReadMacro": {
-        const p = payloadOf(node);
-        const inner = p ? convert(p) : null;
-        if (node.prefix?.kind === "prefix" && node.prefix.prefix === "%%") {
-          recordDivergence("D-05", lc.line, lc.column);
-          return {
-            kind: "percent",
-            value: { kind: "percent", value: inner, line: lc.line, column: lc.column + 1 },
-            ...lc,
-          };
-        }
-        return { kind: "percent", value: inner, ...lc };
-      }
-      case "Typed": {
-        const hashTok = node.prefix;
-        const name = hashTok?.kind === "hashType" ? hashTok.typeName : "#";
-        let p = payloadOf(node);
-        // D-02 & #DECL #DECL collapsing (parser.rkt:209-232)
-        if (name.toUpperCase() === "#DECL") {
-          while (
-            p &&
-            p.kind === "Typed" &&
-            p.prefix?.kind === "hashType" &&
-            p.prefix.typeName.toUpperCase() === "#DECL"
-          ) {
-            p = payloadOf(p);
-          }
-          if (p && p.kind === "List") {
-            const listAst = convert(p);
-            return { kind: "decl", value: listAst?.value ?? [], ...lc };
-          }
-        }
-        if (name.toUpperCase() === "#FALSE" && p && p.kind === "List") {
-          const listAst = convert(p);
-          return { kind: "false", value: listAst?.value ?? [], ...lc };
-        }
-        if (p && (p.kind === "Template" || (/^#[A-Za-z]/.test(name) && startsTypedPayloadChar(p)))) {
-          return { kind: "typed", value: { type: name, payload: convert(p) }, ...lc };
-        }
-        // Fallback: parser.rkt emits atom for #NAME when not followed by { or literal
-        recordDivergence("D-02", lc.line, lc.column);
-        return { kind: "atom", value: name, ...lc };
-      }
-      default:
-        return null;
+      work.push({ node: ch, target });
     }
   };
 
-  const pushConverted = (ch: CstNode, out: RacketAstNode[]): void => {
-    if (ch.kind === "Typed" && ch.prefix?.kind === "hashType") {
-      const p = payloadOf(ch);
-      const name = ch.prefix.typeName;
-      const isSpecial =
-        name.toUpperCase() === "#DECL" ||
-        name.toUpperCase() === "#FALSE" ||
-        (p && (p.kind === "Template" || (/^#[A-Za-z]/.test(name) && startsTypedPayloadChar(p))));
-      const c = convert(ch);
-      if (c) out.push(c);
-      if (!isSpecial && p) {
-        pushConverted(p, out);
-      }
-    } else {
-      const c = convert(ch);
-      if (c) out.push(c);
-    }
-  };
+  scheduleList(doc.children, rootNodes);
 
-  const nodes: RacketAstNode[] = [];
-  for (const ch of doc.children) {
-    pushConverted(ch, nodes);
+  try {
+    while (work.length > 0) {
+      const item = work.pop()!;
+      const node = item.node;
+      const lc = lineCol1Based(starts, node.start);
+      const emit = (produced: RacketAstNode | null): void => {
+        if (item.onDone) {
+          item.onDone(produced);
+        } else if (produced) {
+          item.target.push(produced);
+        }
+      };
+
+      switch (node.kind) {
+        case "LangLine":
+          recordDivergence("D-06", lc.line, lc.column);
+          emit(null);
+          break;
+        case "Comment":
+          emit(null);
+          break;
+        case "String": {
+          const tok = node.token as StringToken;
+          emit({ kind: "string", value: unescapeString(tok.text), ...lc });
+          break;
+        }
+        case "Character": {
+          const raw = node.token?.text ?? "";
+          if (raw.startsWith('!"')) {
+            recordDivergence("D-01", lc.line, lc.column);
+          }
+          emit({ kind: "character", value: { char: raw.slice(2) }, ...lc });
+          break;
+        }
+        case "Number":
+          emit({ kind: "atom", value: node.token?.text ?? "", ...lc });
+          break;
+        case "Atom": {
+          const tok = node.token!;
+          if (tok.kind === "atom") {
+            emit({
+              kind: tok.escaped ? "escaped-atom" : "atom",
+              value: unescapeAtomText(tok.text),
+              ...lc,
+            });
+          } else {
+            emit({ kind: "atom", value: tok.text, ...lc });
+          }
+          break;
+        }
+        case "Form":
+        case "List":
+        case "Vector":
+        case "UVector":
+        case "Template": {
+          const kindMap: Record<string, string> = {
+            Form: "form",
+            List: "list",
+            Vector: "vector",
+            UVector: "uvector",
+            Template: "brace",
+          };
+          const items: RacketAstNode[] = [];
+          emit({ kind: kindMap[node.kind], value: items, ...lc });
+          scheduleList(node.children, items);
+          break;
+        }
+        case "Quote": {
+          const p = payloadOf(node);
+          const out: RacketAstNode = { kind: "quote", value: null, ...lc };
+          emit(out);
+          if (p) {
+            work.push({
+              node: p,
+              target: [],
+              onDone: (res) => {
+                out.value = res;
+              },
+            });
+          }
+          break;
+        }
+        case "LVal": {
+          const p = payloadOf(node);
+          const hasTrivia =
+            (node.triviaTokens && node.triviaTokens.length > 0) ||
+            node.children.some((c) => c.kind === "Comment");
+          if (hasTrivia || !p) {
+            throw new ProjectionAbort("empty local reference", lc.line, lc.column);
+          }
+          if (p.kind === "LVal" || (p.kind === "Number" && p.token?.text.startsWith("."))) {
+            recordDivergence("D-03", lc.line, lc.column);
+            const out: RacketAstNode = { kind: "local", value: "", ...lc };
+            emit(out);
+            work.push({
+              node: p,
+              target: [],
+              onDone: (res) => {
+                out.value = res?.value ?? "";
+              },
+            });
+          } else if (p.kind === "Atom" && p.token?.kind === "atom") {
+            emit({ kind: "local", value: unescapeAtomText(p.token.text), ...lc });
+          } else if (p.kind === "Number" && p.token) {
+            emit({ kind: "local", value: p.token.text, ...lc });
+          } else {
+            throw new ProjectionAbort("empty local reference", lc.line, lc.column);
+          }
+          break;
+        }
+        case "GVal": {
+          const p = payloadOf(node);
+          const hasTrivia =
+            (node.triviaTokens && node.triviaTokens.length > 0) ||
+            node.children.some((c) => c.kind === "Comment");
+          if (!hasTrivia && p && p.kind === "Atom" && p.token?.kind === "atom") {
+            emit({ kind: "global", value: unescapeAtomText(p.token.text), ...lc });
+          } else if (!hasTrivia && p && p.kind === "Number" && p.token) {
+            emit({ kind: "global", value: p.token.text, ...lc });
+          } else {
+            const out: RacketAstNode = { kind: "global", value: null, ...lc };
+            emit(out);
+            if (p) {
+              work.push({
+                node: p,
+                target: [],
+                onDone: (res) => {
+                  out.value = res;
+                },
+              });
+            }
+          }
+          break;
+        }
+        case "Segment": {
+          const p = payloadOf(node);
+          const out: RacketAstNode = { kind: "splice", value: null, ...lc };
+          emit(out);
+          if (p) {
+            work.push({
+              node: p,
+              target: [],
+              onDone: (res) => {
+                out.value = res;
+              },
+            });
+          }
+          break;
+        }
+        case "ReadMacro": {
+          const p = payloadOf(node);
+          const isDouble = node.prefix?.kind === "prefix" && node.prefix.prefix === "%%";
+          if (isDouble) {
+            recordDivergence("D-05", lc.line, lc.column);
+            const innerNode: RacketAstNode = {
+              kind: "percent",
+              value: null,
+              line: lc.line,
+              column: lc.column + 1,
+            };
+            emit({ kind: "percent", value: innerNode, ...lc });
+            if (p) {
+              work.push({
+                node: p,
+                target: [],
+                onDone: (res) => {
+                  innerNode.value = res;
+                },
+              });
+            }
+          } else {
+            const out: RacketAstNode = { kind: "percent", value: null, ...lc };
+            emit(out);
+            if (p) {
+              work.push({
+                node: p,
+                target: [],
+                onDone: (res) => {
+                  out.value = res;
+                },
+              });
+            }
+          }
+          break;
+        }
+        case "Typed": {
+          const hashTok = node.prefix;
+          const name = hashTok?.kind === "hashType" ? hashTok.typeName : "#";
+          let p = payloadOf(node);
+          if (name.toUpperCase() === "#DECL") {
+            while (
+              p &&
+              p.kind === "Typed" &&
+              p.prefix?.kind === "hashType" &&
+              p.prefix.typeName.toUpperCase() === "#DECL"
+            ) {
+              p = payloadOf(p);
+            }
+            if (p && p.kind === "List") {
+              const items: RacketAstNode[] = [];
+              emit({ kind: "decl", value: items, ...lc });
+              scheduleList(p.children, items);
+            } else {
+              throw new ProjectionAbort("#DECL requires a parenthesized payload", lc.line, lc.column);
+            }
+            break;
+          }
+          if (name.toUpperCase() === "#FALSE" && p && p.kind === "List") {
+            const items: RacketAstNode[] = [];
+            emit({ kind: "false", value: items, ...lc });
+            scheduleList(p.children, items);
+            break;
+          }
+          if (p && (p.kind === "Template" || (/^#[A-Za-z]/.test(name) && startsTypedPayloadChar(p)))) {
+            const typedVal: { type: string; payload: RacketAstNode | null } = {
+              type: name,
+              payload: null,
+            };
+            emit({ kind: "typed", value: typedVal, ...lc });
+            work.push({
+              node: p,
+              target: [],
+              onDone: (res) => {
+                typedVal.payload = res;
+              },
+            });
+            break;
+          }
+          recordDivergence("D-02", lc.line, lc.column);
+          emit({ kind: "atom", value: name, ...lc });
+          break;
+        }
+        default:
+          emit(null);
+          break;
+      }
+    }
+  } catch (err) {
+    if (err instanceof ProjectionAbort) {
+      return {
+        ok: false,
+        nodes: [],
+        divergences: [...divergences],
+        divergenceSites,
+        error: { message: err.message, line: err.line, column: err.column },
+      };
+    }
+    throw err;
   }
 
-  return { ok: true, nodes, divergences: [...divergences], divergenceSites };
+  return { ok: true, nodes: rootNodes, divergences: [...divergences], divergenceSites };
 }

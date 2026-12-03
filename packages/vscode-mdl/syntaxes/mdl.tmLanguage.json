@@ -12,7 +12,7 @@
   ],
   "repository": {
     "lang-line": {
-      "match": "\\A#lang\\s+\\S+",
+      "match": "\\A#lang[ \\t]+\\S+",
       "name": "meta.lang-line.mdl"
     },
     "expression": {
@@ -322,6 +322,9 @@
     "form-head": {
       "patterns": [
         {
+          "include": "#number"
+        },
+        {
           "match": "(?<=<|!<)\\s*(DEFINE|DEFMAC)(?=$|[\\s\\0<>()\\[\\]{}\";,']|!\\]|!>)\\s+((?:\\\\.|[^\\s\\0<>()\\[\\]{}\";,'\\\\]|!(?![\\]>]))+)",
           "captures": {
             "1": {
@@ -464,15 +467,12 @@
               "name": "constant.character.escape.mdl"
             },
             {
-              "match": "(!-)((?:\\\\.|[^\\s\\0<>()\\[\\]{}\";,'\\\\]|!(?![\\]>]))*)",
-              "captures": {
-                "1": {
-                  "name": "punctuation.separator.oblist.mdl"
-                },
-                "2": {
-                  "name": "entity.name.namespace.mdl"
-                }
-              }
+              "match": "!-",
+              "name": "punctuation.separator.oblist.mdl"
+            },
+            {
+              "match": "(?<=!-)(?:\\\\.|(?!!-)[^\\s\\0<>()\\[\\]{}\";,'])+",
+              "name": "entity.name.namespace.mdl"
             }
           ]
         }

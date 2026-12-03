@@ -35,12 +35,13 @@ Every known divergence is also recorded in
   else becomes an `atom` starting with `#`. Our lexer/parser follows the
   manual (`hashType` + payload); `toRacketAst` emulates `parser.rkt` for
   differential comparison.
-- **D-03 (`..X` nested LVAL)**: Manual §4.3.2 / §7.7.1 defines `.` as LVAL.
-  In `mdl/parser.rkt` lines 166–171, a literal second `.` (`..X`) raises a
-  reader error (`..name: LVAL argument must be an ATOM, not a compound form`),
-  and `mdl-racket` tracks this as issue #134. Our parser parses `..X` as
-  nested `LVal(LVal(Atom("X")))` per the manual; `toRacketAst` flags it as a
-  documented divergence.
+- **D-03 (`..X`, `..5`, `. X`, `.(X)` LVAL edge cases)**: Manual §4.3.2 / §7.7.1
+  defines `.` as LVAL. In `mdl/parser.rkt` lines 165–171, a literal second `.`
+  (`..X`, `..5`) raises a reader error (`..name: LVAL argument must be an ATOM, not a compound form`,
+  tracked as `mdl-racket` issue #134), and `. X` / `.(X)` raise `"empty local reference"`.
+  Our CST parser parses `..X` as nested `LVal` and `..5` as `LVal(Number(".5"))`
+  per the manual; `toRacketAst` flags `..X`/`..5` as `D-03` and rejects `. X`/`.(X)`
+  to match `parser.rkt` during differential comparison.
 - **D-04 (`!>` outside a segment and `!]` closing `[`)**: Manual §7.2.3
   uses `!]` to close `![` (optional `!`) and §7.7.1 uses `!>` to close
   `!<` (optional `!`). `mdl/parser.rkt` lines 124–129 allow `!>` only on a

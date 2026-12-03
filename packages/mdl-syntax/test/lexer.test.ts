@@ -133,7 +133,7 @@ describe("MDL Lexer (traceability)", () => {
     );
   });
 
-  it("ST-29/ST-33: lexes % %% and #lang mdl first line", () => {
+  it("ST-29/ST-33: lexes % %% and #lang mdl first line (not across newlines)", () => {
     const res = lex("#lang mdl\n%<+ 1 2> %%<SET A 1>");
     assert.strictEqual(res.tokens[0].kind, "langLine");
     assert.strictEqual(res.tokens[0].text, "#lang mdl");
@@ -142,5 +142,12 @@ describe("MDL Lexer (traceability)", () => {
       prefixes.map((p) => p.text),
       ["%", "%%"]
     );
+
+    const acrossNewline = lex("#lang\nmdl");
+    assert.notStrictEqual(acrossNewline.tokens[0].kind, "langLine");
+
+    const bareHash = lex("(#)");
+    const hashAtom = bareHash.tokens.find((t) => t.text === "#");
+    assert.strictEqual(hashAtom?.kind, "atom");
   });
 });

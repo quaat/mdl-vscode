@@ -72,11 +72,16 @@
 <DEFINE-FOO X>
 ;^^^^^^^^^^ entity.name.function.call.mdl
 
-A\!B FOO!-WORDS TOPLEVEL!- A!"B A.B A%B
+A\!B FOO!-WORDS TOPLEVEL!- B!-A!-OB A!"B" A.B A%B
 ;^^ constant.character.escape.mdl
 ;       ^^ punctuation.separator.oblist.mdl
 ;         ^^^^^ entity.name.namespace.mdl
 ;                       ^^ punctuation.separator.oblist.mdl
-;                          ^^^^ - constant.character.mdl
-;                               ^^^ - keyword.operator.lval.mdl
-;                                   ^^^ - keyword.other.read-macro.mdl
+;                           ^^ punctuation.separator.oblist.mdl
+;                              ^^ punctuation.separator.oblist.mdl
+;                                   ^^^^^ - constant.character.mdl
+;                                         ^^^ - keyword.operator.lval.mdl
+;                                             ^^^ - keyword.other.read-macro.mdl
+
+<1 .X>
+;^ constant.numeric.integer.decimal.mdl - entity.name.function.call.mdl

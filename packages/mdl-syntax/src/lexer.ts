@@ -105,7 +105,7 @@ export function lex(text: string, opts: LexOptions = {}): LexResult {
   const len = text.length;
   let pos = 0;
 
-  if (len >= 9 && /^#lang\s+mdl(?=$|\s)/.test(text)) {
+  if (len >= 9 && /^#lang[ \t]+mdl(?=$|[ \t\r\n])/.test(text)) {
     let end = 0;
     while (end < len && text[end] !== "\n" && text[end] !== "\r") {
       end += 1;
@@ -305,16 +305,33 @@ export function lex(text: string, opts: LexOptions = {}): LexResult {
 
     if (ch === "#") {
       const start = pos;
-      const { endPos, processed, escaped } = readAtomRun(text, pos + 1, diagnostics);
+      const { endPos, processed, escaped, unterminatedEscape } = readAtomRun(
+        text,
+        pos + 1,
+        diagnostics
+      );
       pos = endPos;
-      tokens.push({
-        kind: "hashType",
-        start,
-        end: pos,
-        text: text.slice(start, pos),
-        typeName: "#" + processed,
-        escaped,
-      });
+      if (processed === "" && !escaped) {
+        tokens.push({
+          kind: "atom",
+          start,
+          end: pos,
+          text: text.slice(start, pos),
+          escaped: false,
+          unterminatedEscape,
+          pname: "#",
+          trailers: [],
+        });
+      } else {
+        tokens.push({
+          kind: "hashType",
+          start,
+          end: pos,
+          text: text.slice(start, pos),
+          typeName: "#" + processed,
+          escaped,
+        });
+      }
       continue;
     }
 
