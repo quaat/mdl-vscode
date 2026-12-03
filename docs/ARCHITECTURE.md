@@ -40,12 +40,17 @@ architecture here (see [ADR-0001](adr/0001-monorepo-layout.md) and
 - **`packages/mdl-analysis`** (M2B): pure, editor-independent semantic analyzer
   consuming `mdl-syntax` and `mdl-registry` to produce certainty-tagged
   diagnostics, hover data, completion items, and signature help.
-- **`packages/mdl-lint`** (M2D): standalone CLI linter (`text`/`json`/`sarif`)
-  sharing the exact same `mdl-analysis` engine and validated JSON config schema.
-- **`packages/vscode-mdl`** (M1/M2C): thin VS Code adapter; contains no
-  independent diagnostic rules.
-- **`packages/mdl-language-server`** (Phase 3, planned): future LSP server
-  reusing `mdl-analysis`.
+- **`packages/mdl-workspace`** (M3B): pure TypeScript workspace layer
+  providing validated `mdl.project.json` configuration, static `FLOAD`
+  dependency resolution with canonical containment checks, multi-root isolation,
+  incremental invalidation, binding-candidate navigation, and semantic tokens.
+- **`packages/mdl-lint`** (M2D/M2.1): standalone CLI linter (`text`/`json`/`sarif`)
+  sharing `@mdl-tools/analysis` with `--strict` CI gating and bounded traversal.
+- **`packages/mdl-language-server`** (M3A/C/D): standalone stdio LSP server
+  using `vscode-languageserver` and `@mdl-tools/workspace`.
+- **`packages/vscode-mdl`** (M1/M3): thin VS Code client launching only its
+  bundled `dist/server.js` via `vscode-languageclient`, retaining client-side
+  TextMate highlighting, folding, indentation, commenting, and manual lookup.
 
 ## Resolving Lossless, Error-Tolerant, Non-Evaluating Parsing Without Duplicating Lexical Rules
 

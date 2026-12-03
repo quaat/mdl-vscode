@@ -42,12 +42,12 @@ try {
   );
   let out = "";
   try {
-    execFileSync(binPath, ["--format", "json", "sample.mdl"], {
+    execFileSync(binPath, ["--format", "json", "--fail-on", "warning", "sample.mdl"], {
       cwd: tmp,
       encoding: "utf8",
       shell: process.platform === "win32",
     });
-    throw new Error("Expected mdl-lint to exit 1 on <NTH>");
+    throw new Error("Expected mdl-lint to exit 1 on <NTH> with --fail-on warning");
   } catch (err) {
     if (err.status !== 1) throw err;
     out = err.stdout;

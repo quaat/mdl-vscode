@@ -1,13 +1,13 @@
 {
   "name": "@mdl-tools/analysis",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "MIT-0",
   "main": "./out/src/index.js",
   "types": "./out/src/index.d.ts",
   "dependencies": {
-    "@mdl-tools/registry": "0.2.0",
-    "@mdl-tools/syntax": "0.2.0"
+    "@mdl-tools/registry": "0.3.0",
+    "@mdl-tools/syntax": "0.3.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

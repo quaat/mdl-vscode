@@ -1,33 +1,65 @@
 # MDL Language Support for Visual Studio Code
 
-A maintainable Visual Studio Code extension and shared static-analysis
-foundation for the MDL programming language, targeting both historical MDL
-sources (`.mdl`, `.mud`, ITS archives) and modern `#lang mdl` development with
-[MDL-Racket](https://github.com/quaat/mdl-racket).
+A maintainable Visual Studio Code extension, Language Server (`mdl-language-server`), and shared static-analysis foundation for the MDL programming language, targeting both historical MDL sources (`.mdl`, `.mud`, ITS archives) and modern `#lang mdl` development with [MDL-Racket](https://github.com/quaat/mdl-racket).
 
 ## Verified Status
 
 - **M0 (Phase 0 Architecture & Conformance)**: `PASS` — [M0 Report](docs/evidence/M0/REPORT.md)
-- **M1 (Phase 1 Basic VS Code Extension & `mdl-syntax`)**: `PASS` (formally accepted; multi-OS CI & Restricted Mode verified) — [M1.1 Report](docs/evidence/M1.1/REPORT.md)
-- **M2 (Phase 2 Shared Language Intelligence & `mdl-lint`)**: `PASS` (`0.2.0` RC; multi-OS CI, Restricted Mode, & differential conformance verified) — [M2 Report](docs/evidence/M2/REPORT.md)
-- **Next Milestone**: **M3 (Phase 3 Language Server Protocol)** — `mdl-language-server` ([Development Plan](docs/DEVELOPMENT-PLAN.md)).
+- **M1 (Phase 1 Basic VS Code Extension & `mdl-syntax`)**: `PASS` (formally accepted) — [M1.1 Report](docs/evidence/M1.1/REPORT.md)
+- **M2 (Phase 2 Shared Language Intelligence & `mdl-lint`)**: `PASS` (`0.2.0` RC) — [M2 Report](docs/evidence/M2/REPORT.md)
+- **M2.1 (Semantic Stabilization)**: `PASS` (case-sensitive resolution, explicit `EvalContext`, registry v2, strict lint contract) — [M2.1 Report](docs/evidence/M2.1/REPORT.md)
+- **M3 (Phase 3 Workspace Intelligence & Language Server)**: `0.3.0` RC — [M3 Performance](docs/evidence/M3/PERFORMANCE.md) | [M3 Report](docs/evidence/M3/REPORT.md)
+- **Next Milestone**: **M4 (Conservative Formatter)** ([Development Plan](docs/DEVELOPMENT-PLAN.md)).
 
-## Supported and Unsupported Capabilities (`0.2.0`)
+## Supported and Unsupported Capabilities (`0.3.0`)
 
-- **Supported**: `.mdl`/`.mud` and `#lang mdl` detection; TextMate grammar
-  generated from a single lexical spec; bracket matching and auto-closing;
-  code folding (containers, strings, comments); on-type alignment indentation
-  (preserving multi-line strings); object-aware commenting (`Ctrl+/` / `Cmd+/`);
-  14 MDL snippets; offline manual lookup (`Appendix 8` index); full offline
-  operation without Racket; shared `@mdl-tools/registry` (275 subroutines, 63
-  types); `@mdl-tools/analysis` certainty-tagged diagnostics, hover, completion,
-  signature help, and document symbols; standalone `@mdl-tools/lint` CLI
-  (`text`, `json`, `sarif`).
-- **Unsupported in Phase 2**: LSP server & cross-file `FLOAD` workspace graph
-  (Phase 3), general code formatting beyond newline indentation (Phase 4), and
-  MDL code execution/REPL.
+- **Supported**:
+  - `.mdl`/`.mud` and `#lang mdl` detection, TextMate grammar generated from a single lexical spec, bracket matching, code folding, on-type indentation, object-aware commenting (`Ctrl+/` / `Cmd+/`), 14 snippets, offline Appendix 8 manual lookup, Restricted Mode (`untrustedWorkspaces: true`) & virtual workspaces.
+  - `@mdl-tools/registry` (schema v2: 275 subroutines, 63 predefined types, verification states, 50 curated primitives).
+  - `@mdl-tools/analysis` (case-sensitive semantic resolution, explicit `EvalContext`, conservative certainty-tagged diagnostics).
+  - `@mdl-tools/workspace` (multi-root isolation, `mdl.project.json`, static `FLOAD` resolution with canonical containment checks, incremental invalidation, binding-candidate navigation).
+  - `@mdl-tools/language-server` (`mdl-language-server --stdio`: `hover`, `completion` with prefix preservation, `signatureHelp`, `documentSymbol`, `workspace/symbol`, `definition`, `references`, `documentHighlight`, `semanticTokens/full`, `publishDiagnostics`).
+  - `@mdl-tools/lint` (`text`, `json`, `sarif` 2.1.0, `--strict`, `--max-file-size`, `--quiet`, `--allow-empty`).
+- **Unsupported in Phase 3**: general code formatting beyond newline indentation (Phase 4), automated rename refactoring, and MDL code execution/debugger/REPL.
 
-See [docs/LANGUAGE-SUPPORT.md](docs/LANGUAGE-SUPPORT.md) for known limitations.
+See [docs/LANGUAGE-SUPPORT.md](docs/LANGUAGE-SUPPORT.md) for known limitations of static MDL resolution.
+
+## Installation & Usage
+
+### VS Code Extension (`0.3.0`)
+```bash
+code --install-extension dist/mdl-language-0.3.0.vsix
+```
+
+### Standalone Language Server & Linter
+```bash
+# Install from packed tarballs or workspace
+npm install -g ./dist/mdl-tools-language-server-0.3.0.tgz ./dist/mdl-tools-lint-0.3.0.tgz
+
+# Run stdio LSP server (for Neovim, Emacs eglot/lsp-mode, Helix, etc.)
+mdl-language-server --stdio
+
+# Run standalone linter in CI
+mdl-lint --strict --format sarif path/to/project/
+```
+
+### Multi-File Project Example (`mdl.project.json`)
+```json
+{
+  "schemaVersion": 1,
+  "profile": "historical",
+  "sourceRoots": ["src"],
+  "entryPoints": ["src/main.mud"],
+  "pathMappings": {
+    "PRIM NBIN": "src/prim.mud"
+  }
+}
+```
+```mdl
+; src/main.mud
+<FLOAD "defs.mud">
+<DEFINE MAIN (X) #DECL ((X) FIX) <HELPER .X>>
+```
 
 ## Development & Reproduction
 
@@ -35,18 +67,16 @@ See [docs/LANGUAGE-SUPPORT.md](docs/LANGUAGE-SUPPORT.md) for known limitations.
 npm ci
 npm run fetch-corpora
 npm run build
-npm test
-npm run test:differential   # requires Racket + fetched corpora
-npm run test:integration    # runs VS Code 1.90.2 Electron tests
-npm run package             # builds dist/mdl-language-0.2.0.vsix
-npx mdl-lint --format text path/to/file.mdl
+MDL_CI_STRICT=1 npm test
+MDL_CI_STRICT=1 node scripts/measure-false-positives.mjs
+MDL_CI_STRICT=1 npm run test:differential   # requires Racket + fetched corpora
+npm run test:integration                    # runs VS Code 1.90.2 Electron tests
+npm run package                             # builds dist/mdl-language-0.3.0.vsix
 ```
 
 ## Documentation & Evidence
 
-- [Architecture](docs/ARCHITECTURE.md) & [ADRs](docs/adr/)
+- [Architecture](docs/ARCHITECTURE.md) & [ADRs](docs/adr/) (including [ADR-0011](docs/adr/0011-language-server-architecture.md) & [ADR-0012](docs/adr/0012-workspace-fload-and-binding-model.md))
 - [Conformance & Divergences](docs/CONFORMANCE.md) & [Syntax Traceability](docs/SYNTAX-TRACEABILITY.md)
-- [Security Model](docs/SECURITY.md)
-- [M1 Evidence Report](docs/evidence/M1/REPORT.md) & [M1.1 Report](docs/evidence/M1.1/REPORT.md)
-- [M2 Evidence Report](docs/evidence/M2/REPORT.md) & [M2 Independent Review](docs/evidence/M2/INDEPENDENT-REVIEW.md)
-- [Diagnostics Reference](docs/DIAGNOSTICS.md) & [Runtime Compatibility](docs/RUNTIME-COMPATIBILITY.md)
+- [Security Model](docs/SECURITY.md) & [Diagnostics Reference](docs/DIAGNOSTICS.md)
+- [M1.1 Report](docs/evidence/M1.1/REPORT.md), [M2 Report](docs/evidence/M2/REPORT.md), [M2.1 Report](docs/evidence/M2.1/REPORT.md), [M3 Report](docs/evidence/M3/REPORT.md)

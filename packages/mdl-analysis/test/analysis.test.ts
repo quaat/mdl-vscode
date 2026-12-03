@@ -68,6 +68,17 @@ describe("@mdl-tools/analysis (M2B / M2.1)", () => {
     // Case-sensitive OBLIST qualifiers and escapes
     const oblistCase = analyzeDocument("<DEFINE FOO (X!-ob X!-OB) #DECL ((X!-ob X!-OB) FIX) 1>");
     assert.strictEqual(oblistCase.diagnostics.some((d) => d.code === "MDL-SEM-002"), false);
+
+    // ROOT-qualified <NTH!-> checks arity, order-independent redefinition & APPLYTYPE, and COND predicate isConditional
+    const rootNth = analyzeDocument("<NTH!->");
+    assert.ok(rootNth.diagnostics.some((d) => d.code === "MDL-SEM-004"));
+
+    const orderIndep = analyzeDocument('<DEFINE FOO () <NTH 1> <"BAR" 1>> <DEFINE NTH (X) #DECL ((X) ANY) .X> <APPLYTYPE STRING ,NTH>');
+    assert.strictEqual(orderIndep.diagnostics.some((d) => d.code === "MDL-SEM-004"), false);
+    assert.strictEqual(orderIndep.diagnostics.some((d) => d.code === "MDL-SEM-005"), false);
+
+    const condFload = analyzeDocument('<COND (.X 1) (<FLOAD "b.mdl"> 2)>');
+    assert.strictEqual(condFload.documentIndex.floadCalls[0]?.isConditional, true);
   });
 
   it("conservative arity & applicability: rebound names, SEGMENT, APPLYTYPE/EVALTYPE", () => {

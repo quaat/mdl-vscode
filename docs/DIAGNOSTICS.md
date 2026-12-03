@@ -43,4 +43,6 @@ Unresolved atom names are **never** reported as errors due to dynamic binding.
 | --- | --- | --- | --- |
 | `MDL-DYN-001` | `info` | `proven` | Read-time evaluation (`%` / `%%`) not evaluated statically |
 | `MDL-DYN-002` | `warning` / `info` | `likely` / `proven` | Dynamic `READ-TABLE` / `PARSE-TABLE` customization or `LINK` aliasing |
+| `MDL-WSP-001` | `info` | `proven` | Workspace index is partial (file, byte, or symbol limit reached) |
+| `MDL-WSP-002` | `info` / `warning` | `proven` | Static `FLOAD` target is `missing`, `historical-unmapped` (`info`), or `external-blocked` (`warning`) |
 | `MDL-STY-001` | `off` (opt-in `info`) | `proven` | `DEFINE` function without an explicit `#DECL` declaration |

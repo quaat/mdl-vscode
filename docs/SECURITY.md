@@ -10,16 +10,24 @@ MDL itself has read-time evaluation (`%`, `%%`), mutable read tables
 
 ## Security Guarantees
 
-1. **Zero evaluation**: `packages/mdl-syntax` and `packages/vscode-mdl` never
-   evaluate MDL source code during highlighting, parsing, folding,
-   commenting, indentation, or manual lookup. `%`, `%%`, `READ-TABLE`,
-   `PARSE-TABLE`, `DEFMAC`, and `EXPAND` are treated strictly as static
-   syntax.
-2. **No dangerous Node/host APIs**: Shipped extension and syntax packages
-   never use `child_process`, `vm`, `eval`, `new Function`, `worker_threads`,
-   or network modules (`http`, `https`, `net`, `dgram`, `tls`, `dns`). This
-   is enforced by an automated security test scanning the bundled
-   `dist/extension.js`.
+1. **Zero evaluation**: `packages/mdl-syntax`, `packages/mdl-analysis`,
+   `packages/mdl-workspace`, `packages/mdl-lint`, `packages/mdl-language-server`,
+   and `packages/vscode-mdl` never evaluate MDL source code during
+   highlighting, parsing, indexing, `FLOAD` resolution, folding, commenting,
+   indentation, or manual lookup. `%`, `%%`, `READ-TABLE`, `PARSE-TABLE`,
+   `DEFMAC`, and `EXPAND` are treated strictly as static syntax.
+2. **No dangerous Node/host APIs**: All first-party source packages never
+   import or use `child_process`, `vm`, `eval`, `new Function`, `worker_threads`,
+   or network modules (`http`, `https`, `net`, `dgram`, `tls`, `dns`). The VS
+   Code client (`packages/vscode-mdl`) launches **only** its own bundled
+   `dist/server.js` via `vscode-languageclient` (never workspace-configured
+   executables). Automated security tests scan first-party sources and
+   bundled `dist/extension.js` + `dist/server.js`.
+3. **Safe `FLOAD` path containment**: `@mdl-tools/workspace` resolves static
+   `FLOAD` targets using `fs.realpathSync` canonical containment checks,
+   blocking `..` traversal, symlinks/junctions escaping workspace roots, and
+   network URIs (`external-blocked`). Unmapped ITS historical paths require
+   explicit `pathMappings` in `mdl.project.json`.
 3. **No network access in shipped code**: Manual lookup opens the user's
    configured documentation URL (`mdl.manual.baseUrl`) via VS Code's
    `vscode.env.openExternal`, using an offline bundled index

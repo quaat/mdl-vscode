@@ -1,3 +1,4 @@
+import * as path from "node:path";
 import {
   AnalysisConfig,
   DEFAULT_ANALYSIS_CONFIG,
@@ -73,13 +74,12 @@ function uriToKey(uriStr: string): { fsPath: string; isFile: boolean } {
   } catch {
     // Fall back to virtual key
   }
-  const safeName = uriStr.replace(/[^a-zA-Z0-9._-]/g, "_");
-  return { fsPath: `__virtual__/${safeName}`, isFile: false };
+  return { fsPath: `\0virtual:${encodeURIComponent(uriStr)}`, isFile: false };
 }
 
 function fsPathToUri(fsPath: string, originalUri?: string): string {
-  if (fsPath.startsWith("__virtual__/") && originalUri) {
-    return originalUri;
+  if (fsPath.startsWith("\0virtual:")) {
+    return originalUri ?? decodeURIComponent(fsPath.slice("\0virtual:".length));
   }
   return URI.file(fsPath).toString();
 }
@@ -211,27 +211,39 @@ export function startLanguageServer(): void {
     pendingDiagnostics.set(uri, timer);
   }
 
+  function reanalyzeOpenDocuments(): void {
+    for (const doc of documents.all()) {
+      const key = trackUri(doc.uri);
+      workspace.openOverlay(key, doc.getText(), doc.version);
+      publishDiagnosticsFor(doc);
+    }
+  }
+
+  function applyMdlSettings(cfg: Record<string, unknown>): void {
+    const analysisSection = cfg.analysis as Record<string, unknown> | undefined;
+    const diagSection = cfg.diagnostics as Record<string, unknown> | undefined;
+    const raw: Record<string, unknown> = {
+      profile: analysisSection?.profile ?? DEFAULT_ANALYSIS_CONFIG.profile,
+      rules: diagSection?.rules ?? {},
+      styleRules: diagSection?.styleRules ?? { "MDL-STY-001": "off" },
+    };
+    if (cfg.maxFileSize !== undefined) {
+      raw.maxFileSize = cfg.maxFileSize;
+    }
+    const validated = validateConfig(raw);
+    if (!validated.valid) {
+      connection.console.warn(`MDL configuration warning: ${validated.errors.join("; ")}`);
+    }
+    workspace.setEditorSettings(validated.config as AnalysisConfig);
+    reanalyzeOpenDocuments();
+  }
+
   async function refreshConfigFromClient(): Promise<void> {
     if (!hasConfigurationCapability) return;
     try {
       const cfg = (await connection.workspace.getConfiguration("mdl")) as Record<string, unknown> | null;
       if (!cfg || typeof cfg !== "object") return;
-      const analysisSection = cfg.analysis as Record<string, unknown> | undefined;
-      const diagSection = cfg.diagnostics as Record<string, unknown> | undefined;
-      const raw: Record<string, unknown> = {
-        profile: analysisSection?.profile ?? DEFAULT_ANALYSIS_CONFIG.profile,
-        rules: diagSection?.rules ?? {},
-        styleRules: diagSection?.styleRules ?? { "MDL-STY-001": "off" },
-      };
-      const validated = validateConfig(raw);
-      if (validated.valid) {
-        workspace.setEditorSettings(validated.config);
-      }
-      for (const doc of documents.all()) {
-        const key = trackUri(doc.uri);
-        workspace.openOverlay(key, doc.getText(), doc.version);
-        publishDiagnosticsFor(doc);
-      }
+      applyMdlSettings(cfg);
     } catch {
       // Ignore configuration fetch failures
     }
@@ -315,6 +327,7 @@ export function startLanguageServer(): void {
             workspace.indexRoot(fsPath);
           }
         }
+        reanalyzeOpenDocuments();
       });
     }
   });
@@ -322,35 +335,30 @@ export function startLanguageServer(): void {
   connection.onDidChangeConfiguration((change) => {
     const settings = change.settings as { mdl?: Record<string, unknown> } | undefined;
     if (settings?.mdl) {
-      const analysisSection = settings.mdl.analysis as Record<string, unknown> | undefined;
-      const diagSection = settings.mdl.diagnostics as Record<string, unknown> | undefined;
-      const validated = validateConfig({
-        profile: analysisSection?.profile ?? DEFAULT_ANALYSIS_CONFIG.profile,
-        rules: diagSection?.rules ?? {},
-        styleRules: diagSection?.styleRules ?? { "MDL-STY-001": "off" },
-      });
-      if (validated.valid) {
-        workspace.setEditorSettings(validated.config as AnalysisConfig);
-      }
-      for (const doc of documents.all()) {
-        const key = trackUri(doc.uri);
-        workspace.openOverlay(key, doc.getText(), doc.version);
-        publishDiagnosticsFor(doc);
-      }
+      applyMdlSettings(settings.mdl);
     } else {
       void refreshConfigFromClient();
     }
   });
 
   connection.onDidChangeWatchedFiles((params) => {
+    let changed = false;
     for (const ch of params.changes) {
       const { fsPath, isFile } = uriToKey(ch.uri);
       if (!isFile) continue;
-      if (ch.type === FileChangeType.Deleted) {
+      changed = true;
+      if (path.basename(fsPath) === "mdl.project.json") {
+        const dir = path.dirname(fsPath);
+        workspace.addRoot(dir);
+        workspace.indexRoot(dir);
+      } else if (ch.type === FileChangeType.Deleted) {
         workspace.removeFile(fsPath);
       } else {
         workspace.upsertDiskFile(fsPath);
       }
+    }
+    if (changed) {
+      reanalyzeOpenDocuments();
     }
   });
 

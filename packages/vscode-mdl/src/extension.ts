@@ -59,7 +59,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     documentSelector: [{ language: "mdl" }],
     synchronize: {
       configurationSection: "mdl",
-      fileEvents: vscode.workspace.createFileSystemWatcher("**/*.{mdl,mud}"),
+      fileEvents: [
+        vscode.workspace.createFileSystemWatcher("**/*.{mdl,mud}"),
+        vscode.workspace.createFileSystemWatcher("**/mdl.project.json"),
+      ],
     },
     errorHandler: {
       error: () => ({ action: ErrorAction.Continue }),

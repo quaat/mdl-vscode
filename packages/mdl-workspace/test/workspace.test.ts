@@ -74,6 +74,15 @@ describe("@mdl-tools/workspace (M3B)", () => {
     const symEdges = idx.getFloadEdges(path.join(ws, "sym.mud"));
     assert.strictEqual(symEdges[0].status, "external-blocked");
 
+    // In-workspace symlink pointing to another in-workspace file is still blocked
+    fs.symlinkSync(path.join(ws, "b.mud"), path.join(ws, "in-ws-link.mud"));
+    idx.openOverlay(path.join(ws, "in-ws-sym.mud"), '<FLOAD "in-ws-link.mud">\n', 1);
+    assert.strictEqual(idx.getFloadEdges(path.join(ws, "in-ws-sym.mud"))[0].status, "external-blocked");
+
+    // Virtual URIs never leak into file roots
+    idx.openOverlay("\0virtual:untitled:Untitled-1", "<HELPER 10>\n", 1);
+    assert.strictEqual(idx.findDefinitions("\0virtual:untitled:Untitled-1", 2).candidates.length, 0);
+
     // Cycle detection
     const edgeMap = new Map([
       [path.join(ws, "a.mud"), aEdges],

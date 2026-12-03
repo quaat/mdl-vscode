@@ -51,6 +51,9 @@ jobs:
       - name: Run unit, grammar, and corpus tests
         run: npm test
 
+      - name: Run strict corpus false-positive gate
+        run: node scripts/measure-false-positives.mjs
+
       - name: Run VS Code integration tests (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a npm run test:integration
@@ -59,8 +62,8 @@ jobs:
         if: runner.os != 'Linux'
         run: npm run test:integration
 
-      - name: Package VSIX
-        run: npm run package
+      - name: Package VSIX and smoke test standalone packages
+        run: npm run package && node scripts/smoke-lint-pkg.mjs && node scripts/smoke-lsp-pkg.mjs
 
       - name: Upload VSIX artifact
         if: matrix.upload-vsix

@@ -205,6 +205,8 @@ export function analyzeDocument(
   const floadCalls: FloadCall[] = [];
   const redefinedNames = new Set<string>();
   let hasTypeCustomization = false;
+  const deferredArityChecks: Array<{ headName: string; diag: AnalysisDiagnostic }> = [];
+  const deferredLitHeadChecks: AnalysisDiagnostic[] = [];
 
   const emptyIndex: DocumentIndex = {
     occurrences,
@@ -511,7 +513,7 @@ export function analyzeDocument(
           (head.kind === "Number" && head.token?.kind === "number" && head.token.subkind === "float")
         ) {
           if (!hasTypeCustomization) {
-            pushDiag({
+            deferredLitHeadChecks.push({
               code: "MDL-SEM-005",
               message: `Literal ${head.kind} is not an APPLICABLE object in FORM head (unless APPLYTYPE/EVALTYPE customized).`,
               start: head.start,
@@ -598,7 +600,7 @@ export function analyzeDocument(
 
           // Registry lookup for arity & mdl-racket compatibility (strictly case-sensitive)
           const subr = getSubroutine(headName, safeRegistry);
-          if (subr && headAtom.trailers.length === 0) {
+          if (subr && isRootOrUnqualified(headAtom)) {
             if (
               !redefinedNames.has(headName) &&
               !readerUncertain &&
@@ -606,13 +608,16 @@ export function analyzeDocument(
               !hasSegmentArg &&
               (args.length < subr.minArgs || (subr.maxArgs !== null && args.length > subr.maxArgs))
             ) {
-              pushDiag({
-                code: "MDL-SEM-004",
-                message: `${subr.name} expects ${subr.minArgs}${subr.maxArgs === null ? "+" : subr.maxArgs === subr.minArgs ? "" : `..${subr.maxArgs}`} arguments, got ${args.length} (assuming standard ${subr.name} binding).`,
-                start: head.start,
-                end: head.end,
-                severity: "warning",
-                certainty: "likely",
+              deferredArityChecks.push({
+                headName,
+                diag: {
+                  code: "MDL-SEM-004",
+                  message: `${subr.name} expects ${subr.minArgs}${subr.maxArgs === null ? "+" : subr.maxArgs === subr.minArgs ? "" : `..${subr.maxArgs}`} arguments, got ${args.length} (assuming standard ${subr.name} binding).`,
+                  start: head.start,
+                  end: head.end,
+                  severity: "warning",
+                  certainty: "likely",
+                },
               });
             }
             if (
@@ -847,7 +852,7 @@ export function analyzeDocument(
                     node: clauseElems[j],
                     ctx: "evaluated",
                     regionId,
-                    inConditional: j > 0 || Boolean(inConditional),
+                    inConditional: i > 0 || j > 0 || Boolean(inConditional),
                   });
                 }
               } else {
@@ -872,6 +877,18 @@ export function analyzeDocument(
 
     for (let i = node.children.length - 1; i >= 0; i--) {
       stack.push({ node: node.children[i], ctx, regionId, inConditional });
+    }
+  }
+
+  // Emit deferred order-independent checks
+  for (const item of deferredArityChecks) {
+    if (!redefinedNames.has(item.headName)) {
+      pushDiag(item.diag);
+    }
+  }
+  if (!hasTypeCustomization) {
+    for (const d of deferredLitHeadChecks) {
+      pushDiag(d);
     }
   }
 

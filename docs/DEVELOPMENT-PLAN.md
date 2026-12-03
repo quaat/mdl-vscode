@@ -67,11 +67,12 @@ npm run package        # produce dist/mdl-language-0.1.0.vsix
 - `mdl-lint` CLI sharing `packages/mdl-analysis` with zero duplicated rules in
   `packages/vscode-mdl`.
 
-### M3 — Phase 3: Language Server and Project-Aware Development (Planned)
-- `packages/mdl-language-server` (LSP) using `mdl-analysis`: document symbols,
-  workspace symbols, go-to-definition, find references, semantic tokens, and
-  statically resolvable `FLOAD` relationships.
-- Automated LSP protocol tests.
+### M2.1 & M3 — Semantic Stabilization, Workspace Intelligence, and Language Server (`0.3.0`)
+- **M2.1**: Case-sensitive semantic resolution (`@mdl-tools/registry` schema v2, `@mdl-tools/analysis`), explicit `EvalContext`, conservative arity/applicability diagnostics, prototype-safe dictionary/config handling, strict `@mdl-tools/lint` CI/CD contract, and fail-closed false-positive gating.
+- **M3 (`@mdl-tools/workspace`, `@mdl-tools/language-server`, `quaat.mdl-language@0.3.0`)**:
+  - `packages/mdl-workspace`: validated `mdl.project.json`, static `FLOAD` path resolution with canonical symlink/junction containment checks, multi-root isolation, incremental invalidation, binding-candidate navigation, and semantic tokens.
+  - `packages/mdl-language-server`: standalone stdio LSP server (`utf-16`, `hover`, `completion`, `signatureHelp`, `documentSymbol`, `workspace/symbol`, `definition`, `references`, `documentHighlight`, `semanticTokens/full`, `publishDiagnostics`), verified via direct stdio JSON-RPC tests and offline tarball smoke test.
+  - `packages/vscode-mdl`: migrated to `vscode-languageclient` launching only bundled `dist/server.js`, retaining client-side TextMate, folding, indentation, commenting, and manual lookup with Restricted Mode support.
 
 ### M4 — Conservative Formatter (Planned)
 - Formatting gated on automated proof that comments, reader semantics, string

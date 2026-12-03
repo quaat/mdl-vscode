@@ -24,6 +24,12 @@ describe("vscode-mdl Unit, Snippets, Manual Index, and Security Tests", () => {
     const gvalDefine = resolveManualTargets(",define!-WORDS", index);
     assert.strictEqual(gvalDefine.key, "DEFINE");
     assert.ok(gvalDefine.primary.length >= 1);
+
+    // Prototype-property atom names must not throw or match Object.prototype
+    for (const proto of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+      const res = resolveManualTargets(proto, index);
+      assert.deepStrictEqual(res, { primary: [], secondary: [] });
+    }
   });
 
   it("validates every anchor in manual-index.json against pinned mdl_docs headings", function () {

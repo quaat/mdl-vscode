@@ -186,7 +186,13 @@ function tokenAt(tokens: Token[], offset: number): Token | undefined {
 }
 
 function normalizePath(p: string): string {
-  return path.resolve(p);
+  if (p.startsWith("\0virtual:")) return p;
+  const resolved = path.resolve(p);
+  try {
+    return fs.realpathSync(resolved);
+  } catch {
+    return resolved;
+  }
 }
 
 export class WorkspaceIndex {
@@ -251,6 +257,7 @@ export class WorkspaceIndex {
   }
 
   private findRootForFile(filePath: string): RootEntry | undefined {
+    if (filePath.startsWith("\0virtual:")) return undefined;
     const norm = normalizePath(filePath);
     let best: RootEntry | undefined;
     for (const root of this.roots.values()) {

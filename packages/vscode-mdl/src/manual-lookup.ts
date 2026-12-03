@@ -38,12 +38,14 @@ export function validateManualBaseUrl(rawUrl: string): string | undefined {
  * 2. Stripped of leading prefixes (`. , ' ! %`) and `!-` trailers, case-sensitive
  * 3. Upper-cased stripped name
  */
+const hasOwn = Object.prototype.hasOwnProperty;
+
 export function resolveManualTargets(
   rawText: string,
   index: ManualIndex
 ): ResolvedManualTargets {
   const trimmed = rawText.trim();
-  if (trimmed.length > 0 && index.entries[trimmed]) {
+  if (trimmed.length > 0 && hasOwn.call(index.entries, trimmed)) {
     const e = index.entries[trimmed];
     return { key: trimmed, primary: e.primary, secondary: e.secondary };
   }
@@ -55,13 +57,13 @@ export function resolveManualTargets(
   }
   stripped = stripped.replace(/\\(.)/g, "$1");
 
-  if (stripped.length > 0 && index.entries[stripped]) {
+  if (stripped.length > 0 && hasOwn.call(index.entries, stripped)) {
     const e = index.entries[stripped];
     return { key: stripped, primary: e.primary, secondary: e.secondary };
   }
 
   const upper = stripped.toUpperCase();
-  if (upper.length > 0 && index.entries[upper]) {
+  if (upper.length > 0 && hasOwn.call(index.entries, upper)) {
     const e = index.entries[upper];
     return { key: upper, primary: e.primary, secondary: e.secondary };
   }

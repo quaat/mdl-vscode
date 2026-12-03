@@ -2,7 +2,7 @@
   "name": "mdl-language",
   "displayName": "MDL Language Support",
   "description": "Syntax, editing, and language intelligence for historical MDL and MDL-Racket",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "quaat",
   "license": "MIT-0",
   "repository": {
@@ -32,9 +32,9 @@
     "test:integration": "vscode-test && node test/run-restricted.mjs"
   },
   "dependencies": {
-    "@mdl-tools/analysis": "0.2.0",
-    "@mdl-tools/registry": "0.2.0",
-    "@mdl-tools/syntax": "0.2.0",
+    "@mdl-tools/analysis": "0.3.0",
+    "@mdl-tools/registry": "0.3.0",
+    "@mdl-tools/syntax": "0.3.0",
     "vscode-languageclient": "9.0.1",
     "vscode-uri": "3.0.8"
   },
@@ -42,8 +42,14 @@
     "languages": [
       {
         "id": "mdl",
-        "aliases": ["MDL", "mdl"],
-        "extensions": [".mdl", ".mud"],
+        "aliases": [
+          "MDL",
+          "mdl"
+        ],
+        "extensions": [
+          ".mdl",
+          ".mud"
+        ],
         "firstLine": "^#lang\\s+mdl(\\s|$)",
         "configuration": "./language-configuration.json"
       }
@@ -110,7 +116,10 @@
         },
         "mdl.indentation.style": {
           "type": "string",
-          "enum": ["align", "off"],
+          "enum": [
+            "align",
+            "off"
+          ],
           "default": "align",
           "description": "Indentation style on newline."
         },
@@ -127,7 +136,10 @@
         },
         "mdl.analysis.profile": {
           "type": "string",
-          "enum": ["historical", "mdl-racket"],
+          "enum": [
+            "historical",
+            "mdl-racket"
+          ],
           "default": "historical",
           "description": "Semantic and reader compatibility profile."
         },
@@ -138,7 +150,9 @@
         },
         "mdl.diagnostics.styleRules": {
           "type": "object",
-          "default": { "MDL-STY-001": "off" },
+          "default": {
+            "MDL-STY-001": "off"
+          },
           "description": "Per-rule style diagnostic severity overrides."
         }
       }

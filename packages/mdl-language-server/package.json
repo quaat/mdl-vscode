@@ -1,6 +1,6 @@
 {
   "name": "@mdl-tools/language-server",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "MIT-0",
   "description": "Standalone Language Server Protocol (LSP) server for historical MDL and MDL-Racket",
@@ -13,10 +13,10 @@
     "README.md"
   ],
   "devDependencies": {
-    "@mdl-tools/analysis": "0.2.0",
-    "@mdl-tools/registry": "0.2.0",
-    "@mdl-tools/syntax": "0.2.0",
-    "@mdl-tools/workspace": "0.2.0",
+    "@mdl-tools/analysis": "0.3.0",
+    "@mdl-tools/registry": "0.3.0",
+    "@mdl-tools/syntax": "0.3.0",
+    "@mdl-tools/workspace": "0.3.0",
     "vscode-languageserver": "9.0.1",
     "vscode-languageserver-textdocument": "1.0.12",
     "vscode-uri": "3.0.8"

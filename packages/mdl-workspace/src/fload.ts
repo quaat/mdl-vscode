@@ -164,6 +164,29 @@ export function resolveFloadEdge(
 
   for (const baseDir of baseDirs) {
     const candidate = path.resolve(baseDir, normalized);
+    // Reject symlinks on the candidate or its intermediate relative components before realpathSync
+    let candidateBlocked = false;
+    const relFromRoot = path.relative(canonicalRoot, candidate);
+    if (!relFromRoot.startsWith("..") && !path.isAbsolute(relFromRoot)) {
+      let cur = canonicalRoot;
+      for (const part of relFromRoot.split(path.sep)) {
+        if (!part || part === ".") continue;
+        cur = path.join(cur, part);
+        try {
+          if (fs.lstatSync(cur).isSymbolicLink()) {
+            candidateBlocked = true;
+            break;
+          }
+        } catch {
+          break;
+        }
+      }
+    }
+    if (candidateBlocked) {
+      anyBlocked = true;
+      continue;
+    }
+
     const canonical = canonicalizeWithinRoot(canonicalRoot, candidate);
     if (!canonical) {
       anyBlocked = true;

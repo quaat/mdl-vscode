@@ -235,6 +235,29 @@ describe("@mdl-tools/language-server stdio LSP protocol (M3A / M3C / M3D)", () =
     });
     assert.ok(Array.isArray(stillAlive));
 
+    // Partial-invalid configuration still applies valid rule overrides & maxFileSize
+    client.notify("workspace/didChangeConfiguration", {
+      settings: {
+        mdl: {
+          analysis: { profile: "historical" },
+          diagnostics: { rules: { "MDL-SEM-004": "off", "MDL-TYPO": "error" } },
+          maxFileSize: 2048,
+        },
+      },
+    });
+    const large3k = "<+ 1 2>\n".repeat(400); // > 2048 chars
+    client.notify("textDocument/didChange", {
+      textDocument: { uri: mainUri, version: 4 },
+      contentChanges: [{ text: large3k }],
+    });
+    const v4Diag = await client.waitForNotification(
+      (n) =>
+        n.method === "textDocument/publishDiagnostics" &&
+        (n.params as { uri: string; version?: number }).uri === mainUri &&
+        (n.params as { version?: number }).version === 4
+    );
+    assert.ok((v4Diag.params as { diagnostics: Array<{ code: string }> }).diagnostics.some((d) => d.code === "MDL-LIM-001"));
+
     // Clean shutdown + exit
     await client.request("shutdown", null);
     client.notify("exit", null);

@@ -30,6 +30,7 @@ const listOut = execFileSync(
 
 const required = [
   "extension/dist/extension.js",
+  "extension/dist/server.js",
   "extension/package.json",
   "extension/syntaxes/mdl.tmLanguage.json",
   "extension/language-configuration.json",
