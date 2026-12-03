@@ -1,0 +1,36 @@
+{
+  "name": "mdl-language",
+  "displayName": "MDL Language Support",
+  "description": "Syntax, editing, and language intelligence for historical MDL and MDL-Racket",
+  "version": "0.1.0",
+  "publisher": "quaat",
+  "license": "MIT-0",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "main": "./dist/extension.js",
+  "dependencies": {
+    "@mdl-tools/syntax": "0.1.0"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "mdl",
+        "aliases": ["MDL", "mdl"],
+        "extensions": [".mdl", ".mud"],
+        "firstLine": "^#lang\\s+mdl(\\s|$)"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "mdl",
+        "scopeName": "source.mdl",
+        "path": "./syntaxes/mdl.tmLanguage.json",
+        "tokenTypes": {
+          "constant.character.mdl": "string",
+          "constant.character.escape.mdl": "string"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,482 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "MDL",
+  "scopeName": "source.mdl",
+  "patterns": [
+    {
+      "include": "#lang-line"
+    },
+    {
+      "include": "#expression"
+    }
+  ],
+  "repository": {
+    "lang-line": {
+      "match": "\\A#lang\\s+\\S+",
+      "name": "meta.lang-line.mdl"
+    },
+    "expression": {
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#argument-modifier"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#character"
+        },
+        {
+          "include": "#uvector"
+        },
+        {
+          "include": "#segment"
+        },
+        {
+          "include": "#form"
+        },
+        {
+          "include": "#list"
+        },
+        {
+          "include": "#vector"
+        },
+        {
+          "include": "#template"
+        },
+        {
+          "include": "#number"
+        },
+        {
+          "include": "#hash-type"
+        },
+        {
+          "include": "#prefix"
+        },
+        {
+          "include": "#atom"
+        }
+      ]
+    },
+    "comment": {
+      "patterns": [
+        {
+          "begin": "(;)[ \\t]*((?:%%|['.,%]|!(?=[.,<])|#(?:\\\\.|[^\\s\\0<>()\\[\\]{}\";,'\\\\]|!(?![\\]>]))*[ \\t]*)*)[ \\t]*(\")",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.comment.mdl"
+            }
+          },
+          "end": "\"",
+          "name": "comment.block.documentation.mdl",
+          "patterns": [
+            {
+              "match": "\\\\.",
+              "name": "comment.block.documentation.mdl"
+            }
+          ]
+        },
+        {
+          "begin": "(;)[ \\t]*((?:%%|['.,%]|!(?=[.,<])|#(?:\\\\.|[^\\s\\0<>()\\[\\]{}\";,'\\\\]|!(?![\\]>]))*[ \\t]*)*)[ \\t]*(!?<)",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.comment.mdl"
+            }
+          },
+          "end": "!?>",
+          "name": "comment.block.mdl",
+          "patterns": [
+            {
+              "include": "#comment-inner"
+            }
+          ]
+        },
+        {
+          "begin": "(;)[ \\t]*((?:%%|['.,%]|!(?=[.,<])|#(?:\\\\.|[^\\s\\0<>()\\[\\]{}\";,'\\\\]|!(?![\\]>]))*[ \\t]*)*)[ \\t]*(\\()",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.comment.mdl"
+            }
+          },
+          "end": "\\)",
+          "name": "comment.block.mdl",
+          "patterns": [
+            {
+              "include": "#comment-inner"
+            }
+          ]
+        },
+        {
+          "begin": "(;)[ \\t]*((?:%%|['.,%]|!(?=[.,<])|#(?:\\\\.|[^\\s\\0<>()\\[\\]{}\";,'\\\\]|!(?![\\]>]))*[ \\t]*)*)[ \\t]*(!?\\[)",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.comment.mdl"
+            }
+          },
+          "end": "!?\\]",
+          "name": "comment.block.mdl",
+          "patterns": [
+            {
+              "include": "#comment-inner"
+            }
+          ]
+        },
+        {
+          "begin": "(;)[ \\t]*((?:%%|['.,%]|!(?=[.,<])|#(?:\\\\.|[^\\s\\0<>()\\[\\]{}\";,'\\\\]|!(?![\\]>]))*[ \\t]*)*)[ \\t]*(\\{)",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.comment.mdl"
+            }
+          },
+          "end": "\\}",
+          "name": "comment.block.mdl",
+          "patterns": [
+            {
+              "include": "#comment-inner"
+            }
+          ]
+        },
+        {
+          "match": "(;)[ \\t]*(?:%%|['.,%]|!(?=[.,<])|#(?:\\\\.|[^\\s\\0<>()\\[\\]{}\";,'\\\\]|!(?![\\]>]))*[ \\t]*)*[ \\t]*(?:!\\\\[\\s\\S]|!\"[\\s\\S]|(?:\\\\.|[^\\s\\0<>()\\[\\]{}\";,'\\\\]|!(?![\\]>]))+)",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.comment.mdl"
+            }
+          },
+          "name": "comment.block.mdl"
+        },
+        {
+          "match": ";",
+          "name": "punctuation.definition.comment.mdl"
+        }
+      ]
+    },
+    "comment-inner": {
+      "patterns": [
+        {
+          "include": "#comment-string"
+        },
+        {
+          "match": "!\\\\[\\s\\S]|!\"[\\s\\S]"
+        },
+        {
+          "match": "\\\\."
+        },
+        {
+          "include": "#comment-form"
+        },
+        {
+          "include": "#comment-list"
+        },
+        {
+          "include": "#comment-vector"
+        },
+        {
+          "include": "#comment-template"
+        }
+      ]
+    },
+    "comment-string": {
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "match": "\\\\."
+        }
+      ]
+    },
+    "comment-form": {
+      "begin": "<",
+      "end": "!?>",
+      "patterns": [
+        {
+          "include": "#comment-inner"
+        }
+      ]
+    },
+    "comment-list": {
+      "begin": "\\(",
+      "end": "\\)",
+      "patterns": [
+        {
+          "include": "#comment-inner"
+        }
+      ]
+    },
+    "comment-vector": {
+      "begin": "!\\[|\\[",
+      "end": "!?\\]",
+      "patterns": [
+        {
+          "include": "#comment-inner"
+        }
+      ]
+    },
+    "comment-template": {
+      "begin": "\\{",
+      "end": "\\}",
+      "patterns": [
+        {
+          "include": "#comment-inner"
+        }
+      ]
+    },
+    "argument-modifier": {
+      "match": "\"(?:AUX|OPTIONAL|OPT|ARGS|TUPLE|NAME|ACT|BIND|CALL|QUOTE|EXTRA|DECL|VALUE)\"",
+      "name": "storage.modifier.argument-list.mdl"
+    },
+    "string": {
+      "begin": "\"",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.mdl"
+        }
+      },
+      "end": "\"",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.mdl"
+        }
+      },
+      "name": "string.quoted.double.mdl",
+      "patterns": [
+        {
+          "match": "\\\\.",
+          "name": "constant.character.escape.mdl"
+        }
+      ]
+    },
+    "character": {
+      "match": "!(?:\\\\[\\s\\S]|\"[\\s\\S])",
+      "name": "constant.character.mdl"
+    },
+    "uvector": {
+      "begin": "!\\[",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.uvector.begin.mdl"
+        }
+      },
+      "end": "!?\\]",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.uvector.end.mdl"
+        }
+      },
+      "name": "meta.uvector.mdl",
+      "patterns": [
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "segment": {
+      "begin": "!<",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.segment.begin.mdl"
+        }
+      },
+      "end": "!?>",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.segment.end.mdl"
+        }
+      },
+      "name": "meta.segment.mdl",
+      "patterns": [
+        {
+          "include": "#form-head"
+        },
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "form": {
+      "begin": "<",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.form.begin.mdl"
+        }
+      },
+      "end": "!?>",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.form.end.mdl"
+        }
+      },
+      "name": "meta.form.mdl",
+      "patterns": [
+        {
+          "include": "#form-head"
+        },
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "form-head": {
+      "patterns": [
+        {
+          "match": "(?<=<|!<)\\s*(DEFINE|DEFMAC)(?=$|[\\s\\0<>()\\[\\]{}\";,']|!\\]|!>)\\s+((?:\\\\.|[^\\s\\0<>()\\[\\]{}\";,'\\\\]|!(?![\\]>]))+)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.mdl"
+            },
+            "2": {
+              "name": "entity.name.function.mdl"
+            }
+          }
+        },
+        {
+          "match": "(?<=<|!<)\\s*(DEFINE|DEFMAC|FUNCTION|COND|AND|OR|PROG|REPEAT|BIND|RETURN|AGAIN|GO|SET|SETG|QUOTE|GDECL|MANIFEST|BLOCK|ENDBLOCK|MAPF|MAPR|MAPRET|MAPLEAVE|UNWIND|NEWTYPE|PACKAGE|ENDPACKAGE|USE|ENTRY)(?=$|[\\s\\0<>()\\[\\]{}\";,']|!\\]|!>)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.mdl"
+            }
+          }
+        },
+        {
+          "match": "(?<=<|!<)\\s*((?:\\\\.|[^\\s\\0<>()\\[\\]{}\";,'\\\\!.,'%#;]|!(?![\\]>\"\\\\]))(?:\\\\.|[^\\s\\0<>()\\[\\]{}\";,'\\\\]|!(?![\\]>]))*)(?=$|[\\s\\0<>()\\[\\]{}\";,']|!\\]|!>)",
+          "captures": {
+            "1": {
+              "name": "entity.name.function.call.mdl"
+            }
+          }
+        }
+      ]
+    },
+    "list": {
+      "begin": "\\(",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.list.begin.mdl"
+        }
+      },
+      "end": "\\)",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.list.end.mdl"
+        }
+      },
+      "name": "meta.list.mdl",
+      "patterns": [
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "vector": {
+      "begin": "\\[",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.vector.begin.mdl"
+        }
+      },
+      "end": "\\]",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.vector.end.mdl"
+        }
+      },
+      "name": "meta.vector.mdl",
+      "patterns": [
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "template": {
+      "begin": "\\{",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.template.begin.mdl"
+        }
+      },
+      "end": "\\}",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.template.end.mdl"
+        }
+      },
+      "name": "meta.template.mdl",
+      "patterns": [
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "number": {
+      "patterns": [
+        {
+          "match": "(?<=^|[\\s\\0<>()\\[\\]{}\";,']|!\\[|!\\]|!>|['.,!%])(?:[+-]?[0-9]+\\.[0-9]+|\\.[0-9]+|\\.[0-9]+[Ee][+-]?[0-9]+|[+-]?[0-9]+(\\.[0-9]*)?[Ee][+-]?[0-9]+)(?=$|[\\s\\0<>()\\[\\]{}\";,']|!\\]|!>)",
+          "name": "constant.numeric.float.mdl"
+        },
+        {
+          "match": "(?<=^|[\\s\\0<>()\\[\\]{}\";,']|!\\[|!\\]|!>|['.,!%])(?:\\*[0-7]+\\*)(?=$|[\\s\\0<>()\\[\\]{}\";,']|!\\]|!>)",
+          "name": "constant.numeric.integer.octal.mdl"
+        },
+        {
+          "match": "(?<=^|[\\s\\0<>()\\[\\]{}\";,']|!\\[|!\\]|!>|['.,!%])(?:[+-]?[0-9]+|[+-]?[0-9]+\\.)(?=$|[\\s\\0<>()\\[\\]{}\";,']|!\\]|!>)",
+          "name": "constant.numeric.integer.decimal.mdl"
+        }
+      ]
+    },
+    "hash-type": {
+      "match": "#(?:\\\\.|[^\\s\\0<>()\\[\\]{}\";,'\\\\]|!(?![\\]>]))*",
+      "name": "storage.type.mdl"
+    },
+    "prefix": {
+      "patterns": [
+        {
+          "match": "'",
+          "name": "keyword.operator.quote.mdl"
+        },
+        {
+          "match": ",",
+          "name": "keyword.operator.gval.mdl"
+        },
+        {
+          "match": "\\.(?![0-9]+(?:[Ee][+-]?[0-9]+)?(?:$|[\\s\\0<>()\\[\\]{}\";,']|!\\]|!>))",
+          "name": "keyword.operator.lval.mdl"
+        },
+        {
+          "match": "!(?![\\[\\]>\\\\\"])",
+          "name": "keyword.operator.segment.mdl"
+        },
+        {
+          "match": "%%?",
+          "name": "keyword.other.read-macro.mdl"
+        }
+      ]
+    },
+    "atom": {
+      "match": "(?:\\\\.|[^\\s\\0<>()\\[\\]{}\";,'\\\\!.,'%#;]|!(?![\\]>\"\\\\]))(?:\\\\.|[^\\s\\0<>()\\[\\]{}\";,'\\\\]|!(?![\\]>]))*",
+      "captures": {
+        "0": {
+          "patterns": [
+            {
+              "match": "\\\\.",
+              "name": "constant.character.escape.mdl"
+            },
+            {
+              "match": "(!-)((?:\\\\.|[^\\s\\0<>()\\[\\]{}\";,'\\\\]|!(?![\\]>]))*)",
+              "captures": {
+                "1": {
+                  "name": "punctuation.separator.oblist.mdl"
+                },
+                "2": {
+                  "name": "entity.name.namespace.mdl"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

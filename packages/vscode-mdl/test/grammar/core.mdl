@@ -1,0 +1,82 @@
+; SYNTAX TEST "source.mdl" "MDL core syntax and traceability"
+
+; <DEFINE COMMENTED () 1>
+; <- punctuation.definition.comment.mdl
+;  ^^^^^^ comment.block.mdl
+
+; ; nested comment
+; <- punctuation.definition.comment.mdl
+;   ^^^^^^ comment.block.mdl
+
+;"doc with > and \" inside"
+; <- punctuation.definition.comment.mdl
+; ^^^^^^^^^^^^^^^^^^^^^^^^^ comment.block.documentation.mdl
+
+;<A "x>" !\>>
+; <- punctuation.definition.comment.mdl
+;^^^^^^^^^^^^ comment.block.mdl
+
+42 -7 10. *10* 1.5 .5 .5E1 10E-1
+;^ constant.numeric.integer.decimal.mdl
+;  ^^ constant.numeric.integer.decimal.mdl
+;     ^^^ constant.numeric.integer.decimal.mdl
+;         ^^^^ constant.numeric.integer.octal.mdl
+;              ^^^ constant.numeric.float.mdl
+;                  ^^ constant.numeric.float.mdl
+;                     ^^^^ constant.numeric.float.mdl
+;                          ^^^^^ constant.numeric.float.mdl
+
+"hello\nworld" "AUX" !\a !\( !"b
+;^^^^^^^^^^^^^ string.quoted.double.mdl
+;     ^^ constant.character.escape.mdl
+;              ^^^^^ storage.modifier.argument-list.mdl
+;                    ^^^ constant.character.mdl
+;                        ^^^ constant.character.mdl
+;                            ^^^ constant.character.mdl
+
+(1 2) [3 4] ![1 2!] <> {A B} #3 {4 1 7}
+;^^^^ meta.list.mdl
+;     ^^^^^ meta.vector.mdl
+;           ^^^^^^^ meta.uvector.mdl
+;                   ^^ meta.form.mdl
+;                      ^^^^^ meta.template.mdl
+;                            ^^ storage.type.mdl
+
+!<F .X!> !.Y !,Z 'Q ,G .L %<+ 1 2> %%<SET A 1>
+;^^^^^^^ meta.segment.mdl
+;        ^ keyword.operator.segment.mdl
+;         ^ keyword.operator.lval.mdl
+;            ^ keyword.operator.segment.mdl
+;             ^ keyword.operator.gval.mdl
+;                ^ keyword.operator.quote.mdl
+;                   ^ keyword.operator.gval.mdl
+;                      ^ keyword.operator.lval.mdl
+;                         ^ keyword.other.read-macro.mdl
+;                                  ^^ keyword.other.read-macro.mdl
+
+#FALSE () #DECL ((X) FIX) #LIST (1)
+;^^^^^ storage.type.mdl
+;         ^^^^^ storage.type.mdl
+;                         ^^^^^ storage.type.mdl
+
+<DEFINE FOO ("AUX" X) <COND (.X T)>>
+;^^^^^^ keyword.control.mdl
+;       ^^^ entity.name.function.mdl
+;            ^^^^^ storage.modifier.argument-list.mdl
+;                      ^^^^ keyword.control.mdl
+
+<DEFMAC BAR (X) <FORM + .X 1>>
+;^^^^^^ keyword.control.mdl
+;       ^^^ entity.name.function.mdl
+
+<DEFINE-FOO X>
+;^^^^^^^^^^ entity.name.function.call.mdl
+
+A\!B FOO!-WORDS TOPLEVEL!- A!"B A.B A%B
+;^^ constant.character.escape.mdl
+;       ^^ punctuation.separator.oblist.mdl
+;         ^^^^^ entity.name.namespace.mdl
+;                       ^^ punctuation.separator.oblist.mdl
+;                          ^^^^ - constant.character.mdl
+;                               ^^^ - keyword.operator.lval.mdl
+;                                   ^^^ - keyword.other.read-macro.mdl
