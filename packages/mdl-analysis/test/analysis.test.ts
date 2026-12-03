@@ -115,4 +115,46 @@ describe("@mdl-tools/analysis (M2B)", () => {
     assert.ok(sig.label.startsWith("+"));
     assert.strictEqual(sig.activeParameter, 0);
   });
+
+  it("review regressions: GDECL/MANIFEST, quoted default params, Typed/QUOTE dyn checks, ..1, PUT ,READ-TABLE, OBLIST trailers, .F completion", () => {
+    // #1: GDECL / MANIFEST type specs are not evaluated calls
+    const gdecl = analyzeDocument("<GDECL (X) <FIX>> <MANIFEST Y <ATOM>>");
+    assert.strictEqual(gdecl.diagnostics.length, 0);
+
+    // #2: Quoted parameters with default values ('A 1)
+    const qparam = analyzeDocument('<DEFINE FOO ("OPT" (\'A 1)) #DECL ((A) FIX) .A>');
+    assert.strictEqual(qparam.diagnostics.length, 0);
+
+    // #4: Typed and <QUOTE ...> still surface MDL-DYN-001 and MDL-CMP-002
+    const dynInDecl = analyzeDocument('#DECL ((X) %<FOO>) <QUOTE %<BAR>> <QUOTE !"a>', {
+      ...DEFAULT_ANALYSIS_CONFIG,
+      profile: "mdl-racket",
+    });
+    assert.strictEqual(dynInDecl.diagnostics.filter((d) => d.code === "MDL-DYN-001").length, 2);
+    assert.strictEqual(dynInDecl.diagnostics.filter((d) => d.code === "MDL-CMP-002").length, 1);
+
+    // #5: ..1 (D-03) and <PUT ,READ-TABLE ...>
+    const d03Num = analyzeDocument("..1 <PUT ,READ-TABLE 1 2>", {
+      ...DEFAULT_ANALYSIS_CONFIG,
+      profile: "mdl-racket",
+    });
+    assert.ok(d03Num.diagnostics.some((d) => d.code === "MDL-CMP-002"));
+    assert.strictEqual(d03Num.readerUncertain, true);
+    assert.ok(d03Num.diagnostics.some((d) => d.code === "MDL-DYN-002"));
+
+    // #6: OBLIST trailer isolation in params, special forms, and hover
+    const oblistParams = analyzeDocument("<DEFINE FOO (X!-OB1 X!-OB2) #DECL ((X!-OB1 X!-OB2) FIX) <QUOTE!-MYOB <NTH>>>");
+    assert.strictEqual(oblistParams.diagnostics.some((d) => d.code === "MDL-SEM-002"), false);
+    assert.ok(oblistParams.diagnostics.some((d) => d.code === "MDL-SEM-004"));
+    const hoverTxt = '<PUT!-MYOB 1 2>';
+    const hoverRes = analyzeDocument(hoverTxt);
+    assert.strictEqual(getHover(hoverRes, 2), undefined);
+
+    // #7: Completion after typing .X (on atom immediately after .)
+    const compSrc = "<DEFINE FOO (XY) #DECL ((XY) FIX) .X>";
+    const compRes = analyzeDocument(compSrc);
+    const comps = getCompletions(compRes, compSrc.indexOf(".X") + 2);
+    assert.ok(comps.some((c) => c.label === "XY" && c.kind === "variable"));
+    assert.strictEqual(comps.some((c) => c.label === "DEFINE"), false);
+  });
 });

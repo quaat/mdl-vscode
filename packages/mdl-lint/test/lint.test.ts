@@ -51,6 +51,16 @@ describe("@mdl-tools/lint CLI and Editor Parity (M2D)", () => {
     fs.writeFileSync(badCfg, '{"profile": "unknown"}', "utf8");
     const cfgRes = runCli(["--config", badCfg, realFile]);
     assert.strictEqual(cfgRes.exitCode, 2);
+
+    // Pre-read size check emits MDL-LIM-001 cleanly without OOM
+    const bigFile = path.join(tmpDir, "big.mdl");
+    fs.writeFileSync(bigFile, "<+ 1 2>\n".repeat(300), "utf8");
+    const smallCfg = path.join(tmpDir, "small-max.json");
+    fs.writeFileSync(smallCfg, JSON.stringify({ maxFileSize: 1024 }), "utf8");
+    const bigRes = runCli(["--config", smallCfg, "--format", "json", bigFile]);
+    assert.strictEqual(bigRes.exitCode, 0);
+    const bigReport = JSON.parse(bigRes.stdout) as LintReport;
+    assert.strictEqual(bigReport.results[0].diagnostics[0].code, "MDL-LIM-001");
   });
 
   it("editor/CLI parity: produces identical diagnostics, ranges, severities, and certainties as analyzeDocument", () => {

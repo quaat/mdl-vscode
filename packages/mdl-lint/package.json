@@ -1,6 +1,6 @@
 {
   "name": "@mdl-tools/lint",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "MIT-0",
   "description": "Standalone static linter for historical MDL and MDL-Racket",
@@ -12,10 +12,10 @@
     "LICENSE",
     "README.md"
   ],
-  "dependencies": {
-    "@mdl-tools/analysis": "0.1.0",
-    "@mdl-tools/registry": "0.1.0",
-    "@mdl-tools/syntax": "0.1.0"
+  "devDependencies": {
+    "@mdl-tools/analysis": "0.2.0",
+    "@mdl-tools/registry": "0.2.0",
+    "@mdl-tools/syntax": "0.2.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && node build.mjs",

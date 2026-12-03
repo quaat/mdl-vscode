@@ -39,20 +39,31 @@ function tokenAt(tokens: Token[], offset: number): Token | undefined {
   return undefined;
 }
 
+function findChildCovering(children: CstNode[], offset: number, inclusiveEnd = false): CstNode | undefined {
+  let lo = 0;
+  let hi = children.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const ch = children[mid];
+    if (offset < ch.start) {
+      hi = mid - 1;
+    } else if (inclusiveEnd ? offset > ch.end : offset >= ch.end) {
+      lo = mid + 1;
+    } else {
+      return ch;
+    }
+  }
+  return undefined;
+}
+
 function isInsideCommentOrString(analysis: AnalysisResult, offset: number): boolean {
   const tok = tokenAt(analysis.doc.tokens, offset);
   if (tok && tok.kind === "string") return true;
   let cur: CstNode = analysis.doc;
   while (true) {
-    let found: CstNode | undefined;
-    for (const ch of cur.children) {
-      if (offset >= ch.start && offset < ch.end) {
-        if (ch.kind === "Comment") return true;
-        found = ch;
-        break;
-      }
-    }
+    const found = findChildCovering(cur.children, offset, false);
     if (!found) return false;
+    if (found.kind === "Comment") return true;
     cur = found;
   }
 }
@@ -70,8 +81,12 @@ export function getHover(
 
   let lookupName: string | undefined;
   let typeLookup: string | undefined;
+  let allowRegistry = false;
   if (tok.kind === "atom") {
     lookupName = tok.pname;
+    allowRegistry =
+      tok.trailers.length === 0 ||
+      (tok.trailers.length === 1 && tok.trailers[0] === "");
   } else if (tok.kind === "hashType") {
     typeLookup = tok.typeName.slice(1);
   } else {
@@ -80,7 +95,7 @@ export function getHover(
 
   const lines: string[] = [];
   if (lookupName) {
-    const subr = getSubroutine(lookupName, registry);
+    const subr = allowRegistry ? getSubroutine(lookupName, registry) : undefined;
     if (subr) {
       lines.push(`\`\`\`mdl\n${subr.rawSignature}\n${subr.rawDecl}\n\`\`\``);
       lines.push(subr.summary);
@@ -89,7 +104,7 @@ export function getHover(
       );
       lines.push(`[Manual §${subr.manualRef.section}](${registry.manualBaseUrl}${subr.manualRef.url})`);
     }
-    const typeEntry = getType(lookupName, registry);
+    const typeEntry = allowRegistry ? getType(lookupName, registry) : undefined;
     if (typeEntry) {
       lines.push(typeEntry.summary);
       lines.push(
@@ -131,7 +146,13 @@ export function getCompletions(
     return [];
   }
 
-  const tok = tokenAt(analysis.doc.tokens, Math.max(0, offset - 1));
+  let tok = tokenAt(analysis.doc.tokens, Math.max(0, offset - 1));
+  if (tok && tok.kind === "atom" && tok.start > 0) {
+    const prev = tokenAt(analysis.doc.tokens, tok.start - 1);
+    if (prev && prev.kind === "prefix" && (prev.prefix === "." || prev.prefix === ",")) {
+      tok = prev;
+    }
+  }
   const container = innermostOpenContainerAt(analysis.doc, offset);
 
   // After `.`: local candidates
@@ -215,19 +236,13 @@ export function getSignatureHelp(
   if (analysis.doc.tooLarge) return undefined;
   if (isInsideCommentOrString(analysis, offset)) return undefined;
 
-  // Walk CST down to find innermost Form containing offset
+  // Walk CST down to find innermost Form containing offset (O(log N) binary search)
   let cur: CstNode = analysis.doc;
   let innermostForm: CstNode | undefined;
   while (true) {
-    let next: CstNode | undefined;
-    for (const ch of cur.children) {
-      if (offset >= ch.start && offset <= ch.end) {
-        if (ch.kind === "Form") innermostForm = ch;
-        next = ch;
-        break;
-      }
-    }
+    const next = findChildCovering(cur.children, offset, true);
     if (!next) break;
+    if (next.kind === "Form") innermostForm = next;
     cur = next;
   }
 

@@ -31,16 +31,21 @@ Accordingly, this project defines the shared linter and language-intelligence
 architecture here (see [ADR-0001](adr/0001-monorepo-layout.md) and
 [ADR-0002](adr/0002-shared-core-typescript.md)) for maintainer confirmation:
 
-- **`packages/mdl-syntax`** (Phase 1): zero-dependency TypeScript package
+- **`packages/mdl-syntax`** (M1): zero-dependency TypeScript package
   providing the canonical lexical specification, lossless lexer, iterative
   error-tolerant CST parser, `LineIndex` helpers, and Racket AST projection.
-- **`packages/mdl-analysis`** (Phase 2, planned): consumes `mdl-syntax` CSTs
-  and the machine-readable MDL manual/runtime registry to produce certainty-tagged
+- **`packages/mdl-registry`** (M2A): machine-readable registry of 275 Appendix 2
+  predefined subroutines and 63 Appendix 3 predefined types with manual links
+  and conservative `mdl-racket` runtime compatibility status.
+- **`packages/mdl-analysis`** (M2B): pure, editor-independent semantic analyzer
+  consuming `mdl-syntax` and `mdl-registry` to produce certainty-tagged
   diagnostics, hover data, completion items, and signature help.
-- **`mdl-lint` CLI** (Phase 2+, planned) and **`packages/mdl-language-server`**
-  (Phase 3, planned): thin consumers of `mdl-analysis`.
-- **`packages/vscode-mdl`**: thin VS Code adapter; contains no independent
-  diagnostic rules.
+- **`packages/mdl-lint`** (M2D): standalone CLI linter (`text`/`json`/`sarif`)
+  sharing the exact same `mdl-analysis` engine and validated JSON config schema.
+- **`packages/vscode-mdl`** (M1/M2C): thin VS Code adapter; contains no
+  independent diagnostic rules.
+- **`packages/mdl-language-server`** (Phase 3, planned): future LSP server
+  reusing `mdl-analysis`.
 
 ## Resolving Lossless, Error-Tolerant, Non-Evaluating Parsing Without Duplicating Lexical Rules
 

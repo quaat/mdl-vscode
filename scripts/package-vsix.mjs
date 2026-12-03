@@ -9,7 +9,8 @@ const pkgDir = path.join(ROOT, "packages", "vscode-mdl");
 const distDir = path.join(ROOT, "dist");
 fs.mkdirSync(distDir, { recursive: true });
 
-const outFile = path.join(distDir, "mdl-language-0.1.0.vsix");
+const pkg = JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8"));
+const outFile = path.join(distDir, `${pkg.name}-${pkg.version}.vsix`);
 const vsceBin = path.join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "vsce.cmd" : "vsce");
 
 execFileSync(vsceBin, ["package", "--no-dependencies", "-o", outFile], {

@@ -76,6 +76,19 @@ function resolveOverride(code: string, config: AnalysisConfig): RuleSeverity | u
   return undefined;
 }
 
+function isRootOrUnqualified(atom: AtomToken): boolean {
+  return (
+    atom.trailers.length === 0 ||
+    (atom.trailers.length === 1 && atom.trailers[0] === "")
+  );
+}
+
+function atomIdentityKey(atom: AtomToken): string {
+  return atom.trailers.length === 0
+    ? atom.pname
+    : `${atom.pname}!-${atom.trailers.join("!-")}`;
+}
+
 export function analyzeDocument(
   text: string,
   config: AnalysisConfig = DEFAULT_ANALYSIS_CONFIG,
@@ -153,7 +166,13 @@ export function analyzeDocument(
         paramAtom = atomInfo(item);
       } else if (item.kind === "List") {
         const elems = nonTriviaChildren(item);
-        if (elems.length > 0) paramAtom = atomInfo(elems[0]);
+        if (elems.length > 0) {
+          if (elems[0].kind === "Quote" && elems[0].children.length > 0) {
+            paramAtom = atomInfo(elems[0].children[0]);
+          } else {
+            paramAtom = atomInfo(elems[0]);
+          }
+        }
       } else if (item.kind === "Quote" && item.children.length > 0) {
         paramAtom = atomInfo(item.children[0]);
       }
@@ -170,17 +189,18 @@ export function analyzeDocument(
         }
         continue;
       }
-      if (seen.has(paramAtom.pname)) {
+      const paramKey = atomIdentityKey(paramAtom);
+      if (seen.has(paramKey)) {
         pushDiag({
           code: "MDL-SEM-002",
-          message: `Duplicate parameter '${paramAtom.pname}' in argument list.`,
+          message: `Duplicate parameter '${paramAtom.text}' in argument list.`,
           start: item.start,
           end: item.end,
           severity: "warning",
           certainty: "proven",
         });
       } else {
-        seen.add(paramAtom.pname);
+        seen.add(paramKey);
         params.push(paramAtom.pname);
       }
       symbols.push({
@@ -211,7 +231,12 @@ export function analyzeDocument(
           severity: "warning",
           certainty: "proven",
         });
-      } else if (node.kind === "LVal" && node.children.some((c) => c.kind === "LVal")) {
+      } else if (
+        node.kind === "LVal" &&
+        node.children.some(
+          (c) => c.kind === "LVal" || (c.kind === "Number" && c.token?.text.startsWith("."))
+        )
+      ) {
         pushDiag({
           code: "MDL-CMP-002",
           message: "Nested '..' LVAL raises a reader error in mdl/parser.rkt (D-03, issue #134).",
@@ -234,15 +259,14 @@ export function analyzeDocument(
       });
     }
 
-    if (node.kind === "Quote") {
+    if (node.kind === "Quote" || node.kind === "Typed") {
       for (let i = node.children.length - 1; i >= 0; i--) {
         stack.push({ node: node.children[i], quoted: true });
       }
       continue;
     }
 
-    if (node.kind === "Comment" || node.kind === "Typed") {
-      // Do not evaluate inside comments or #DECL/#type metadata
+    if (node.kind === "Comment") {
       continue;
     }
 
@@ -263,7 +287,7 @@ export function analyzeDocument(
             severity: "error",
             certainty: "proven",
           });
-        } else if (headAtom) {
+        } else if (headAtom && isRootOrUnqualified(headAtom)) {
           const upper = headAtom.pname.toUpperCase();
 
           // Detect reader customization
@@ -283,14 +307,18 @@ export function analyzeDocument(
                 certainty: "likely",
               });
             }
-          } else if (upper === "PUT" && args.length >= 1 && args[0].kind === "LVal") {
+          } else if (
+            upper === "PUT" &&
+            args.length >= 1 &&
+            (args[0].kind === "LVal" || args[0].kind === "GVal")
+          ) {
             const inner = nonTriviaChildren(args[0])[0];
             const innerAtom = inner ? atomInfo(inner) : undefined;
             if (innerAtom && READER_CUSTOMIZATION_ATOMS.has(innerAtom.pname.toUpperCase())) {
               readerUncertain = true;
               pushDiag({
                 code: "MDL-DYN-002",
-                message: `Dynamic PUT on .${innerAtom.pname} makes subsequent reader behavior uncertain.`,
+                message: `Dynamic PUT on ${args[0].kind === "GVal" ? "," : "."}${innerAtom.pname} makes subsequent reader behavior uncertain.`,
                 start: node.start,
                 end: node.end,
                 severity: "warning",
@@ -453,8 +481,11 @@ export function analyzeDocument(
             }
           }
 
-          if (upper === "QUOTE") {
-            // Do not semantically check inside <QUOTE ...>
+          if (upper === "QUOTE" || upper === "GDECL" || upper === "MANIFEST") {
+            // Visit children as quoted so MDL-DYN-001 / MDL-CMP-002 still fire without evaluating type specs
+            for (let i = node.children.length - 1; i >= 0; i--) {
+              stack.push({ node: node.children[i], quoted: true });
+            }
             continue;
           }
         }

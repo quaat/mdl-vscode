@@ -10,6 +10,7 @@ import {
   validateConfig,
 } from "@mdl-tools/analysis";
 import { loadRegistry } from "@mdl-tools/registry";
+import { DEFAULT_MAX_FILE_SIZE, HARD_MAX_FILE_SIZE } from "@mdl-tools/syntax";
 
 export type OutputFormat = "text" | "json" | "sarif";
 export type FailThreshold = "error" | "warning" | "info" | "none";
@@ -103,12 +104,24 @@ function collectFiles(
       const stack = [path.resolve(target)];
       while (stack.length > 0) {
         const dir = stack.pop()!;
-        const entries = fs.readdirSync(dir, { withFileTypes: true });
+        let entries: fs.Dirent[];
+        try {
+          entries = fs.readdirSync(dir, { withFileTypes: true });
+        } catch (err) {
+          errors.push(`Failed to read directory '${dir}': ${(err as Error).message}`);
+          continue;
+        }
         entries.sort((a, b) => a.name.localeCompare(b.name));
         for (const entry of entries) {
           if (entry.name === ".git" || entry.name === "node_modules") continue;
           const full = path.join(dir, entry.name);
-          const est = fs.lstatSync(full);
+          let est: fs.Stats;
+          try {
+            est = fs.lstatSync(full);
+          } catch (err) {
+            errors.push(`Failed to stat '${full}': ${(err as Error).message}`);
+            continue;
+          }
           if (est.isSymbolicLink()) continue;
           if (est.isDirectory()) {
             stack.push(full);
@@ -195,7 +208,7 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
         stderr: "",
       };
     } else if (arg === "--version" || arg === "-v") {
-      return { exitCode: 0, stdout: "0.1.0\n", stderr: "" };
+      return { exitCode: 0, stdout: "0.2.0\n", stderr: "" };
     } else if (arg === "--format" && i + 1 < argv.length) {
       const v = argv[++i];
       if (v !== "text" && v !== "json" && v !== "sarif") {
@@ -286,28 +299,64 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
   const results: FileLintResult[] = [];
   const summary = { files: collected.files.length, error: 0, warning: 0, info: 0 };
   let maxRank = 0;
+  const maxBytesLimit = Math.min(
+    config.maxFileSize ?? DEFAULT_MAX_FILE_SIZE,
+    HARD_MAX_FILE_SIZE
+  );
 
   for (const file of collected.files) {
-    const text = fs.readFileSync(file, "utf8");
-    const analysis = analyzeDocument(text, config, registry);
-    const diags: CliDiagnostic[] = analysis.diagnostics
-      .map((d) => {
-        const s = analysis.lineIndex.positionAt(d.start);
-        const e = analysis.lineIndex.positionAt(d.end);
-        summary[d.severity] += 1;
-        maxRank = Math.max(maxRank, SEVERITY_RANK[d.severity]);
-        return {
-          ...d,
-          line: s.line + 1,
-          column: s.character + 1,
-          endLine: e.line + 1,
-          endColumn: e.character + 1,
-        };
-      })
-      .sort((a, b) => a.start - b.start || a.end - b.end || a.code.localeCompare(b.code));
+    const relFile = path.relative(process.cwd(), file).replace(/\\/g, "/") || file;
+    let fileSize = 0;
+    try {
+      fileSize = fs.lstatSync(file).size;
+    } catch (err) {
+      return {
+        exitCode: 2,
+        stdout: "",
+        stderr: `Failed to stat '${file}': ${(err as Error).message}\n`,
+      };
+    }
+
+    let diags: CliDiagnostic[];
+    if (fileSize > maxBytesLimit) {
+      summary.warning += 1;
+      maxRank = Math.max(maxRank, SEVERITY_RANK.warning);
+      diags = [
+        {
+          code: "MDL-LIM-001",
+          message: `File size ${fileSize} bytes exceeds limit of ${maxBytesLimit}`,
+          start: 0,
+          end: 0,
+          severity: "warning",
+          certainty: "proven",
+          line: 1,
+          column: 1,
+          endLine: 1,
+          endColumn: 1,
+        },
+      ];
+    } else {
+      const text = fs.readFileSync(file, "utf8");
+      const analysis = analyzeDocument(text, config, registry);
+      diags = analysis.diagnostics
+        .map((d) => {
+          const s = analysis.lineIndex.positionAt(d.start);
+          const e = analysis.lineIndex.positionAt(d.end);
+          summary[d.severity] += 1;
+          maxRank = Math.max(maxRank, SEVERITY_RANK[d.severity]);
+          return {
+            ...d,
+            line: s.line + 1,
+            column: s.character + 1,
+            endLine: e.line + 1,
+            endColumn: e.character + 1,
+          };
+        })
+        .sort((a, b) => a.start - b.start || a.end - b.end || a.code.localeCompare(b.code));
+    }
 
     results.push({
-      file: path.relative(process.cwd(), file).replace(/\\/g, "/") || file,
+      file: relFile,
       diagnostics: diags,
     });
   }
@@ -323,7 +372,7 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
   if (format === "json") {
     stdout = JSON.stringify(report, null, 2) + "\n";
   } else if (format === "sarif") {
-    stdout = JSON.stringify(toSarif(report, "0.1.0"), null, 2) + "\n";
+    stdout = JSON.stringify(toSarif(report, "0.2.0"), null, 2) + "\n";
   } else {
     const lines: string[] = [];
     for (const r of results) {
