@@ -1,0 +1,43 @@
+name: Differential Conformance
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  differential:
+    runs-on: ubuntu-24.04
+    container:
+      image: racket/racket:8.10-bc@sha256:8c527e0cca4650a6bdd73f3f73fe203ede6317c82f3f3f33bc861cec981e8b2d
+    timeout-minutes: 15
+
+    steps:
+      - name: Install Git and CA certificates
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates
+
+      - name: Trust container workspace
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch pinned corpora
+        run: npm run fetch-corpora
+
+      - name: Build
+        run: npm run build
+
+      - name: Run differential conformance against mdl/parser.rkt
+        run: npm run test:differential
