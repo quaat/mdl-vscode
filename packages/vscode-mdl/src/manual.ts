@@ -2,7 +2,12 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { ParseCache } from "./cache";
-import { ManualIndex, ManualRef, resolveManualTargets } from "./manual-lookup";
+import {
+  ManualIndex,
+  ManualRef,
+  resolveManualTargets,
+  validateManualBaseUrl,
+} from "./manual-lookup";
 
 let cachedIndex: ManualIndex | undefined;
 
@@ -14,11 +19,18 @@ function loadManualIndex(extensionPath: string): ManualIndex {
   return cachedIndex;
 }
 
-function getBaseUrl(index: ManualIndex): string {
+function getBaseUrl(index: ManualIndex): string | undefined {
   const configured = vscode.workspace
     .getConfiguration("mdl")
     .get<string>("manual.baseUrl", index.baseUrl);
-  return configured.endsWith("/") ? configured : `${configured}/`;
+  const validated = validateManualBaseUrl(configured);
+  if (!validated) {
+    void vscode.window.showWarningMessage(
+      `Invalid mdl.manual.baseUrl (${configured}); only http:// and https:// URLs are allowed.`
+    );
+    return undefined;
+  }
+  return validated;
 }
 
 function tokenTextAtCursor(
@@ -50,6 +62,7 @@ export function registerManualCommands(
     vscode.commands.registerCommand("mdl.openManual", async () => {
       const index = loadManualIndex(context.extensionPath);
       const baseUrl = getBaseUrl(index);
+      if (!baseUrl) return;
       await vscode.env.openExternal(vscode.Uri.parse(baseUrl));
     })
   );
@@ -58,6 +71,7 @@ export function registerManualCommands(
     vscode.commands.registerCommand("mdl.lookUpInManual", async () => {
       const index = loadManualIndex(context.extensionPath);
       const baseUrl = getBaseUrl(index);
+      if (!baseUrl) return;
       const editor = vscode.window.activeTextEditor;
       if (!editor) {
         await vscode.env.openExternal(

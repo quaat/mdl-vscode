@@ -19,6 +19,19 @@ export interface ResolvedManualTargets {
   secondary: ManualRef[];
 }
 
+export function validateManualBaseUrl(rawUrl: string): string | undefined {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return undefined;
+    }
+    const normalized = parsed.toString();
+    return normalized.endsWith("/") ? normalized : `${normalized}/`;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Resolves a token or symbol name against the manual index:
  * 1. Exact text (e.g. `"AUX"`, `#DECL`, `!-`)

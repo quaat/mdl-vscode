@@ -46,14 +46,22 @@ export function computeOnTypeIndent(
   if (doc.tooLarge) return undefined;
   const lineStartOffset = lineIndex.offsetAt(line, 0);
 
-  // Never alter whitespace inside a string, character, or escape token
-  for (const tok of doc.tokens) {
-    if (tok.start < lineStartOffset && lineStartOffset < tok.end) {
+  // Never alter whitespace inside a string, character, or escape token (O(log N) binary search)
+  let lo = 0;
+  let hi = doc.tokens.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const tok = doc.tokens[mid];
+    if (lineStartOffset <= tok.start) {
+      hi = mid - 1;
+    } else if (lineStartOffset >= tok.end) {
+      lo = mid + 1;
+    } else {
       if (tok.kind === "string" || tok.kind === "character" || tok.kind === "atom") {
         return undefined;
       }
+      break;
     }
-    if (tok.start >= lineStartOffset) break;
   }
 
   const container = innermostOpenContainerAt(doc, lineStartOffset);

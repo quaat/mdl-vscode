@@ -156,7 +156,7 @@ export function toRacketAst(doc: DocumentNode, sourceText?: string): RacketProje
         const name = ch.prefix.typeName;
         const isSpecial =
           name.toUpperCase() === "#DECL" ||
-          name.toUpperCase() === "#FALSE" ||
+          (name.toUpperCase() === "#FALSE" && p?.kind === "List") ||
           (p && (p.kind === "Template" || (/^#[A-Za-z]/.test(name) && startsTypedPayloadChar(p))));
         if (!isSpecial && p) {
           work.push({ node: p, target });

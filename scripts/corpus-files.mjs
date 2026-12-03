@@ -58,10 +58,13 @@ export function collectCorpusFiles(rootDir) {
     }
   }
 
-  const mdlRacketBase = path.join(corporaDir, "mdl_racket");
-  for (const file of walk(mdlRacketBase)) {
-    if (file.toLowerCase().endsWith(".mdl")) {
-      candidates.push(file);
+  for (const dirName of ["mdl_racket", "mdl_websrv"]) {
+    const base = path.join(corporaDir, dirName);
+    for (const file of walk(base)) {
+      const lower = file.toLowerCase();
+      if (lower.endsWith(".mdl") || lower.endsWith(".mud")) {
+        candidates.push(file);
+      }
     }
   }
 

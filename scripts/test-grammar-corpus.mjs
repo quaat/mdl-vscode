@@ -51,6 +51,10 @@ async function main() {
 
   const files = collectCorpusFiles(ROOT);
   if (files.length === 0) {
+    if (process.env.MDL_CI_STRICT === "1") {
+      console.error("[grammar-corpus] FAIL (MDL_CI_STRICT=1): no corpus files found");
+      process.exit(1);
+    }
     console.log("[grammar-corpus] SKIPPED: no corpus files");
     return;
   }

@@ -24,6 +24,12 @@
       "commit": "f17e7b9a3458443a8cbfcb00e36e822cd0da6c41",
       "purpose": "MDL-Racket reader oracle and conformance coverage inventory",
       "license_note": "MIT-0"
+    },
+    "mdl_websrv": {
+      "url": "https://github.com/quaat/mdl-websrv.git",
+      "commit": "04f6299d1b98a6536e602b0de56d96f48125470c",
+      "purpose": "Modern MDL web server application corpus",
+      "license_note": "No license file in upstream repo; fetched into .cache/corpora only, never vendored"
     }
   }
 }

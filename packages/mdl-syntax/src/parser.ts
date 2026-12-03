@@ -1,4 +1,4 @@
-import { lex } from "./lexer";
+import { HARD_MAX_DIAGNOSTICS, lex } from "./lexer";
 import {
   CloseBracket,
   CloseToken,
@@ -87,9 +87,44 @@ function isStrictClose(openBracket: OpenBracket, closeBracket: CloseBracket): bo
   }
 }
 
+function hasCompatibleOpen(
+  openCounts: Record<OpenBracket, number>,
+  closeBracket: CloseBracket
+): boolean {
+  switch (closeBracket) {
+    case ">":
+    case "!>":
+      return openCounts["<"] > 0;
+    case ")":
+      return openCounts["("] > 0;
+    case "]":
+    case "!]":
+      return openCounts["["] > 0 || openCounts["!["] > 0;
+    case "}":
+      return openCounts["{"] > 0;
+  }
+}
+
 export function parse(text: string, opts: LexOptions = {}): DocumentNode {
   const lexRes = lex(text, opts);
   const diagnostics: MdlDiagnostic[] = [...lexRes.diagnostics];
+  let diagnosticsTruncated = lexRes.diagnosticsTruncated;
+
+  const emitDiagnostic = (d: MdlDiagnostic): void => {
+    if (diagnostics.length < HARD_MAX_DIAGNOSTICS) {
+      diagnostics.push(d);
+    } else if (!diagnosticsTruncated) {
+      diagnosticsTruncated = true;
+      diagnostics.push({
+        code: "MDL-LIM-001",
+        message: `Diagnostics truncated after ${HARD_MAX_DIAGNOSTICS} entries`,
+        start: d.start,
+        end: d.end,
+        severity: "warning",
+        certainty: "proven",
+      });
+    }
+  };
 
   const doc: DocumentNode = {
     kind: "Document",
@@ -99,6 +134,7 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
     tokens: lexRes.tokens,
     diagnostics,
     tooLarge: lexRes.tooLarge,
+    diagnosticsTruncated,
     hasReadTimeEvaluation: false,
   };
 
@@ -107,6 +143,13 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
   }
 
   const stack: StackFrame[] = [{ role: "document", node: doc }];
+  const openCounts: Record<OpenBracket, number> = {
+    "<": 0,
+    "(": 0,
+    "[": 0,
+    "{": 0,
+    "![": 0,
+  };
 
   const attachCompletedNode = (completed: CstNode): void => {
     while (stack.length > 1) {
@@ -135,7 +178,7 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
       const frame = stack.pop()!;
       frame.node.incomplete = true;
       frame.node.end = endPos;
-      diagnostics.push({
+      emitDiagnostic({
         code: "MDL-SYN-004",
         message: `${frame.node.kind} without an MDL object`,
         start: frame.node.start,
@@ -253,6 +296,7 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
           open: openTok,
           missingClose: false,
         };
+        openCounts[openTok.bracket] += 1;
         stack.push({ role: "container", node, expectedOpen: openTok.bracket });
         break;
       }
@@ -261,22 +305,24 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
         const closeTok: CloseToken = tok;
         flushIncompleteWrappers(closeTok.start);
 
-        // Find nearest matching container on the stack
+        // O(1) check before scanning stack
         let matchIdx = -1;
-        for (let i = stack.length - 1; i >= 1; i--) {
-          const frame = stack[i];
-          if (
-            frame.role === "container" &&
-            frame.expectedOpen &&
-            isMatchingClose(frame.expectedOpen, closeTok.bracket)
-          ) {
-            matchIdx = i;
-            break;
+        if (hasCompatibleOpen(openCounts, closeTok.bracket)) {
+          for (let i = stack.length - 1; i >= 1; i--) {
+            const frame = stack[i];
+            if (
+              frame.role === "container" &&
+              frame.expectedOpen &&
+              isMatchingClose(frame.expectedOpen, closeTok.bracket)
+            ) {
+              matchIdx = i;
+              break;
+            }
           }
         }
 
         if (matchIdx === -1) {
-          diagnostics.push({
+          emitDiagnostic({
             code: "MDL-SYN-003",
             message: `Unexpected closing delimiter '${closeTok.bracket}'`,
             start: closeTok.start,
@@ -297,10 +343,11 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
         // Close any inner unclosed containers as missingClose
         while (stack.length - 1 > matchIdx) {
           const unclosed = stack.pop()!;
+          if (unclosed.expectedOpen) openCounts[unclosed.expectedOpen] -= 1;
           unclosed.node.missingClose = true;
           unclosed.node.incomplete = true;
           unclosed.node.end = closeTok.start;
-          diagnostics.push({
+          emitDiagnostic({
             code: "MDL-SYN-002",
             message: `Unclosed '${unclosed.expectedOpen}'`,
             start: unclosed.node.start,
@@ -313,6 +360,7 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
 
         // Now close the matched container
         const matched = stack.pop()!;
+        if (matched.expectedOpen) openCounts[matched.expectedOpen] -= 1;
         matched.node.close = closeTok;
         matched.node.end = closeTok.end;
 
@@ -322,7 +370,7 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
           const isSegmentPayload =
             parentTop.role === "wrapper" && parentTop.node.kind === "Segment";
           if (!isSegmentPayload) {
-            diagnostics.push({
+            emitDiagnostic({
               code: "MDL-SYN-006",
               message: "'!>' used to close a non-segment FORM",
               start: closeTok.start,
@@ -332,7 +380,7 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
             });
           }
         } else if (matched.expectedOpen === "[" && closeTok.bracket === "!]") {
-          diagnostics.push({
+          emitDiagnostic({
             code: "MDL-SYN-007",
             message: "'!]' used to close a VECTOR '[' instead of '![ '",
             start: closeTok.start,
@@ -341,7 +389,7 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
             certainty: "proven",
           });
         } else if (matched.expectedOpen && !isStrictClose(matched.expectedOpen, closeTok.bracket)) {
-          diagnostics.push({
+          emitDiagnostic({
             code: "MDL-SYN-005",
             message: `Mismatched closing delimiter '${closeTok.bracket}' for '${matched.expectedOpen}'`,
             start: closeTok.start,
@@ -364,10 +412,11 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
       flushIncompleteWrappers(text.length);
     } else if (top.role === "container") {
       const unclosed = stack.pop()!;
+      if (unclosed.expectedOpen) openCounts[unclosed.expectedOpen] -= 1;
       unclosed.node.missingClose = true;
       unclosed.node.incomplete = true;
       unclosed.node.end = text.length;
-      diagnostics.push({
+      emitDiagnostic({
         code: "MDL-SYN-002",
         message: `Unclosed '${unclosed.expectedOpen}' at end of file`,
         start: unclosed.node.start,
@@ -381,5 +430,6 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
     }
   }
 
+  doc.diagnosticsTruncated = diagnosticsTruncated;
   return doc;
 }

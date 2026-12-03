@@ -49,29 +49,31 @@ describe("MDL VS Code Extension Integration Suite", () => {
     assert.ok(ranges && ranges.length >= 3);
   });
 
-  it("toggles object comments cleanly, supports undo, skips string comments, and refuses incomplete objects", async () => {
+  it("toggles object comments symmetrically (including strings), supports undo, and refuses incomplete objects", async () => {
     const doc = await vscode.workspace.openTextDocument({
       language: "mdl",
-      content: '<DEFINE FOO ()\n  1>\n;"doc"\n',
+      content: '<DEFINE FOO ()\n  1>\n"doc"\n',
     });
     const editor = await vscode.window.showTextDocument(doc);
     editor.selection = new vscode.Selection(0, 0, 0, 0);
 
     await vscode.commands.executeCommand("mdl.toggleObjectComment");
-    assert.strictEqual(doc.getText(), ';<DEFINE FOO ()\n  1>\n;"doc"\n');
+    assert.strictEqual(doc.getText(), ';<DEFINE FOO ()\n  1>\n"doc"\n');
 
     await vscode.commands.executeCommand("mdl.toggleObjectComment");
-    assert.strictEqual(doc.getText(), '<DEFINE FOO ()\n  1>\n;"doc"\n');
+    assert.strictEqual(doc.getText(), '<DEFINE FOO ()\n  1>\n"doc"\n');
 
     // Undo after commenting
     await vscode.commands.executeCommand("mdl.toggleObjectComment");
     await vscode.commands.executeCommand("undo");
-    assert.strictEqual(doc.getText(), '<DEFINE FOO ()\n  1>\n;"doc"\n');
+    assert.strictEqual(doc.getText(), '<DEFINE FOO ()\n  1>\n"doc"\n');
 
-    // String comment line should not toggle
+    // String object toggles symmetrically
     editor.selection = new vscode.Selection(2, 0, 2, 0);
     await vscode.commands.executeCommand("mdl.toggleObjectComment");
     assert.strictEqual(doc.getText(), '<DEFINE FOO ()\n  1>\n;"doc"\n');
+    await vscode.commands.executeCommand("mdl.toggleObjectComment");
+    assert.strictEqual(doc.getText(), '<DEFINE FOO ()\n  1>\n"doc"\n');
 
     // Incomplete object refusal
     const badDoc = await vscode.workspace.openTextDocument({

@@ -29,7 +29,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && node build.mjs",
     "test": "mocha out/test/*.test.js",
-    "test:integration": "vscode-test"
+    "test:integration": "vscode-test && node test/run-restricted.mjs"
   },
   "dependencies": {
     "@mdl-tools/syntax": "0.1.0"

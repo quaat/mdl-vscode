@@ -1,32 +1,42 @@
-# Proposal MDL-RACKET-0001: Shared Lexical Specification
+# Proposal MDL-RACKET-0001: Shared Lexical Conformance & Reader Alignment
 
-**Status: NOT SUBMITTED — requires maintainer review before proposing to `quaat/mdl-racket`.**
+**Target Repository**: `quaat/mdl-racket`
 
 ## Context
 
-`mdl-vscode` requires a lossless, error-tolerant, non-evaluating parser in
-TypeScript (`packages/mdl-syntax`), while `mdl-racket` maintains a strict,
-fail-closed Racket reader (`mdl/parser.rkt`). Both tools must agree on MDL
-token boundaries, delimiter sets, and number classification rules.
+`mdl-vscode` maintains a lossless, error-tolerant, non-evaluating parser in
+TypeScript (`packages/mdl-syntax`), while `mdl-racket` maintains the strict,
+fail-closed Racket reader (`mdl/parser.rkt`) and compiler classification rules
+(`mdl/compiler.rkt`). Differential testing across 108 historical/modern MDL
+files (`mit_zork`, `mdlzork`, `mdl_racket`, `mdl_websrv`) and 312 manual
+`reader-valid` code blocks currently achieves 0 undocumented mismatches.
 
-During Phase 1 differential testing (`scripts/differential.mjs`) against
-`mdl/parser.rkt` (`f17e7b9a3458443a8cbfcb00e36e822cd0da6c41`), 92 corpus
-files were compared (90 `agree`, 2 `racket-error-documented-divergence` for
-`..X` issue #134, 0 `MISMATCH`). Keeping this alignment durable as both
-repositories evolve motivates a shared machine-readable lexical contract.
+To keep reader alignment durable without coupling implementations or requiring
+identical regular expressions between TypeScript and Racket, we propose four
+prioritized steps:
 
-## Proposal
+## Priorities
 
-1. Export or consume a shared declarative JSON lexical specification
-   (structural delimiters, atom-terminating digraphs `!]` and `!>`, reader
-   prefixes, and number classification regexes) that both `mdl/parser.rkt` /
-   `mdl/compiler.rkt` and `packages/mdl-syntax/src/spec.ts` validate against.
-2. Optionally expose `mdl/parser.rkt`'s node kinds and AST JSON schema as a
-   stable CLI/library dump in `mdl-racket` (similar to
-   `conformance/racket/dump-ast.rkt`) so downstream differential tests do not
-   need to maintain a separate Racket wrapper.
-3. Investigate open lexical questions `OQ-01`..`OQ-04` (recorded in
-   `docs/CONFORMANCE.md`) in `mdl-racket` via pinned Confusion probes.
+1. **Focused historical reader probes for `OQ-01` through `OQ-04`** (highest priority):
+   Run pinned Confusion probes in `mdl-racket` to settle:
+   - `OQ-01`: `#` and `%` inside `ATOM` `PNAME`s (`A#B`, `A%B`).
+   - `OQ-02`: Leading `+` signs and exponents > 2 digits (`+5`, `1E100`, `1.0E+100`).
+   - `OQ-03`: `!>` / `!]` mismatches (`<A !>`, `[A !]`) in Confusion `READ`.
+   - `OQ-04`: Trailing `^C` / `ESC` bytes in historical ITS source files (`mit_zork/zork/*`).
+2. **Shared machine-readable lexical conformance corpus**:
+   Maintain a shared JSON/MDL fixture suite explicitly covering:
+   - Escaped `ATOM` names (`\` quoting, `A\!-B`, `DEAD\!!-WORDS`, `.\5`).
+   - `OBLIST` trailers (`A!-OB`, recursive `B!-A!-OB`, ROOT `TOPLEVEL!-`).
+   - Numeric classification (`FIX`, `N.`, `*N*`, `FLOAT`, `.5` vs `.5A`).
+   - Reader prefixes (`'`, `,`, `.`, `..`, `!`, `!\`, `!"`, `![`, `!<`, `%`, `%%`, `;`, `#DECL`, `#FALSE`, `#type`).
+3. **Stable, non-evaluating Racket AST inspection interface**:
+   Expose `mdl/parser.rkt`'s `parse-mdl` output (node kinds, values, 1-based
+   line/column) as a stable CLI/library JSON dump so downstream tools do not
+   need to maintain a separate wrapper.
+4. **Declarative lexical specification**:
+   Publish a declarative JSON summary of verified delimiters, digraphs (`!]` /
+   `!>`), and prefix rules, without requiring identical regex engines or
+   syntax between Racket and TypeScript.
 
 ## Non-goals
 

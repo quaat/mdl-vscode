@@ -1,14 +1,14 @@
 import { defineConfig } from "@vscode/test-cli";
 
+const commonLaunchArgs =
+  process.platform === "linux" && !process.env.DISPLAY && process.env.WAYLAND_DISPLAY
+    ? ["--ozone-platform=wayland", "--disable-gpu"]
+    : ["--disable-gpu"];
+
 export default defineConfig({
-  files: "out/test/integration/**/*.test.js",
+  label: "standard",
+  files: "out/test/integration/suite.test.js",
   version: "1.90.2",
-  mocha: {
-    ui: "bdd",
-    timeout: 20000,
-  },
-  launchArgs:
-    process.platform === "linux" && !process.env.DISPLAY && process.env.WAYLAND_DISPLAY
-      ? ["--ozone-platform=wayland", "--disable-gpu"]
-      : ["--disable-gpu"],
+  mocha: { ui: "bdd", timeout: 20000 },
+  launchArgs: commonLaunchArgs,
 });

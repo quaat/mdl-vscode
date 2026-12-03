@@ -3,8 +3,15 @@ import { LexOptions, LexResult, MdlDiagnostic, NumberSubkind, Token } from "./ty
 
 export const DEFAULT_MAX_FILE_SIZE = 4_194_304;
 export const DEFAULT_MAX_TOKENS = 2_000_000;
+export const HARD_MAX_FILE_SIZE = 8_388_608;
+export const HARD_MAX_TOKENS = 2_000_000;
+export const HARD_MAX_DIAGNOSTICS = 2_000;
 
 const LEADING_DOT_FLOAT_RE = /^[0-9]+([Ee][+-]?[0-9]+)?$/;
+
+function isAsciiDigit(ch: string): boolean {
+  return ch >= "0" && ch <= "9";
+}
 
 function classifyNumber(raw: string): NumberSubkind | undefined {
   if (NUMBER_REGEXES.fix.test(raw)) return "fix";
@@ -28,15 +35,15 @@ function splitPnameAndTrailers(processed: string): { pname: string; trailers: st
   }
   const pname = processed.slice(0, idx);
   const trailers: string[] = [];
-  let rest = processed.slice(idx + 2);
+  let cursor = idx + 2;
   while (true) {
-    const nextIdx = rest.indexOf("!-");
+    const nextIdx = processed.indexOf("!-", cursor);
     if (nextIdx === -1) {
-      trailers.push(rest);
+      trailers.push(processed.slice(cursor));
       break;
     }
-    trailers.push(rest.slice(0, nextIdx));
-    rest = rest.slice(nextIdx + 2);
+    trailers.push(processed.slice(cursor, nextIdx));
+    cursor = nextIdx + 2;
   }
   return { pname, trailers };
 }
@@ -44,11 +51,12 @@ function splitPnameAndTrailers(processed: string): { pname: string; trailers: st
 function readAtomRun(
   text: string,
   startPos: number,
-  diagnostics: MdlDiagnostic[]
+  emitDiagnostic: (d: MdlDiagnostic) => void
 ): { endPos: number; processed: string; escaped: boolean; unterminatedEscape: boolean } {
   let pos = startPos;
   const len = text.length;
-  let processed = "";
+  const parts: string[] = [];
+  let chunkStart = pos;
   let escaped = false;
   let unterminatedEscape = false;
 
@@ -59,11 +67,14 @@ function readAtomRun(
       break;
     }
     if (ch === "\\") {
+      if (pos > chunkStart) {
+        parts.push(text.slice(chunkStart, pos));
+      }
       escaped = true;
       pos += 1;
       if (pos >= len) {
         unterminatedEscape = true;
-        diagnostics.push({
+        emitDiagnostic({
           code: "MDL-SYN-008",
           message: "Unterminated backslash escape in ATOM",
           start: pos - 1,
@@ -71,23 +82,46 @@ function readAtomRun(
           severity: "error",
           certainty: "proven",
         });
+        chunkStart = pos;
         break;
       }
-      processed += text[pos];
+      parts.push(text[pos]);
       pos += 1;
+      chunkStart = pos;
     } else {
-      processed += ch;
       pos += 1;
     }
   }
+
+  if (pos > chunkStart) {
+    parts.push(text.slice(chunkStart, pos));
+  }
+  const processed = parts.length === 1 ? parts[0] : parts.join("");
 
   return { endPos: pos, processed, escaped, unterminatedEscape };
 }
 
 export function lex(text: string, opts: LexOptions = {}): LexResult {
-  const maxFileSize = opts.maxFileSize ?? DEFAULT_MAX_FILE_SIZE;
-  const maxTokens = opts.maxTokens ?? DEFAULT_MAX_TOKENS;
+  const maxFileSize = Math.min(opts.maxFileSize ?? DEFAULT_MAX_FILE_SIZE, HARD_MAX_FILE_SIZE);
+  const maxTokens = Math.min(opts.maxTokens ?? DEFAULT_MAX_TOKENS, HARD_MAX_TOKENS);
   const diagnostics: MdlDiagnostic[] = [];
+  let diagnosticsTruncated = false;
+
+  const emitDiagnostic = (d: MdlDiagnostic): void => {
+    if (diagnostics.length < HARD_MAX_DIAGNOSTICS) {
+      diagnostics.push(d);
+    } else if (!diagnosticsTruncated) {
+      diagnosticsTruncated = true;
+      diagnostics.push({
+        code: "MDL-LIM-001",
+        message: `Diagnostics truncated after ${HARD_MAX_DIAGNOSTICS} entries`,
+        start: d.start,
+        end: d.end,
+        severity: "warning",
+        certainty: "proven",
+      });
+    }
+  };
 
   if (text.length > maxFileSize) {
     diagnostics.push({
@@ -98,7 +132,7 @@ export function lex(text: string, opts: LexOptions = {}): LexResult {
       severity: "warning",
       certainty: "proven",
     });
-    return { tokens: [], tooLarge: true, diagnostics };
+    return { tokens: [], tooLarge: true, diagnosticsTruncated: false, diagnostics };
   }
 
   const tokens: Token[] = [];
@@ -121,7 +155,7 @@ export function lex(text: string, opts: LexOptions = {}): LexResult {
 
   while (pos < len) {
     if (tokens.length >= maxTokens) {
-      diagnostics.push({
+      emitDiagnostic({
         code: "MDL-LIM-001",
         message: `Token count reached limit of ${maxTokens}`,
         start: pos,
@@ -129,7 +163,7 @@ export function lex(text: string, opts: LexOptions = {}): LexResult {
         severity: "warning",
         certainty: "proven",
       });
-      return { tokens, tooLarge: true, diagnostics };
+      return { tokens, tooLarge: true, diagnosticsTruncated, diagnostics };
     }
 
     const ch = text[pos];
@@ -184,7 +218,7 @@ export function lex(text: string, opts: LexOptions = {}): LexResult {
       }
       const unterminated = !closed;
       if (unterminated) {
-        diagnostics.push({
+        emitDiagnostic({
           code: "MDL-SYN-001",
           message: "Unterminated string literal",
           start,
@@ -205,37 +239,41 @@ export function lex(text: string, opts: LexOptions = {}): LexResult {
 
     if (ch === ".") {
       const start = pos;
-      // Check if this is a leading-dot FLOAT literal: .digits[Ee[+-]?digits] followed by delimiter/!]/!>/EOF
-      let scan = pos + 1;
-      while (scan < len && !isDelimiterChar(text[scan])) {
-        if (
-          text[scan] === "!" &&
-          scan + 1 < len &&
-          (text[scan + 1] === "]" || text[scan + 1] === ">")
-        ) {
-          break;
+      // O(1) rejection unless immediately followed by an ASCII digit
+      if (pos + 1 < len && isAsciiDigit(text[pos + 1])) {
+        let scan = pos + 1;
+        while (scan < len && !isDelimiterChar(text[scan])) {
+          if (
+            text[scan] === "!" &&
+            scan + 1 < len &&
+            (text[scan + 1] === "]" || text[scan + 1] === ">")
+          ) {
+            break;
+          }
+          if (text[scan] === "\\") break;
+          scan += 1;
         }
-        if (text[scan] === "\\") break;
-        scan += 1;
+        const suffix = text.slice(pos + 1, scan);
+        const stoppedAtCleanDelim =
+          scan === len ||
+          isDelimiterChar(text[scan]) ||
+          (text[scan] === "!" &&
+            scan + 1 < len &&
+            (text[scan + 1] === "]" || text[scan + 1] === ">"));
+        if (stoppedAtCleanDelim && LEADING_DOT_FLOAT_RE.test(suffix)) {
+          pos = scan;
+          tokens.push({
+            kind: "number",
+            subkind: "float",
+            start,
+            end: pos,
+            text: text.slice(start, pos),
+          });
+          continue;
+        }
       }
-      const suffix = text.slice(pos + 1, scan);
-      const stoppedAtCleanDelim =
-        scan === len ||
-        isDelimiterChar(text[scan]) ||
-        (text[scan] === "!" && scan + 1 < len && (text[scan + 1] === "]" || text[scan + 1] === ">"));
-      if (stoppedAtCleanDelim && suffix.length > 0 && LEADING_DOT_FLOAT_RE.test(suffix)) {
-        pos = scan;
-        tokens.push({
-          kind: "number",
-          subkind: "float",
-          start,
-          end: pos,
-          text: text.slice(start, pos),
-        });
-      } else {
-        pos += 1;
-        tokens.push({ kind: "prefix", prefix: ".", start, end: pos, text: "." });
-      }
+      pos += 1;
+      tokens.push({ kind: "prefix", prefix: ".", start, end: pos, text: "." });
       continue;
     }
 
@@ -246,7 +284,7 @@ export function lex(text: string, opts: LexOptions = {}): LexResult {
         const legacy = next === '"';
         if (pos + 2 >= len) {
           pos = len;
-          diagnostics.push({
+          emitDiagnostic({
             code: "MDL-SYN-008",
             message: "Unterminated CHARACTER literal",
             start,
@@ -308,7 +346,7 @@ export function lex(text: string, opts: LexOptions = {}): LexResult {
       const { endPos, processed, escaped, unterminatedEscape } = readAtomRun(
         text,
         pos + 1,
-        diagnostics
+        emitDiagnostic
       );
       pos = endPos;
       if (processed === "" && !escaped) {
@@ -337,7 +375,11 @@ export function lex(text: string, opts: LexOptions = {}): LexResult {
 
     // Default: atom or number
     const start = pos;
-    const { endPos, processed, escaped, unterminatedEscape } = readAtomRun(text, pos, diagnostics);
+    const { endPos, processed, escaped, unterminatedEscape } = readAtomRun(
+      text,
+      pos,
+      emitDiagnostic
+    );
     pos = endPos;
     const raw = text.slice(start, pos);
 
@@ -368,5 +410,5 @@ export function lex(text: string, opts: LexOptions = {}): LexResult {
     });
   }
 
-  return { tokens, tooLarge: false, diagnostics };
+  return { tokens, tooLarge: false, diagnosticsTruncated, diagnostics };
 }

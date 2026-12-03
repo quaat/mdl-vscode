@@ -110,6 +110,7 @@ export interface LexOptions {
 export interface LexResult {
   tokens: Token[];
   tooLarge: boolean;
+  diagnosticsTruncated: boolean;
   diagnostics: MdlDiagnostic[];
 }
 
@@ -153,5 +154,6 @@ export interface DocumentNode extends CstNode {
   tokens: Token[];
   diagnostics: MdlDiagnostic[];
   tooLarge: boolean;
+  diagnosticsTruncated: boolean;
   hasReadTimeEvaluation: boolean;
 }

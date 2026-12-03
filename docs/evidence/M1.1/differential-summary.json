@@ -1,0 +1,468 @@
+{
+  "racketVersion": "Welcome to Racket v9.3 [cs].",
+  "corpora": {
+    "mdl_docs": "89707367b951ea79bedc71f51ab213886e0f62ce",
+    "mit_zork": "d94501340842e006791fce0757dc0043b8ec8916",
+    "mdlzork": "bdcd4a671b4707f7acad5a2e3aa3cc9f51bf19b3",
+    "mdl_racket": "f17e7b9a3458443a8cbfcb00e36e822cd0da6c41",
+    "mdl_websrv": "04f6299d1b98a6536e602b0de56d96f48125470c"
+  },
+  "totalCorpusFiles": 108,
+  "totalManualReaderValidBlocks": 312,
+  "manualClassificationCounts": {
+    "reader-valid": 312,
+    "reader-expected-error": 21,
+    "transcript": 129,
+    "partial-fragment": 26,
+    "prose-or-diagram": 268
+  },
+  "corpusCounts": {
+    "agree": 106,
+    "racket-error-we-diagnose": 0,
+    "racket-error-documented-divergence": 2,
+    "MISMATCH": 0
+  },
+  "manualBlockCounts": {
+    "agree": 291,
+    "racket-error-we-diagnose": 21,
+    "racket-error-documented-divergence": 0,
+    "MISMATCH": 0
+  },
+  "mismatches": [],
+  "files": [
+    {
+      "file": "mdl_racket/docs/evidence/M0/probes/arithmetic.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/docs/evidence/M0/probes/conditional.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/docs/evidence/M0/probes/empty-false.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/docs/evidence/M0/probes/false-or.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/docs/evidence/M0/probes/false-truth.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/docs/evidence/M0/probes/false-vs-nil.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/docs/evidence/M0/probes/local-global-binding.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/docs/evidence/M0/probes/nonlocal-return.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/docs/evidence/M0/probes/payload-false.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/docs/evidence/M0/probes/putrest-alias.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/docs/evidence/M0/probes/rest-put-alias.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/docs/evidence/M0/probes/type-uvector.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/tests/fixtures/basic.mdl",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/tests/fixtures/channel-gdecl.mdl",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/tests/fixtures/channel-mutate.mdl",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/tests/fixtures/channel-print.mdl",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/tests/fixtures/lang-error.mdl",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/tests/fixtures/lang-printing.mdl",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/tests/fixtures/printstring.mdl",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_racket/tests/fixtures/prog.mdl",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_websrv/src/app.mdl",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_websrv/src/hello_check.mdl",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_websrv/src/http.mdl",
+      "category": "agree"
+    },
+    {
+      "file": "mdl_websrv/src/server.mdl",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_771212/patched_confusion/77act1.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_771212/patched_confusion/77act2.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_771212/patched_confusion/77act3.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_771212/patched_confusion/77defs.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_771212/patched_confusion/77dung.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_771212/patched_confusion/77loadall.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_771212/patched_confusion/77makstr.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_771212/patched_confusion/77np.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_771212/patched_confusion/77patch.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_771212/patched_confusion/77rooms.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_771212/patched_confusion/78melee.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_771212/patched_confusion/81prim.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_771212/patched_confusion/81tell-repl.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_771212/patched_confusion/run.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/09tell-repl.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/78act1.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/78act2.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/78act3.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/78defs.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/78dung.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/78loadall.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/78makstr.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/78melee.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/78mrf-patch.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/78mrf.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/78mrr.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/78np.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/78patch.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/78rooms.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/81prim.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_780124/patched_confusion/run.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/act1.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/act2.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/act3.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/act4.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/b.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/defs.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/disp1.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/dung.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/impl.mud",
+      "category": "racket-error-documented-divergence",
+      "note": "Matched D-03 at line 427: mdl-reader: /home/thomas/project/quaat/mdl-vscode/.cache/corpora/mdlzork/mdlzork_791211/patched_confusion/impl.mud:427:52: ..name: LVAL argument must be an ATOM, not a compound form"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/loadall.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/makstr.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/melee.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/parser.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/prim.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/rooms.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/run.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/sr.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/syntax.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/tell-repl.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/typhak.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_791211/patched_confusion/util.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/act1.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/act2.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/act3.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/act4.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/b.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/defs.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/disp1.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/dung.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/impl.mud",
+      "category": "racket-error-documented-divergence",
+      "note": "Matched D-03 at line 427: mdl-reader: /home/thomas/project/quaat/mdl-vscode/.cache/corpora/mdlzork/mdlzork_810722/patched_confusion/impl.mud:427:52: ..name: LVAL argument must be an ATOM, not a compound form"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/loadall.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/makstr.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/melee.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/parser.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/prim.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/rooms.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/run.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/sr.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/syntax.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/tell-repl.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/typhak.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mdlzork/mdlzork_810722/patched_confusion/util.mud",
+      "category": "agree"
+    },
+    {
+      "file": "mit_zork/zork/act2.27",
+      "category": "agree"
+    },
+    {
+      "file": "mit_zork/zork/dung.56",
+      "category": "agree"
+    },
+    {
+      "file": "mit_zork/zork/lcf/act1.37",
+      "category": "agree"
+    },
+    {
+      "file": "mit_zork/zork/lcf/act1.38",
+      "category": "agree"
+    },
+    {
+      "file": "mit_zork/zork/lcf/act3.13",
+      "category": "agree"
+    },
+    {
+      "file": "mit_zork/zork/lcf/defs.63",
+      "category": "agree"
+    },
+    {
+      "file": "mit_zork/zork/lcf/makstr.7",
+      "category": "agree"
+    },
+    {
+      "file": "mit_zork/zork/lcf/np.92",
+      "category": "agree"
+    },
+    {
+      "file": "mit_zork/zork/lcf/np.93",
+      "category": "agree"
+    },
+    {
+      "file": "mit_zork/zork/lcf/rooms.98",
+      "category": "agree"
+    },
+    {
+      "file": "mit_zork/zork/lcf/rooms.99",
+      "category": "agree"
+    }
+  ]
+}

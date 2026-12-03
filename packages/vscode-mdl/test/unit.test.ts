@@ -2,7 +2,7 @@ import * as assert from "node:assert";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parse } from "@mdl-tools/syntax";
-import { ManualIndex, resolveManualTargets } from "../src/manual-lookup";
+import { ManualIndex, resolveManualTargets, validateManualBaseUrl } from "../src/manual-lookup";
 
 const PKG_ROOT = path.resolve(__dirname, "..", "..");
 const REPO_ROOT = path.resolve(PKG_ROOT, "..", "..");
@@ -29,6 +29,9 @@ describe("vscode-mdl Unit, Snippets, Manual Index, and Security Tests", () => {
   it("validates every anchor in manual-index.json against pinned mdl_docs headings", function () {
     const docsDir = path.join(REPO_ROOT, ".cache", "corpora", "mdl_docs", "docs");
     if (!fs.existsSync(docsDir)) {
+      if (process.env.MDL_CI_STRICT === "1") {
+        assert.fail("mdl_docs corpus is missing in MDL_CI_STRICT=1 mode");
+      }
       this.skip();
       return;
     }
@@ -133,5 +136,16 @@ describe("vscode-mdl Unit, Snippets, Manual Index, and Security Tests", () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(PKG_ROOT, "package.json"), "utf8"));
     assert.strictEqual(pkg.capabilities?.untrustedWorkspaces?.supported, true);
     assert.strictEqual(pkg.capabilities?.virtualWorkspaces, true);
+  });
+
+  it("validates documentation base URLs (allows http/https, rejects file/javascript/command)", () => {
+    assert.strictEqual(
+      validateManualBaseUrl("https://mdl-language.readthedocs.io/en/latest"),
+      "https://mdl-language.readthedocs.io/en/latest/"
+    );
+    assert.strictEqual(validateManualBaseUrl("file:///etc/passwd"), undefined);
+    assert.strictEqual(validateManualBaseUrl("javascript:alert(1)"), undefined);
+    assert.strictEqual(validateManualBaseUrl("command:workbench.action.terminal.new"), undefined);
+    assert.strictEqual(validateManualBaseUrl("not-a-url"), undefined);
   });
 });

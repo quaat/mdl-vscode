@@ -1,0 +1,4548 @@
+{
+  "total": 756,
+  "counts": {
+    "reader-valid": 312,
+    "reader-expected-error": 21,
+    "transcript": 129,
+    "partial-fragment": 26,
+    "prose-or-diagram": 268
+  },
+  "blocks": [
+    {
+      "id": "01-basic-introduction.md:17",
+      "file": "01-basic-introduction.md",
+      "startLine": 17,
+      "category": "transcript"
+    },
+    {
+      "id": "01-basic-introduction.md:77",
+      "file": "01-basic-introduction.md",
+      "startLine": 77,
+      "category": "transcript"
+    },
+    {
+      "id": "01-basic-introduction.md:116",
+      "file": "01-basic-introduction.md",
+      "startLine": 116,
+      "category": "transcript"
+    },
+    {
+      "id": "01-basic-introduction.md:139",
+      "file": "01-basic-introduction.md",
+      "startLine": 139,
+      "category": "transcript"
+    },
+    {
+      "id": "01-basic-introduction.md:152",
+      "file": "01-basic-introduction.md",
+      "startLine": 152,
+      "category": "transcript"
+    },
+    {
+      "id": "01-basic-introduction.md:160",
+      "file": "01-basic-introduction.md",
+      "startLine": 160,
+      "category": "transcript"
+    },
+    {
+      "id": "02-read-evaluate-print.md:66",
+      "file": "02-read-evaluate-print.md",
+      "startLine": 66,
+      "category": "transcript"
+    },
+    {
+      "id": "02-read-evaluate-print.md:88",
+      "file": "02-read-evaluate-print.md",
+      "startLine": 88,
+      "category": "transcript"
+    },
+    {
+      "id": "02-read-evaluate-print.md:99",
+      "file": "02-read-evaluate-print.md",
+      "startLine": 99,
+      "category": "transcript"
+    },
+    {
+      "id": "03-built-in-functions.md:22",
+      "file": "03-built-in-functions.md",
+      "startLine": 22,
+      "category": "reader-valid"
+    },
+    {
+      "id": "03-built-in-functions.md:72",
+      "file": "03-built-in-functions.md",
+      "startLine": 72,
+      "category": "transcript"
+    },
+    {
+      "id": "03-built-in-functions.md:83",
+      "file": "03-built-in-functions.md",
+      "startLine": 83,
+      "category": "transcript"
+    },
+    {
+      "id": "03-built-in-functions.md:89",
+      "file": "03-built-in-functions.md",
+      "startLine": 89,
+      "category": "transcript"
+    },
+    {
+      "id": "03-built-in-functions.md:129",
+      "file": "03-built-in-functions.md",
+      "startLine": 129,
+      "category": "transcript"
+    },
+    {
+      "id": "04-values-of-atoms.md:21",
+      "file": "04-values-of-atoms.md",
+      "startLine": 21,
+      "category": "reader-valid"
+    },
+    {
+      "id": "04-values-of-atoms.md:30",
+      "file": "04-values-of-atoms.md",
+      "startLine": 30,
+      "category": "transcript"
+    },
+    {
+      "id": "04-values-of-atoms.md:36",
+      "file": "04-values-of-atoms.md",
+      "startLine": 36,
+      "category": "transcript"
+    },
+    {
+      "id": "04-values-of-atoms.md:47",
+      "file": "04-values-of-atoms.md",
+      "startLine": 47,
+      "category": "reader-valid"
+    },
+    {
+      "id": "04-values-of-atoms.md:62",
+      "file": "04-values-of-atoms.md",
+      "startLine": 62,
+      "category": "reader-valid"
+    },
+    {
+      "id": "04-values-of-atoms.md:67",
+      "file": "04-values-of-atoms.md",
+      "startLine": 67,
+      "category": "transcript"
+    },
+    {
+      "id": "04-values-of-atoms.md:86",
+      "file": "04-values-of-atoms.md",
+      "startLine": 86,
+      "category": "reader-valid"
+    },
+    {
+      "id": "04-values-of-atoms.md:99",
+      "file": "04-values-of-atoms.md",
+      "startLine": 99,
+      "category": "reader-valid"
+    },
+    {
+      "id": "04-values-of-atoms.md:105",
+      "file": "04-values-of-atoms.md",
+      "startLine": 105,
+      "category": "transcript"
+    },
+    {
+      "id": "04-values-of-atoms.md:111",
+      "file": "04-values-of-atoms.md",
+      "startLine": 111,
+      "category": "transcript"
+    },
+    {
+      "id": "04-values-of-atoms.md:128",
+      "file": "04-values-of-atoms.md",
+      "startLine": 128,
+      "category": "reader-valid"
+    },
+    {
+      "id": "04-values-of-atoms.md:138",
+      "file": "04-values-of-atoms.md",
+      "startLine": 138,
+      "category": "transcript"
+    },
+    {
+      "id": "04-values-of-atoms.md:149",
+      "file": "04-values-of-atoms.md",
+      "startLine": 149,
+      "category": "reader-valid"
+    },
+    {
+      "id": "04-values-of-atoms.md:169",
+      "file": "04-values-of-atoms.md",
+      "startLine": 169,
+      "category": "transcript"
+    },
+    {
+      "id": "05-simple-functions.md:40",
+      "file": "05-simple-functions.md",
+      "startLine": 40,
+      "category": "reader-valid"
+    },
+    {
+      "id": "05-simple-functions.md:52",
+      "file": "05-simple-functions.md",
+      "startLine": 52,
+      "category": "reader-valid"
+    },
+    {
+      "id": "05-simple-functions.md:58",
+      "file": "05-simple-functions.md",
+      "startLine": 58,
+      "category": "reader-valid"
+    },
+    {
+      "id": "05-simple-functions.md:76",
+      "file": "05-simple-functions.md",
+      "startLine": 76,
+      "category": "reader-valid"
+    },
+    {
+      "id": "05-simple-functions.md:89",
+      "file": "05-simple-functions.md",
+      "startLine": 89,
+      "category": "transcript"
+    },
+    {
+      "id": "05-simple-functions.md:127",
+      "file": "05-simple-functions.md",
+      "startLine": 127,
+      "category": "transcript"
+    },
+    {
+      "id": "05-simple-functions.md:136",
+      "file": "05-simple-functions.md",
+      "startLine": 136,
+      "category": "transcript"
+    },
+    {
+      "id": "05-simple-functions.md:146",
+      "file": "05-simple-functions.md",
+      "startLine": 146,
+      "category": "transcript"
+    },
+    {
+      "id": "05-simple-functions.md:159",
+      "file": "05-simple-functions.md",
+      "startLine": 159,
+      "category": "transcript"
+    },
+    {
+      "id": "05-simple-functions.md:189",
+      "file": "05-simple-functions.md",
+      "startLine": 189,
+      "category": "transcript"
+    },
+    {
+      "id": "05-simple-functions.md:194",
+      "file": "05-simple-functions.md",
+      "startLine": 194,
+      "category": "transcript"
+    },
+    {
+      "id": "05-simple-functions.md:201",
+      "file": "05-simple-functions.md",
+      "startLine": 201,
+      "category": "transcript"
+    },
+    {
+      "id": "05-simple-functions.md:209",
+      "file": "05-simple-functions.md",
+      "startLine": 209,
+      "category": "transcript"
+    },
+    {
+      "id": "05-simple-functions.md:238",
+      "file": "05-simple-functions.md",
+      "startLine": 238,
+      "category": "transcript"
+    },
+    {
+      "id": "05-simple-functions.md:260",
+      "file": "05-simple-functions.md",
+      "startLine": 260,
+      "category": "transcript"
+    },
+    {
+      "id": "05-simple-functions.md:279",
+      "file": "05-simple-functions.md",
+      "startLine": 279,
+      "category": "transcript"
+    },
+    {
+      "id": "05-simple-functions.md:291",
+      "file": "05-simple-functions.md",
+      "startLine": 291,
+      "category": "transcript"
+    },
+    {
+      "id": "05-simple-functions.md:308",
+      "file": "05-simple-functions.md",
+      "startLine": 308,
+      "category": "transcript"
+    },
+    {
+      "id": "05-simple-functions.md:324",
+      "file": "05-simple-functions.md",
+      "startLine": 324,
+      "category": "transcript"
+    },
+    {
+      "id": "05-simple-functions.md:328",
+      "file": "05-simple-functions.md",
+      "startLine": 328,
+      "category": "transcript"
+    },
+    {
+      "id": "06-data-types.md:37",
+      "file": "06-data-types.md",
+      "startLine": 37,
+      "category": "reader-valid"
+    },
+    {
+      "id": "06-data-types.md:47",
+      "file": "06-data-types.md",
+      "startLine": 47,
+      "category": "reader-valid"
+    },
+    {
+      "id": "06-data-types.md:59",
+      "file": "06-data-types.md",
+      "startLine": 59,
+      "category": "transcript"
+    },
+    {
+      "id": "06-data-types.md:72",
+      "file": "06-data-types.md",
+      "startLine": 72,
+      "category": "reader-valid"
+    },
+    {
+      "id": "06-data-types.md:81",
+      "file": "06-data-types.md",
+      "startLine": 81,
+      "category": "transcript"
+    },
+    {
+      "id": "06-data-types.md:92",
+      "file": "06-data-types.md",
+      "startLine": 92,
+      "category": "reader-valid"
+    },
+    {
+      "id": "06-data-types.md:99",
+      "file": "06-data-types.md",
+      "startLine": 99,
+      "category": "transcript"
+    },
+    {
+      "id": "06-data-types.md:112",
+      "file": "06-data-types.md",
+      "startLine": 112,
+      "category": "reader-valid"
+    },
+    {
+      "id": "06-data-types.md:117",
+      "file": "06-data-types.md",
+      "startLine": 117,
+      "category": "transcript"
+    },
+    {
+      "id": "06-data-types.md:144",
+      "file": "06-data-types.md",
+      "startLine": 144,
+      "category": "reader-valid"
+    },
+    {
+      "id": "06-data-types.md:153",
+      "file": "06-data-types.md",
+      "startLine": 153,
+      "category": "reader-valid"
+    },
+    {
+      "id": "06-data-types.md:238",
+      "file": "06-data-types.md",
+      "startLine": 238,
+      "category": "reader-valid"
+    },
+    {
+      "id": "06-data-types.md:255",
+      "file": "06-data-types.md",
+      "startLine": 255,
+      "category": "transcript"
+    },
+    {
+      "id": "06-data-types.md:270",
+      "file": "06-data-types.md",
+      "startLine": 270,
+      "category": "reader-valid"
+    },
+    {
+      "id": "06-data-types.md:272",
+      "file": "06-data-types.md",
+      "startLine": 272,
+      "category": "reader-valid"
+    },
+    {
+      "id": "06-data-types.md:274",
+      "file": "06-data-types.md",
+      "startLine": 274,
+      "category": "reader-valid"
+    },
+    {
+      "id": "06-data-types.md:321",
+      "file": "06-data-types.md",
+      "startLine": 321,
+      "category": "transcript"
+    },
+    {
+      "id": "06-data-types.md:331",
+      "file": "06-data-types.md",
+      "startLine": 331,
+      "category": "transcript"
+    },
+    {
+      "id": "06-data-types.md:349",
+      "file": "06-data-types.md",
+      "startLine": 349,
+      "category": "transcript"
+    },
+    {
+      "id": "06-data-types.md:360",
+      "file": "06-data-types.md",
+      "startLine": 360,
+      "category": "transcript"
+    },
+    {
+      "id": "06-data-types.md:371",
+      "file": "06-data-types.md",
+      "startLine": 371,
+      "category": "transcript"
+    },
+    {
+      "id": "06-data-types.md:379",
+      "file": "06-data-types.md",
+      "startLine": 379,
+      "category": "transcript"
+    },
+    {
+      "id": "06-data-types.md:394",
+      "file": "06-data-types.md",
+      "startLine": 394,
+      "category": "transcript"
+    },
+    {
+      "id": "06-data-types.md:401",
+      "file": "06-data-types.md",
+      "startLine": 401,
+      "category": "transcript"
+    },
+    {
+      "id": "06-data-types.md:412",
+      "file": "06-data-types.md",
+      "startLine": 412,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:16",
+      "file": "07-structured-objects.md",
+      "startLine": 16,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:22",
+      "file": "07-structured-objects.md",
+      "startLine": 22,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:30",
+      "file": "07-structured-objects.md",
+      "startLine": 30,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:43",
+      "file": "07-structured-objects.md",
+      "startLine": 43,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:54",
+      "file": "07-structured-objects.md",
+      "startLine": 54,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:67",
+      "file": "07-structured-objects.md",
+      "startLine": 67,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:72",
+      "file": "07-structured-objects.md",
+      "startLine": 72,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:80",
+      "file": "07-structured-objects.md",
+      "startLine": 80,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:90",
+      "file": "07-structured-objects.md",
+      "startLine": 90,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:110",
+      "file": "07-structured-objects.md",
+      "startLine": 110,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:116",
+      "file": "07-structured-objects.md",
+      "startLine": 116,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:123",
+      "file": "07-structured-objects.md",
+      "startLine": 123,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:131",
+      "file": "07-structured-objects.md",
+      "startLine": 131,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:140",
+      "file": "07-structured-objects.md",
+      "startLine": 140,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:146",
+      "file": "07-structured-objects.md",
+      "startLine": 146,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "07-structured-objects.md:167",
+      "file": "07-structured-objects.md",
+      "startLine": 167,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:221",
+      "file": "07-structured-objects.md",
+      "startLine": 221,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:252",
+      "file": "07-structured-objects.md",
+      "startLine": 252,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:267",
+      "file": "07-structured-objects.md",
+      "startLine": 267,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:295",
+      "file": "07-structured-objects.md",
+      "startLine": 295,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:300",
+      "file": "07-structured-objects.md",
+      "startLine": 300,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:312",
+      "file": "07-structured-objects.md",
+      "startLine": 312,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:330",
+      "file": "07-structured-objects.md",
+      "startLine": 330,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:337",
+      "file": "07-structured-objects.md",
+      "startLine": 337,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:349",
+      "file": "07-structured-objects.md",
+      "startLine": 349,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:358",
+      "file": "07-structured-objects.md",
+      "startLine": 358,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:380",
+      "file": "07-structured-objects.md",
+      "startLine": 380,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:387",
+      "file": "07-structured-objects.md",
+      "startLine": 387,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:398",
+      "file": "07-structured-objects.md",
+      "startLine": 398,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:404",
+      "file": "07-structured-objects.md",
+      "startLine": 404,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:411",
+      "file": "07-structured-objects.md",
+      "startLine": 411,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:440",
+      "file": "07-structured-objects.md",
+      "startLine": 440,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:460",
+      "file": "07-structured-objects.md",
+      "startLine": 460,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:492",
+      "file": "07-structured-objects.md",
+      "startLine": 492,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:497",
+      "file": "07-structured-objects.md",
+      "startLine": 497,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:502",
+      "file": "07-structured-objects.md",
+      "startLine": 502,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:507",
+      "file": "07-structured-objects.md",
+      "startLine": 507,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:542",
+      "file": "07-structured-objects.md",
+      "startLine": 542,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:547",
+      "file": "07-structured-objects.md",
+      "startLine": 547,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:556",
+      "file": "07-structured-objects.md",
+      "startLine": 556,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:561",
+      "file": "07-structured-objects.md",
+      "startLine": 561,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:566",
+      "file": "07-structured-objects.md",
+      "startLine": 566,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:581",
+      "file": "07-structured-objects.md",
+      "startLine": 581,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:599",
+      "file": "07-structured-objects.md",
+      "startLine": 599,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:616",
+      "file": "07-structured-objects.md",
+      "startLine": 616,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:630",
+      "file": "07-structured-objects.md",
+      "startLine": 630,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:649",
+      "file": "07-structured-objects.md",
+      "startLine": 649,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:681",
+      "file": "07-structured-objects.md",
+      "startLine": 681,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:713",
+      "file": "07-structured-objects.md",
+      "startLine": 713,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:722",
+      "file": "07-structured-objects.md",
+      "startLine": 722,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:738",
+      "file": "07-structured-objects.md",
+      "startLine": 738,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:747",
+      "file": "07-structured-objects.md",
+      "startLine": 747,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:752",
+      "file": "07-structured-objects.md",
+      "startLine": 752,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:771",
+      "file": "07-structured-objects.md",
+      "startLine": 771,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:776",
+      "file": "07-structured-objects.md",
+      "startLine": 776,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:781",
+      "file": "07-structured-objects.md",
+      "startLine": 781,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:791",
+      "file": "07-structured-objects.md",
+      "startLine": 791,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:813",
+      "file": "07-structured-objects.md",
+      "startLine": 813,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:826",
+      "file": "07-structured-objects.md",
+      "startLine": 826,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:848",
+      "file": "07-structured-objects.md",
+      "startLine": 848,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:855",
+      "file": "07-structured-objects.md",
+      "startLine": 855,
+      "category": "transcript"
+    },
+    {
+      "id": "07-structured-objects.md:862",
+      "file": "07-structured-objects.md",
+      "startLine": 862,
+      "category": "reader-valid"
+    },
+    {
+      "id": "07-structured-objects.md:867",
+      "file": "07-structured-objects.md",
+      "startLine": 867,
+      "category": "transcript"
+    },
+    {
+      "id": "08-truth.md:13",
+      "file": "08-truth.md",
+      "startLine": 13,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:17",
+      "file": "08-truth.md",
+      "startLine": 17,
+      "category": "transcript"
+    },
+    {
+      "id": "08-truth.md:35",
+      "file": "08-truth.md",
+      "startLine": 35,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:40",
+      "file": "08-truth.md",
+      "startLine": 40,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:45",
+      "file": "08-truth.md",
+      "startLine": 45,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:51",
+      "file": "08-truth.md",
+      "startLine": 51,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:58",
+      "file": "08-truth.md",
+      "startLine": 58,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:67",
+      "file": "08-truth.md",
+      "startLine": 67,
+      "category": "transcript"
+    },
+    {
+      "id": "08-truth.md:74",
+      "file": "08-truth.md",
+      "startLine": 74,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:88",
+      "file": "08-truth.md",
+      "startLine": 88,
+      "category": "transcript"
+    },
+    {
+      "id": "08-truth.md:99",
+      "file": "08-truth.md",
+      "startLine": 99,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:119",
+      "file": "08-truth.md",
+      "startLine": 119,
+      "category": "transcript"
+    },
+    {
+      "id": "08-truth.md:125",
+      "file": "08-truth.md",
+      "startLine": 125,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:140",
+      "file": "08-truth.md",
+      "startLine": 140,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:145",
+      "file": "08-truth.md",
+      "startLine": 145,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:155",
+      "file": "08-truth.md",
+      "startLine": 155,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:165",
+      "file": "08-truth.md",
+      "startLine": 165,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:171",
+      "file": "08-truth.md",
+      "startLine": 171,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:177",
+      "file": "08-truth.md",
+      "startLine": 177,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:184",
+      "file": "08-truth.md",
+      "startLine": 184,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:190",
+      "file": "08-truth.md",
+      "startLine": 190,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:195",
+      "file": "08-truth.md",
+      "startLine": 195,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:219",
+      "file": "08-truth.md",
+      "startLine": 219,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:243",
+      "file": "08-truth.md",
+      "startLine": 243,
+      "category": "transcript"
+    },
+    {
+      "id": "08-truth.md:258",
+      "file": "08-truth.md",
+      "startLine": 258,
+      "category": "transcript"
+    },
+    {
+      "id": "08-truth.md:272",
+      "file": "08-truth.md",
+      "startLine": 272,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:276",
+      "file": "08-truth.md",
+      "startLine": 276,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:286",
+      "file": "08-truth.md",
+      "startLine": 286,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:292",
+      "file": "08-truth.md",
+      "startLine": 292,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:305",
+      "file": "08-truth.md",
+      "startLine": 305,
+      "category": "reader-valid"
+    },
+    {
+      "id": "08-truth.md:326",
+      "file": "08-truth.md",
+      "startLine": 326,
+      "category": "reader-valid"
+    },
+    {
+      "id": "09-functions.md:23",
+      "file": "09-functions.md",
+      "startLine": 23,
+      "category": "reader-valid"
+    },
+    {
+      "id": "09-functions.md:61",
+      "file": "09-functions.md",
+      "startLine": 61,
+      "category": "transcript"
+    },
+    {
+      "id": "09-functions.md:113",
+      "file": "09-functions.md",
+      "startLine": 113,
+      "category": "reader-valid"
+    },
+    {
+      "id": "09-functions.md:146",
+      "file": "09-functions.md",
+      "startLine": 146,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "09-functions.md:150",
+      "file": "09-functions.md",
+      "startLine": 150,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "09-functions.md:158",
+      "file": "09-functions.md",
+      "startLine": 158,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "09-functions.md:162",
+      "file": "09-functions.md",
+      "startLine": 162,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "09-functions.md:182",
+      "file": "09-functions.md",
+      "startLine": 182,
+      "category": "transcript"
+    },
+    {
+      "id": "09-functions.md:195",
+      "file": "09-functions.md",
+      "startLine": 195,
+      "category": "transcript"
+    },
+    {
+      "id": "09-functions.md:218",
+      "file": "09-functions.md",
+      "startLine": 218,
+      "category": "reader-valid"
+    },
+    {
+      "id": "09-functions.md:227",
+      "file": "09-functions.md",
+      "startLine": 227,
+      "category": "transcript"
+    },
+    {
+      "id": "09-functions.md:232",
+      "file": "09-functions.md",
+      "startLine": 232,
+      "category": "transcript"
+    },
+    {
+      "id": "09-functions.md:261",
+      "file": "09-functions.md",
+      "startLine": 261,
+      "category": "transcript"
+    },
+    {
+      "id": "09-functions.md:277",
+      "file": "09-functions.md",
+      "startLine": 277,
+      "category": "transcript"
+    },
+    {
+      "id": "09-functions.md:300",
+      "file": "09-functions.md",
+      "startLine": 300,
+      "category": "reader-valid"
+    },
+    {
+      "id": "09-functions.md:355",
+      "file": "09-functions.md",
+      "startLine": 355,
+      "category": "transcript"
+    },
+    {
+      "id": "09-functions.md:377",
+      "file": "09-functions.md",
+      "startLine": 377,
+      "category": "transcript"
+    },
+    {
+      "id": "09-functions.md:394",
+      "file": "09-functions.md",
+      "startLine": 394,
+      "category": "transcript"
+    },
+    {
+      "id": "09-functions.md:508",
+      "file": "09-functions.md",
+      "startLine": 508,
+      "category": "reader-valid"
+    },
+    {
+      "id": "09-functions.md:518",
+      "file": "09-functions.md",
+      "startLine": 518,
+      "category": "reader-valid"
+    },
+    {
+      "id": "09-functions.md:528",
+      "file": "09-functions.md",
+      "startLine": 528,
+      "category": "reader-valid"
+    },
+    {
+      "id": "10-looping.md:9",
+      "file": "10-looping.md",
+      "startLine": 9,
+      "category": "reader-valid"
+    },
+    {
+      "id": "10-looping.md:81",
+      "file": "10-looping.md",
+      "startLine": 81,
+      "category": "reader-valid"
+    },
+    {
+      "id": "10-looping.md:90",
+      "file": "10-looping.md",
+      "startLine": 90,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "10-looping.md:100",
+      "file": "10-looping.md",
+      "startLine": 100,
+      "category": "reader-valid"
+    },
+    {
+      "id": "10-looping.md:152",
+      "file": "10-looping.md",
+      "startLine": 152,
+      "category": "reader-valid"
+    },
+    {
+      "id": "10-looping.md:179",
+      "file": "10-looping.md",
+      "startLine": 179,
+      "category": "reader-valid"
+    },
+    {
+      "id": "10-looping.md:190",
+      "file": "10-looping.md",
+      "startLine": 190,
+      "category": "transcript"
+    },
+    {
+      "id": "10-looping.md:195",
+      "file": "10-looping.md",
+      "startLine": 195,
+      "category": "transcript"
+    },
+    {
+      "id": "10-looping.md:206",
+      "file": "10-looping.md",
+      "startLine": 206,
+      "category": "transcript"
+    },
+    {
+      "id": "10-looping.md:211",
+      "file": "10-looping.md",
+      "startLine": 211,
+      "category": "transcript"
+    },
+    {
+      "id": "10-looping.md:217",
+      "file": "10-looping.md",
+      "startLine": 217,
+      "category": "transcript"
+    },
+    {
+      "id": "10-looping.md:237",
+      "file": "10-looping.md",
+      "startLine": 237,
+      "category": "reader-valid"
+    },
+    {
+      "id": "10-looping.md:247",
+      "file": "10-looping.md",
+      "startLine": 247,
+      "category": "reader-valid"
+    },
+    {
+      "id": "10-looping.md:266",
+      "file": "10-looping.md",
+      "startLine": 266,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "10-looping.md:283",
+      "file": "10-looping.md",
+      "startLine": 283,
+      "category": "reader-valid"
+    },
+    {
+      "id": "10-looping.md:296",
+      "file": "10-looping.md",
+      "startLine": 296,
+      "category": "reader-valid"
+    },
+    {
+      "id": "10-looping.md:314",
+      "file": "10-looping.md",
+      "startLine": 314,
+      "category": "reader-valid"
+    },
+    {
+      "id": "10-looping.md:328",
+      "file": "10-looping.md",
+      "startLine": 328,
+      "category": "reader-valid"
+    },
+    {
+      "id": "10-looping.md:346",
+      "file": "10-looping.md",
+      "startLine": 346,
+      "category": "transcript"
+    },
+    {
+      "id": "10-looping.md:354",
+      "file": "10-looping.md",
+      "startLine": 354,
+      "category": "transcript"
+    },
+    {
+      "id": "10-looping.md:363",
+      "file": "10-looping.md",
+      "startLine": 363,
+      "category": "reader-valid"
+    },
+    {
+      "id": "10-looping.md:367",
+      "file": "10-looping.md",
+      "startLine": 367,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:41",
+      "file": "11-input-output.md",
+      "startLine": 41,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:50",
+      "file": "11-input-output.md",
+      "startLine": 50,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:57",
+      "file": "11-input-output.md",
+      "startLine": 57,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:74",
+      "file": "11-input-output.md",
+      "startLine": 74,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:88",
+      "file": "11-input-output.md",
+      "startLine": 88,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:94",
+      "file": "11-input-output.md",
+      "startLine": 94,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:110",
+      "file": "11-input-output.md",
+      "startLine": 110,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:122",
+      "file": "11-input-output.md",
+      "startLine": 122,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:146",
+      "file": "11-input-output.md",
+      "startLine": 146,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:150",
+      "file": "11-input-output.md",
+      "startLine": 150,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:243",
+      "file": "11-input-output.md",
+      "startLine": 243,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:251",
+      "file": "11-input-output.md",
+      "startLine": 251,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:373",
+      "file": "11-input-output.md",
+      "startLine": 373,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:389",
+      "file": "11-input-output.md",
+      "startLine": 389,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:404",
+      "file": "11-input-output.md",
+      "startLine": 404,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:417",
+      "file": "11-input-output.md",
+      "startLine": 417,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:425",
+      "file": "11-input-output.md",
+      "startLine": 425,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:433",
+      "file": "11-input-output.md",
+      "startLine": 433,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:450",
+      "file": "11-input-output.md",
+      "startLine": 450,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:471",
+      "file": "11-input-output.md",
+      "startLine": 471,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:503",
+      "file": "11-input-output.md",
+      "startLine": 503,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:507",
+      "file": "11-input-output.md",
+      "startLine": 507,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:530",
+      "file": "11-input-output.md",
+      "startLine": 530,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:545",
+      "file": "11-input-output.md",
+      "startLine": 545,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:549",
+      "file": "11-input-output.md",
+      "startLine": 549,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:571",
+      "file": "11-input-output.md",
+      "startLine": 571,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:584",
+      "file": "11-input-output.md",
+      "startLine": 584,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:588",
+      "file": "11-input-output.md",
+      "startLine": 588,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:609",
+      "file": "11-input-output.md",
+      "startLine": 609,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:620",
+      "file": "11-input-output.md",
+      "startLine": 620,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:632",
+      "file": "11-input-output.md",
+      "startLine": 632,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:645",
+      "file": "11-input-output.md",
+      "startLine": 645,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:660",
+      "file": "11-input-output.md",
+      "startLine": 660,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:686",
+      "file": "11-input-output.md",
+      "startLine": 686,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:691",
+      "file": "11-input-output.md",
+      "startLine": 691,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:734",
+      "file": "11-input-output.md",
+      "startLine": 734,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:743",
+      "file": "11-input-output.md",
+      "startLine": 743,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:753",
+      "file": "11-input-output.md",
+      "startLine": 753,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:761",
+      "file": "11-input-output.md",
+      "startLine": 761,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:799",
+      "file": "11-input-output.md",
+      "startLine": 799,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:845",
+      "file": "11-input-output.md",
+      "startLine": 845,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:855",
+      "file": "11-input-output.md",
+      "startLine": 855,
+      "category": "reader-valid"
+    },
+    {
+      "id": "11-input-output.md:863",
+      "file": "11-input-output.md",
+      "startLine": 863,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:17",
+      "file": "14-data-type-declarations.md",
+      "startLine": 17,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "14-data-type-declarations.md:34",
+      "file": "14-data-type-declarations.md",
+      "startLine": 34,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "14-data-type-declarations.md:49",
+      "file": "14-data-type-declarations.md",
+      "startLine": 49,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:61",
+      "file": "14-data-type-declarations.md",
+      "startLine": 61,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:82",
+      "file": "14-data-type-declarations.md",
+      "startLine": 82,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:91",
+      "file": "14-data-type-declarations.md",
+      "startLine": 91,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "14-data-type-declarations.md:96",
+      "file": "14-data-type-declarations.md",
+      "startLine": 96,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:106",
+      "file": "14-data-type-declarations.md",
+      "startLine": 106,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:112",
+      "file": "14-data-type-declarations.md",
+      "startLine": 112,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:119",
+      "file": "14-data-type-declarations.md",
+      "startLine": 119,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:128",
+      "file": "14-data-type-declarations.md",
+      "startLine": 128,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "14-data-type-declarations.md:133",
+      "file": "14-data-type-declarations.md",
+      "startLine": 133,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:146",
+      "file": "14-data-type-declarations.md",
+      "startLine": 146,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:151",
+      "file": "14-data-type-declarations.md",
+      "startLine": 151,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:162",
+      "file": "14-data-type-declarations.md",
+      "startLine": 162,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:179",
+      "file": "14-data-type-declarations.md",
+      "startLine": 179,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "14-data-type-declarations.md:185",
+      "file": "14-data-type-declarations.md",
+      "startLine": 185,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:195",
+      "file": "14-data-type-declarations.md",
+      "startLine": 195,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:220",
+      "file": "14-data-type-declarations.md",
+      "startLine": 220,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "14-data-type-declarations.md:240",
+      "file": "14-data-type-declarations.md",
+      "startLine": 240,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:244",
+      "file": "14-data-type-declarations.md",
+      "startLine": 244,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:248",
+      "file": "14-data-type-declarations.md",
+      "startLine": 248,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:253",
+      "file": "14-data-type-declarations.md",
+      "startLine": 253,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:259",
+      "file": "14-data-type-declarations.md",
+      "startLine": 259,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:264",
+      "file": "14-data-type-declarations.md",
+      "startLine": 264,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:270",
+      "file": "14-data-type-declarations.md",
+      "startLine": 270,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:275",
+      "file": "14-data-type-declarations.md",
+      "startLine": 275,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:295",
+      "file": "14-data-type-declarations.md",
+      "startLine": 295,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:303",
+      "file": "14-data-type-declarations.md",
+      "startLine": 303,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "14-data-type-declarations.md:320",
+      "file": "14-data-type-declarations.md",
+      "startLine": 320,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:322",
+      "file": "14-data-type-declarations.md",
+      "startLine": 322,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:324",
+      "file": "14-data-type-declarations.md",
+      "startLine": 324,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "14-data-type-declarations.md:326",
+      "file": "14-data-type-declarations.md",
+      "startLine": 326,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:328",
+      "file": "14-data-type-declarations.md",
+      "startLine": 328,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:330",
+      "file": "14-data-type-declarations.md",
+      "startLine": 330,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:337",
+      "file": "14-data-type-declarations.md",
+      "startLine": 337,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:339",
+      "file": "14-data-type-declarations.md",
+      "startLine": 339,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:341",
+      "file": "14-data-type-declarations.md",
+      "startLine": 341,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:347",
+      "file": "14-data-type-declarations.md",
+      "startLine": 347,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "14-data-type-declarations.md:358",
+      "file": "14-data-type-declarations.md",
+      "startLine": 358,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:389",
+      "file": "14-data-type-declarations.md",
+      "startLine": 389,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "14-data-type-declarations.md:394",
+      "file": "14-data-type-declarations.md",
+      "startLine": 394,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:399",
+      "file": "14-data-type-declarations.md",
+      "startLine": 399,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "14-data-type-declarations.md:405",
+      "file": "14-data-type-declarations.md",
+      "startLine": 405,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:426",
+      "file": "14-data-type-declarations.md",
+      "startLine": 426,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:430",
+      "file": "14-data-type-declarations.md",
+      "startLine": 430,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "14-data-type-declarations.md:437",
+      "file": "14-data-type-declarations.md",
+      "startLine": 437,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:452",
+      "file": "14-data-type-declarations.md",
+      "startLine": 452,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:457",
+      "file": "14-data-type-declarations.md",
+      "startLine": 457,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:464",
+      "file": "14-data-type-declarations.md",
+      "startLine": 464,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:469",
+      "file": "14-data-type-declarations.md",
+      "startLine": 469,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:471",
+      "file": "14-data-type-declarations.md",
+      "startLine": 471,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:473",
+      "file": "14-data-type-declarations.md",
+      "startLine": 473,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:484",
+      "file": "14-data-type-declarations.md",
+      "startLine": 484,
+      "category": "transcript"
+    },
+    {
+      "id": "14-data-type-declarations.md:491",
+      "file": "14-data-type-declarations.md",
+      "startLine": 491,
+      "category": "transcript"
+    },
+    {
+      "id": "14-data-type-declarations.md:506",
+      "file": "14-data-type-declarations.md",
+      "startLine": 506,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:524",
+      "file": "14-data-type-declarations.md",
+      "startLine": 524,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:530",
+      "file": "14-data-type-declarations.md",
+      "startLine": 530,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:542",
+      "file": "14-data-type-declarations.md",
+      "startLine": 542,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:547",
+      "file": "14-data-type-declarations.md",
+      "startLine": 547,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "14-data-type-declarations.md:564",
+      "file": "14-data-type-declarations.md",
+      "startLine": 564,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:575",
+      "file": "14-data-type-declarations.md",
+      "startLine": 575,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:579",
+      "file": "14-data-type-declarations.md",
+      "startLine": 579,
+      "category": "transcript"
+    },
+    {
+      "id": "14-data-type-declarations.md:595",
+      "file": "14-data-type-declarations.md",
+      "startLine": 595,
+      "category": "transcript"
+    },
+    {
+      "id": "14-data-type-declarations.md:612",
+      "file": "14-data-type-declarations.md",
+      "startLine": 612,
+      "category": "transcript"
+    },
+    {
+      "id": "14-data-type-declarations.md:619",
+      "file": "14-data-type-declarations.md",
+      "startLine": 619,
+      "category": "transcript"
+    },
+    {
+      "id": "14-data-type-declarations.md:640",
+      "file": "14-data-type-declarations.md",
+      "startLine": 640,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:652",
+      "file": "14-data-type-declarations.md",
+      "startLine": 652,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:657",
+      "file": "14-data-type-declarations.md",
+      "startLine": 657,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:664",
+      "file": "14-data-type-declarations.md",
+      "startLine": 664,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:670",
+      "file": "14-data-type-declarations.md",
+      "startLine": 670,
+      "category": "reader-valid"
+    },
+    {
+      "id": "14-data-type-declarations.md:672",
+      "file": "14-data-type-declarations.md",
+      "startLine": 672,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:51",
+      "file": "15-lexical-blocking.md",
+      "startLine": 51,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:55",
+      "file": "15-lexical-blocking.md",
+      "startLine": 55,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:62",
+      "file": "15-lexical-blocking.md",
+      "startLine": 62,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:66",
+      "file": "15-lexical-blocking.md",
+      "startLine": 66,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:91",
+      "file": "15-lexical-blocking.md",
+      "startLine": 91,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:103",
+      "file": "15-lexical-blocking.md",
+      "startLine": 103,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:115",
+      "file": "15-lexical-blocking.md",
+      "startLine": 115,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "15-lexical-blocking.md:127",
+      "file": "15-lexical-blocking.md",
+      "startLine": 127,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "15-lexical-blocking.md:217",
+      "file": "15-lexical-blocking.md",
+      "startLine": 217,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:223",
+      "file": "15-lexical-blocking.md",
+      "startLine": 223,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:235",
+      "file": "15-lexical-blocking.md",
+      "startLine": 235,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:244",
+      "file": "15-lexical-blocking.md",
+      "startLine": 244,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:254",
+      "file": "15-lexical-blocking.md",
+      "startLine": 254,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:263",
+      "file": "15-lexical-blocking.md",
+      "startLine": 263,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:273",
+      "file": "15-lexical-blocking.md",
+      "startLine": 273,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:278",
+      "file": "15-lexical-blocking.md",
+      "startLine": 278,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:285",
+      "file": "15-lexical-blocking.md",
+      "startLine": 285,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:292",
+      "file": "15-lexical-blocking.md",
+      "startLine": 292,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:303",
+      "file": "15-lexical-blocking.md",
+      "startLine": 303,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:327",
+      "file": "15-lexical-blocking.md",
+      "startLine": 327,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "15-lexical-blocking.md:331",
+      "file": "15-lexical-blocking.md",
+      "startLine": 331,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "15-lexical-blocking.md:371",
+      "file": "15-lexical-blocking.md",
+      "startLine": 371,
+      "category": "reader-valid"
+    },
+    {
+      "id": "15-lexical-blocking.md:379",
+      "file": "15-lexical-blocking.md",
+      "startLine": 379,
+      "category": "reader-valid"
+    },
+    {
+      "id": "16-errors-frames-etc.md:13",
+      "file": "16-errors-frames-etc.md",
+      "startLine": 13,
+      "category": "transcript"
+    },
+    {
+      "id": "16-errors-frames-etc.md:95",
+      "file": "16-errors-frames-etc.md",
+      "startLine": 95,
+      "category": "reader-valid"
+    },
+    {
+      "id": "16-errors-frames-etc.md:101",
+      "file": "16-errors-frames-etc.md",
+      "startLine": 101,
+      "category": "reader-valid"
+    },
+    {
+      "id": "16-errors-frames-etc.md:108",
+      "file": "16-errors-frames-etc.md",
+      "startLine": 108,
+      "category": "reader-valid"
+    },
+    {
+      "id": "16-errors-frames-etc.md:133",
+      "file": "16-errors-frames-etc.md",
+      "startLine": 133,
+      "category": "reader-valid"
+    },
+    {
+      "id": "16-errors-frames-etc.md:188",
+      "file": "16-errors-frames-etc.md",
+      "startLine": 188,
+      "category": "reader-valid"
+    },
+    {
+      "id": "16-errors-frames-etc.md:241",
+      "file": "16-errors-frames-etc.md",
+      "startLine": 241,
+      "category": "reader-valid"
+    },
+    {
+      "id": "17-macro-operations.md:29",
+      "file": "17-macro-operations.md",
+      "startLine": 29,
+      "category": "transcript"
+    },
+    {
+      "id": "17-macro-operations.md:38",
+      "file": "17-macro-operations.md",
+      "startLine": 38,
+      "category": "reader-valid"
+    },
+    {
+      "id": "17-macro-operations.md:60",
+      "file": "17-macro-operations.md",
+      "startLine": 60,
+      "category": "reader-valid"
+    },
+    {
+      "id": "17-macro-operations.md:150",
+      "file": "17-macro-operations.md",
+      "startLine": 150,
+      "category": "reader-valid"
+    },
+    {
+      "id": "17-macro-operations.md:162",
+      "file": "17-macro-operations.md",
+      "startLine": 162,
+      "category": "transcript"
+    },
+    {
+      "id": "17-macro-operations.md:165",
+      "file": "17-macro-operations.md",
+      "startLine": 165,
+      "category": "transcript"
+    },
+    {
+      "id": "17-macro-operations.md:171",
+      "file": "17-macro-operations.md",
+      "startLine": 171,
+      "category": "transcript"
+    },
+    {
+      "id": "17-macro-operations.md:177",
+      "file": "17-macro-operations.md",
+      "startLine": 177,
+      "category": "transcript"
+    },
+    {
+      "id": "17-macro-operations.md:188",
+      "file": "17-macro-operations.md",
+      "startLine": 188,
+      "category": "transcript"
+    },
+    {
+      "id": "17-macro-operations.md:198",
+      "file": "17-macro-operations.md",
+      "startLine": 198,
+      "category": "transcript"
+    },
+    {
+      "id": "17-macro-operations.md:211",
+      "file": "17-macro-operations.md",
+      "startLine": 211,
+      "category": "reader-valid"
+    },
+    {
+      "id": "17-macro-operations.md:261",
+      "file": "17-macro-operations.md",
+      "startLine": 261,
+      "category": "transcript"
+    },
+    {
+      "id": "17-macro-operations.md:278",
+      "file": "17-macro-operations.md",
+      "startLine": 278,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "17-macro-operations.md:292",
+      "file": "17-macro-operations.md",
+      "startLine": 292,
+      "category": "reader-valid"
+    },
+    {
+      "id": "17-macro-operations.md:296",
+      "file": "17-macro-operations.md",
+      "startLine": 296,
+      "category": "reader-valid"
+    },
+    {
+      "id": "17-macro-operations.md:301",
+      "file": "17-macro-operations.md",
+      "startLine": 301,
+      "category": "reader-valid"
+    },
+    {
+      "id": "17-macro-operations.md:308",
+      "file": "17-macro-operations.md",
+      "startLine": 308,
+      "category": "reader-valid"
+    },
+    {
+      "id": "17-macro-operations.md:314",
+      "file": "17-macro-operations.md",
+      "startLine": 314,
+      "category": "reader-valid"
+    },
+    {
+      "id": "17-macro-operations.md:318",
+      "file": "17-macro-operations.md",
+      "startLine": 318,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "17-macro-operations.md:326",
+      "file": "17-macro-operations.md",
+      "startLine": 326,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "17-macro-operations.md:335",
+      "file": "17-macro-operations.md",
+      "startLine": 335,
+      "category": "reader-valid"
+    },
+    {
+      "id": "18-machine-words-and-bits.md:15",
+      "file": "18-machine-words-and-bits.md",
+      "startLine": 15,
+      "category": "transcript"
+    },
+    {
+      "id": "18-machine-words-and-bits.md:18",
+      "file": "18-machine-words-and-bits.md",
+      "startLine": 18,
+      "category": "transcript"
+    },
+    {
+      "id": "18-machine-words-and-bits.md:21",
+      "file": "18-machine-words-and-bits.md",
+      "startLine": 21,
+      "category": "transcript"
+    },
+    {
+      "id": "18-machine-words-and-bits.md:48",
+      "file": "18-machine-words-and-bits.md",
+      "startLine": 48,
+      "category": "reader-valid"
+    },
+    {
+      "id": "18-machine-words-and-bits.md:55",
+      "file": "18-machine-words-and-bits.md",
+      "startLine": 55,
+      "category": "reader-valid"
+    },
+    {
+      "id": "18-machine-words-and-bits.md:72",
+      "file": "18-machine-words-and-bits.md",
+      "startLine": 72,
+      "category": "reader-valid"
+    },
+    {
+      "id": "18-machine-words-and-bits.md:86",
+      "file": "18-machine-words-and-bits.md",
+      "startLine": 86,
+      "category": "transcript"
+    },
+    {
+      "id": "18-machine-words-and-bits.md:93",
+      "file": "18-machine-words-and-bits.md",
+      "startLine": 93,
+      "category": "reader-valid"
+    },
+    {
+      "id": "18-machine-words-and-bits.md:105",
+      "file": "18-machine-words-and-bits.md",
+      "startLine": 105,
+      "category": "transcript"
+    },
+    {
+      "id": "18-machine-words-and-bits.md:127",
+      "file": "18-machine-words-and-bits.md",
+      "startLine": 127,
+      "category": "reader-valid"
+    },
+    {
+      "id": "18-machine-words-and-bits.md:135",
+      "file": "18-machine-words-and-bits.md",
+      "startLine": 135,
+      "category": "transcript"
+    },
+    {
+      "id": "18-machine-words-and-bits.md:140",
+      "file": "18-machine-words-and-bits.md",
+      "startLine": 140,
+      "category": "reader-valid"
+    },
+    {
+      "id": "18-machine-words-and-bits.md:148",
+      "file": "18-machine-words-and-bits.md",
+      "startLine": 148,
+      "category": "transcript"
+    },
+    {
+      "id": "19-compiled-programs.md:91",
+      "file": "19-compiled-programs.md",
+      "startLine": 91,
+      "category": "reader-valid"
+    },
+    {
+      "id": "19-compiled-programs.md:116",
+      "file": "19-compiled-programs.md",
+      "startLine": 116,
+      "category": "reader-valid"
+    },
+    {
+      "id": "19-compiled-programs.md:129",
+      "file": "19-compiled-programs.md",
+      "startLine": 129,
+      "category": "reader-valid"
+    },
+    {
+      "id": "19-compiled-programs.md:139",
+      "file": "19-compiled-programs.md",
+      "startLine": 139,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "19-compiled-programs.md:147",
+      "file": "19-compiled-programs.md",
+      "startLine": 147,
+      "category": "transcript"
+    },
+    {
+      "id": "19-compiled-programs.md:150",
+      "file": "19-compiled-programs.md",
+      "startLine": 150,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "19-compiled-programs.md:152",
+      "file": "19-compiled-programs.md",
+      "startLine": 152,
+      "category": "transcript"
+    },
+    {
+      "id": "19-compiled-programs.md:160",
+      "file": "19-compiled-programs.md",
+      "startLine": 160,
+      "category": "reader-valid"
+    },
+    {
+      "id": "19-compiled-programs.md:166",
+      "file": "19-compiled-programs.md",
+      "startLine": 166,
+      "category": "reader-valid"
+    },
+    {
+      "id": "19-compiled-programs.md:227",
+      "file": "19-compiled-programs.md",
+      "startLine": 227,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "20-coroutines.md:46",
+      "file": "20-coroutines.md",
+      "startLine": 46,
+      "category": "reader-valid"
+    },
+    {
+      "id": "20-coroutines.md:67",
+      "file": "20-coroutines.md",
+      "startLine": 67,
+      "category": "reader-valid"
+    },
+    {
+      "id": "20-coroutines.md:83",
+      "file": "20-coroutines.md",
+      "startLine": 83,
+      "category": "reader-valid"
+    },
+    {
+      "id": "20-coroutines.md:102",
+      "file": "20-coroutines.md",
+      "startLine": 102,
+      "category": "reader-valid"
+    },
+    {
+      "id": "20-coroutines.md:107",
+      "file": "20-coroutines.md",
+      "startLine": 107,
+      "category": "reader-valid"
+    },
+    {
+      "id": "20-coroutines.md:146",
+      "file": "20-coroutines.md",
+      "startLine": 146,
+      "category": "reader-valid"
+    },
+    {
+      "id": "20-coroutines.md:175",
+      "file": "20-coroutines.md",
+      "startLine": 175,
+      "category": "transcript"
+    },
+    {
+      "id": "20-coroutines.md:200",
+      "file": "20-coroutines.md",
+      "startLine": 200,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "20-coroutines.md:209",
+      "file": "20-coroutines.md",
+      "startLine": 209,
+      "category": "reader-valid"
+    },
+    {
+      "id": "20-coroutines.md:237",
+      "file": "20-coroutines.md",
+      "startLine": 237,
+      "category": "reader-valid"
+    },
+    {
+      "id": "20-coroutines.md:245",
+      "file": "20-coroutines.md",
+      "startLine": 245,
+      "category": "reader-valid"
+    },
+    {
+      "id": "20-coroutines.md:256",
+      "file": "20-coroutines.md",
+      "startLine": 256,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "20-coroutines.md:262",
+      "file": "20-coroutines.md",
+      "startLine": 262,
+      "category": "reader-valid"
+    },
+    {
+      "id": "20-coroutines.md:269",
+      "file": "20-coroutines.md",
+      "startLine": 269,
+      "category": "reader-valid"
+    },
+    {
+      "id": "20-coroutines.md:291",
+      "file": "20-coroutines.md",
+      "startLine": 291,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:76",
+      "file": "21-interrupts.md",
+      "startLine": 76,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:103",
+      "file": "21-interrupts.md",
+      "startLine": 103,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:122",
+      "file": "21-interrupts.md",
+      "startLine": 122,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:129",
+      "file": "21-interrupts.md",
+      "startLine": 129,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:136",
+      "file": "21-interrupts.md",
+      "startLine": 136,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:144",
+      "file": "21-interrupts.md",
+      "startLine": 144,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:149",
+      "file": "21-interrupts.md",
+      "startLine": 149,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:160",
+      "file": "21-interrupts.md",
+      "startLine": 160,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:170",
+      "file": "21-interrupts.md",
+      "startLine": 170,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "21-interrupts.md:177",
+      "file": "21-interrupts.md",
+      "startLine": 177,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "21-interrupts.md:235",
+      "file": "21-interrupts.md",
+      "startLine": 235,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:239",
+      "file": "21-interrupts.md",
+      "startLine": 239,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:246",
+      "file": "21-interrupts.md",
+      "startLine": 246,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:251",
+      "file": "21-interrupts.md",
+      "startLine": 251,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:298",
+      "file": "21-interrupts.md",
+      "startLine": 298,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:302",
+      "file": "21-interrupts.md",
+      "startLine": 302,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:318",
+      "file": "21-interrupts.md",
+      "startLine": 318,
+      "category": "transcript"
+    },
+    {
+      "id": "21-interrupts.md:326",
+      "file": "21-interrupts.md",
+      "startLine": 326,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:396",
+      "file": "21-interrupts.md",
+      "startLine": 396,
+      "category": "transcript"
+    },
+    {
+      "id": "21-interrupts.md:501",
+      "file": "21-interrupts.md",
+      "startLine": 501,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:516",
+      "file": "21-interrupts.md",
+      "startLine": 516,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:549",
+      "file": "21-interrupts.md",
+      "startLine": 549,
+      "category": "transcript"
+    },
+    {
+      "id": "21-interrupts.md:663",
+      "file": "21-interrupts.md",
+      "startLine": 663,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:703",
+      "file": "21-interrupts.md",
+      "startLine": 703,
+      "category": "reader-valid"
+    },
+    {
+      "id": "21-interrupts.md:715",
+      "file": "21-interrupts.md",
+      "startLine": 715,
+      "category": "reader-valid"
+    },
+    {
+      "id": "22-storage-management.md:192",
+      "file": "22-storage-management.md",
+      "startLine": 192,
+      "category": "reader-valid"
+    },
+    {
+      "id": "22-storage-management.md:231",
+      "file": "22-storage-management.md",
+      "startLine": 231,
+      "category": "reader-valid"
+    },
+    {
+      "id": "22-storage-management.md:279",
+      "file": "22-storage-management.md",
+      "startLine": 279,
+      "category": "reader-valid"
+    },
+    {
+      "id": "22-storage-management.md:321",
+      "file": "22-storage-management.md",
+      "startLine": 321,
+      "category": "reader-valid"
+    },
+    {
+      "id": "22-storage-management.md:332",
+      "file": "22-storage-management.md",
+      "startLine": 332,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "22-storage-management.md:336",
+      "file": "22-storage-management.md",
+      "startLine": 336,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "22-storage-management.md:350",
+      "file": "22-storage-management.md",
+      "startLine": 350,
+      "category": "reader-valid"
+    },
+    {
+      "id": "22-storage-management.md:366",
+      "file": "22-storage-management.md",
+      "startLine": 366,
+      "category": "reader-valid"
+    },
+    {
+      "id": "23-mdl-as-a-system-process.md:18",
+      "file": "23-mdl-as-a-system-process.md",
+      "startLine": 18,
+      "category": "reader-valid"
+    },
+    {
+      "id": "23-mdl-as-a-system-process.md:24",
+      "file": "23-mdl-as-a-system-process.md",
+      "startLine": 24,
+      "category": "reader-valid"
+    },
+    {
+      "id": "23-mdl-as-a-system-process.md:30",
+      "file": "23-mdl-as-a-system-process.md",
+      "startLine": 30,
+      "category": "reader-valid"
+    },
+    {
+      "id": "23-mdl-as-a-system-process.md:38",
+      "file": "23-mdl-as-a-system-process.md",
+      "startLine": 38,
+      "category": "reader-valid"
+    },
+    {
+      "id": "23-mdl-as-a-system-process.md:46",
+      "file": "23-mdl-as-a-system-process.md",
+      "startLine": 46,
+      "category": "reader-valid"
+    },
+    {
+      "id": "23-mdl-as-a-system-process.md:53",
+      "file": "23-mdl-as-a-system-process.md",
+      "startLine": 53,
+      "category": "reader-valid"
+    },
+    {
+      "id": "23-mdl-as-a-system-process.md:60",
+      "file": "23-mdl-as-a-system-process.md",
+      "startLine": 60,
+      "category": "reader-valid"
+    },
+    {
+      "id": "23-mdl-as-a-system-process.md:86",
+      "file": "23-mdl-as-a-system-process.md",
+      "startLine": 86,
+      "category": "reader-valid"
+    },
+    {
+      "id": "23-mdl-as-a-system-process.md:88",
+      "file": "23-mdl-as-a-system-process.md",
+      "startLine": 88,
+      "category": "reader-valid"
+    },
+    {
+      "id": "23-mdl-as-a-system-process.md:122",
+      "file": "23-mdl-as-a-system-process.md",
+      "startLine": 122,
+      "category": "reader-valid"
+    },
+    {
+      "id": "23-mdl-as-a-system-process.md:133",
+      "file": "23-mdl-as-a-system-process.md",
+      "startLine": 133,
+      "category": "reader-valid"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:46",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 46,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:58",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 58,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:72",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 72,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:104",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 104,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:107",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 107,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:110",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 110,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:139",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 139,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:142",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 142,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:162",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 162,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:164",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 164,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:167",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 167,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:185",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 185,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:210",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 210,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:274",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 274,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:279",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 279,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:285",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 285,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "24-efficiency-and-tastefulness.md:295",
+      "file": "24-efficiency-and-tastefulness.md",
+      "startLine": 295,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "appendix-1-a-look-inside.md:236",
+      "file": "appendix-1-a-look-inside.md",
+      "startLine": 236,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-1-a-look-inside.md:260",
+      "file": "appendix-1-a-look-inside.md",
+      "startLine": 260,
+      "category": "partial-fragment"
+    },
+    {
+      "id": "appendix-1-a-look-inside.md:331",
+      "file": "appendix-1-a-look-inside.md",
+      "startLine": 331,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-1-a-look-inside.md:355",
+      "file": "appendix-1-a-look-inside.md",
+      "startLine": 355,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-1-a-look-inside.md:621",
+      "file": "appendix-1-a-look-inside.md",
+      "startLine": 621,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:40",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 40,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:47",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 47,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:54",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 54,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:62",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 62,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:70",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 70,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:77",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 77,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:90",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 90,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:97",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 97,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:104",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 104,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:111",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 111,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:125",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 125,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:138",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 138,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:145",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 145,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:152",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 152,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:159",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 159,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:166",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 166,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:173",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 173,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:180",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 180,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:187",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 187,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:194",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 194,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:207",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 207,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:214",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 214,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:221",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 221,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:228",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 228,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:235",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 235,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:246",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 246,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:253",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 253,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:259",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 259,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:262",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 262,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:270",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 270,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:283",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 283,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:290",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 290,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:303",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 303,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:310",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 310,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:323",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 323,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:330",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 330,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:337",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 337,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:350",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 350,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:357",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 357,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:364",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 364,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:371",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 371,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:378",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 378,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:385",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 385,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:392",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 392,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:399",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 399,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:406",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 406,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:413",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 413,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:426",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 426,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:433",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 433,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:440",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 440,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:459",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 459,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:466",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 466,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:473",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 473,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:480",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 480,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:493",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 493,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:500",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 500,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:507",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 507,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:514",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 514,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:521",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 521,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:528",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 528,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:535",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 535,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:542",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 542,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:549",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 549,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:556",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 556,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:563",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 563,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:570",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 570,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:577",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 577,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:584",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 584,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:591",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 591,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:598",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 598,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:606",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 606,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:613",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 613,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:620",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 620,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:627",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 627,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:634",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 634,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:641",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 641,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:648",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 648,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:655",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 655,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:662",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 662,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:669",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 669,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:676",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 676,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:683",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 683,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:690",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 690,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:697",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 697,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:704",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 704,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:711",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 711,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:718",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 718,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:725",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 725,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:732",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 732,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:739",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 739,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:752",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 752,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:759",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 759,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:766",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 766,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:773",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 773,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:780",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 780,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:787",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 787,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:794",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 794,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:801",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 801,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:808",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 808,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:815",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 815,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:822",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 822,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:829",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 829,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:836",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 836,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:848",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 848,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:850",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 850,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:864",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 864,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:871",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 871,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:878",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 878,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:885",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 885,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:892",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 892,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:899",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 899,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:906",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 906,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:919",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 919,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:926",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 926,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:933",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 933,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:940",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 940,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:947",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 947,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:954",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 954,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:961",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 961,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:968",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 968,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:975",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 975,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:982",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 982,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:989",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 989,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:996",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 996,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1009",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1009,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1015",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1015,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1017",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1017,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1025",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1025,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1032",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1032,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1045",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1045,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1052",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1052,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1059",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1059,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1067",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1067,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1074",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1074,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1082",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1082,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1089",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1089,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1096",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1096,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1109",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1109,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1116",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1116,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1123",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1123,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1130",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1130,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1137",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1137,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1144",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1144,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1151",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1151,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1158",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1158,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1165",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1165,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1178",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1178,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1185",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1185,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1192",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1192,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1199",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1199,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1206",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1206,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1213",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1213,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1220",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1220,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1227",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1227,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1234",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1234,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1241",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1241,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1249",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1249,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1256",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1256,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1263",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1263,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1270",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1270,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1277",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1277,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1284",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1284,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1290",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1290,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1292",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1292,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1300",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1300,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1307",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1307,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1314",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1314,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1321",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1321,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1328",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1328,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1335",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1335,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1342",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1342,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1349",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1349,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1356",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1356,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1363",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1363,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1370",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1370,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1377",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1377,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1384",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1384,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1391",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1391,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1398",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1398,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1405",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1405,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1412",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1412,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1419",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1419,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1432",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1432,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1439",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1439,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1446",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1446,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1452",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1452,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1454",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1454,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1462",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1462,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1470",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1470,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1476",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1476,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1478",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1478,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1485",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1485,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1492",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1492,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1499",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1499,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1512",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1512,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1519",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1519,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1526",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1526,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1533",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1533,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1540",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1540,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1547",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1547,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1554",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1554,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1561",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1561,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1568",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1568,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1581",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1581,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1588",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1588,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1595",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1595,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1602",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1602,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1609",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1609,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1616",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1616,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1623",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1623,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1630",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1630,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1632",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1632,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1639",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1639,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1641",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1641,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1649",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1649,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1656",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1656,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1663",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1663,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1670",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1670,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1677",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1677,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1689",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1689,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1691",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1691,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1700",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1700,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1707",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1707,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1714",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1714,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1721",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1721,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1728",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1728,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1735",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1735,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1742",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1742,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1749",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1749,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1756",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1756,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1763",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1763,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1770",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1770,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1777",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1777,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1786",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1786,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1793",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1793,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1800",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1800,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1807",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1807,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1814",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1814,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1823",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1823,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1830",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1830,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1837",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1837,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1844",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1844,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1851",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1851,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1858",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1858,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1865",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1865,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1872",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1872,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1885",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1885,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1892",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1892,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1899",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1899,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1906",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1906,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1913",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1913,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1920",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1920,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1927",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1927,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1934",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1934,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1941",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1941,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1948",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1948,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-2-predefined-subroutines.md:1961",
+      "file": "appendix-2-predefined-subroutines.md",
+      "startLine": 1961,
+      "category": "prose-or-diagram"
+    },
+    {
+      "id": "appendix-5-initial-settings.md:5",
+      "file": "appendix-5-initial-settings.md",
+      "startLine": 5,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-8-name-index.md:8",
+      "file": "appendix-8-name-index.md",
+      "startLine": 8,
+      "category": "reader-expected-error"
+    },
+    {
+      "id": "appendix-9-official-distribution-list.md:3",
+      "file": "appendix-9-official-distribution-list.md",
+      "startLine": 3,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-9-official-distribution-list.md:8",
+      "file": "appendix-9-official-distribution-list.md",
+      "startLine": 8,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-9-official-distribution-list.md:14",
+      "file": "appendix-9-official-distribution-list.md",
+      "startLine": 14,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-9-official-distribution-list.md:21",
+      "file": "appendix-9-official-distribution-list.md",
+      "startLine": 21,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-9-official-distribution-list.md:27",
+      "file": "appendix-9-official-distribution-list.md",
+      "startLine": 27,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-9-official-distribution-list.md:33",
+      "file": "appendix-9-official-distribution-list.md",
+      "startLine": 33,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-9-official-distribution-list.md:38",
+      "file": "appendix-9-official-distribution-list.md",
+      "startLine": 38,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-9-official-distribution-list.md:44",
+      "file": "appendix-9-official-distribution-list.md",
+      "startLine": 44,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-9-official-distribution-list.md:50",
+      "file": "appendix-9-official-distribution-list.md",
+      "startLine": 50,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-9-official-distribution-list.md:55",
+      "file": "appendix-9-official-distribution-list.md",
+      "startLine": 55,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-9-official-distribution-list.md:62",
+      "file": "appendix-9-official-distribution-list.md",
+      "startLine": 62,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-9-official-distribution-list.md:67",
+      "file": "appendix-9-official-distribution-list.md",
+      "startLine": 67,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-9-official-distribution-list.md:73",
+      "file": "appendix-9-official-distribution-list.md",
+      "startLine": 73,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-9-official-distribution-list.md:79",
+      "file": "appendix-9-official-distribution-list.md",
+      "startLine": 79,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-9-official-distribution-list.md:86",
+      "file": "appendix-9-official-distribution-list.md",
+      "startLine": 86,
+      "category": "reader-valid"
+    },
+    {
+      "id": "appendix-9-official-distribution-list.md:94",
+      "file": "appendix-9-official-distribution-list.md",
+      "startLine": 94,
+      "category": "reader-valid"
+    },
+    {
+      "id": "index.md:22",
+      "file": "index.md",
+      "startLine": 22,
+      "category": "reader-valid"
+    }
+  ]
+}

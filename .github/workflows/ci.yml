@@ -20,12 +20,14 @@ jobs:
           - os: windows-2022
             node: 22
             upload-vsix: false
-          - os: macos-14
+          - os: macos-15
             node: 22
             upload-vsix: false
 
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    env:
+      MDL_CI_STRICT: "1"
 
     steps:
       - name: Checkout

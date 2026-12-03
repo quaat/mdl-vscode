@@ -11,6 +11,8 @@ jobs:
     container:
       image: racket/racket:8.10-bc@sha256:8c527e0cca4650a6bdd73f3f73fe203ede6317c82f3f3f33bc861cec981e8b2d
     timeout-minutes: 15
+    env:
+      MDL_CI_STRICT: "1"
 
     steps:
       - name: Install Git and CA certificates
