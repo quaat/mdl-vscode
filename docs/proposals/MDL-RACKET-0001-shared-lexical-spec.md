@@ -1,6 +1,7 @@
 # Proposal MDL-RACKET-0001: Shared Lexical Conformance & Reader Alignment
 
 **Target Repository**: `quaat/mdl-racket`
+**Submitted Issue**: https://github.com/quaat/mdl-racket/issues/237
 
 ## Context
 

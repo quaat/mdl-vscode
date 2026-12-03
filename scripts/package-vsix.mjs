@@ -15,5 +15,6 @@ const vsceBin = path.join(ROOT, "node_modules", ".bin", process.platform === "wi
 execFileSync(vsceBin, ["package", "--no-dependencies", "-o", outFile], {
   cwd: pkgDir,
   stdio: "inherit",
+  shell: process.platform === "win32",
 });
 console.log(`[package-vsix] Created ${path.relative(ROOT, outFile)}`);
