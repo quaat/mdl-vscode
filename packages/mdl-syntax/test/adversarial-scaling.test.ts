@@ -14,9 +14,9 @@ describe("Adversarial Scaling & Hard Ceilings (isolated process)", () => {
       timeout: 15_000,
     });
     const report = JSON.parse(out.trim());
-    assert.ok(report.repeatedPeriods.timings[160000] < 1000);
-    assert.ok(report.nestedOpenIncompatibleClose.timings[160000] < 1000);
-    assert.ok(report.longQualifiedAtom.timings[160000] < 1000);
-    assert.ok(report.manyDiagnostics.timings[160000] < 1000);
+    assert.ok(report.repeatedPeriods.timings[320000] < 1000);
+    assert.ok(report.nestedOpenIncompatibleClose.timings[320000] < 1000);
+    assert.ok(report.longQualifiedAtom.timings[320000] < 1000);
+    assert.ok(report.manyDiagnostics.timings[320000] < 1000);
   });
 });

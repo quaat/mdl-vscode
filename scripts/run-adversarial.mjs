@@ -24,7 +24,7 @@ function measureNs(fn) {
   return Math.max(runs[1], 0.05);
 }
 
-const sizes = [10_000, 40_000, 160_000];
+const sizes = [20_000, 80_000, 320_000];
 const generators = {
   repeatedPeriods: (n) => ".".repeat(n),
   nestedOpenIncompatibleClose: (n) => "<".repeat(n / 2) + ")".repeat(n / 2),
@@ -42,9 +42,9 @@ for (const [name, gen] of Object.entries(generators)) {
       lastDoc = parse(input);
     });
     timings[n] = ms;
-    if (name === "manyDiagnostics" && n === 160_000) {
+    if (name === "manyDiagnostics" && n === 320_000) {
       if (!lastDoc.diagnosticsTruncated) {
-        throw new Error("Expected diagnosticsTruncated === true for 160k unmatched ')'");
+        throw new Error("Expected diagnosticsTruncated === true for 320k unmatched ')'");
       }
       if (lastDoc.diagnostics.length !== HARD_MAX_DIAGNOSTICS + 1) {
         throw new Error(
@@ -53,11 +53,11 @@ for (const [name, gen] of Object.entries(generators)) {
       }
     }
   }
-  const ratio = timings[160_000] / timings[40_000];
-  report[name] = { timings, ratio40kTo160k: ratio };
-  // 4x input size must scale sub-quadratically (< 10x, allowing for small-ms noise)
-  if (timings[160_000] > 50 && ratio > 10) {
-    throw new Error(`Superlinear scaling detected for ${name}: 40k=${timings[40_000]}ms, 160k=${timings[160_000]}ms (ratio=${ratio.toFixed(2)})`);
+  const ratio = timings[320_000] / timings[80_000];
+  report[name] = { timings, ratio80kTo320k: ratio };
+  // 4x input size must scale sub-quadratically (< 10x)
+  if (timings[320_000] > 80 && ratio > 10) {
+    throw new Error(`Superlinear scaling detected for ${name}: 80k=${timings[80_000]}ms, 320k=${timings[320_000]}ms (ratio=${ratio.toFixed(2)})`);
   }
 }
 
