@@ -1,0 +1,1102 @@
+import * as fs from "node:fs";
+import * as path from "node:path";
+import {
+  AnalysisConfig,
+  AnalysisDiagnostic,
+  AnalysisResult,
+  analyzeDocument,
+  AtomOccurrence,
+  atomIdentityKey,
+  BindingRegion,
+  DEFAULT_ANALYSIS_CONFIG,
+  getCompletions as getLocalCompletions,
+  getHover as getLocalHover,
+  getSignatureHelp as getLocalSignatureHelp,
+  ParamDetail,
+  SymbolDef,
+} from "@mdl-tools/analysis";
+import { getSubroutine, getType, loadRegistry, MdlRegistry } from "@mdl-tools/registry";
+import { DEFAULT_MAX_FILE_SIZE, HARD_MAX_FILE_SIZE, Token } from "@mdl-tools/syntax";
+import { FloadEdge, HARD_MAX_DEPENDENCY_DEPTH, resolveFloadEdge, traverseDependencies } from "./fload";
+import {
+  DEFAULT_PROJECT_CONFIG,
+  MdlProjectConfig,
+  mergeAnalysisConfig,
+  validateProjectConfig,
+} from "./projectConfig";
+
+export const HARD_MAX_WORKSPACE_FILES = 2_000;
+export const HARD_MAX_WORKSPACE_BYTES = 64 * 1024 * 1024;
+export const HARD_MAX_INDEX_SYMBOLS = 200_000;
+export const HARD_MAX_COMPLETION_RESULTS = 200;
+
+export interface DocumentSymbolNode {
+  name: string;
+  detail?: string;
+  kind: "function" | "macro" | "global" | "type" | "region";
+  start: number;
+  end: number;
+  selectionStart: number;
+  selectionEnd: number;
+  children: DocumentSymbolNode[];
+}
+
+export interface WorkspaceSymbolResult {
+  name: string;
+  rawSpelling: string;
+  kind: SymbolDef["kind"];
+  filePath: string;
+  start: number;
+  end: number;
+  certainty: SymbolDef["certainty"];
+}
+
+export interface DefinitionCandidate {
+  filePath: string;
+  start: number;
+  end: number;
+  kind: SymbolDef["kind"];
+  name: string;
+  rawSpelling: string;
+  certainty: "proven" | "likely" | "unknown";
+  reason: string;
+}
+
+export interface DefinitionResult {
+  candidates: DefinitionCandidate[];
+  ambiguous: boolean;
+  note?: string;
+}
+
+export interface ReferenceCandidate {
+  filePath: string;
+  start: number;
+  end: number;
+  matchKind: "exact-binding" | "apparent-name";
+  role: AtomOccurrence["role"];
+  certainty: "proven" | "likely" | "unknown";
+}
+
+export interface ReferencesResult {
+  references: ReferenceCandidate[];
+  hasDynamicCaveat: boolean;
+}
+
+export interface DocumentHighlightCandidate {
+  start: number;
+  end: number;
+  kind: "write" | "read" | "text";
+}
+
+export interface WorkspaceCompletionCandidate {
+  label: string;
+  kind: "function" | "keyword" | "variable" | "type" | "modifier";
+  detail?: string;
+  documentation?: string;
+  replaceStart: number;
+  replaceEnd: number;
+  sortScore: number;
+}
+
+export type SemanticTokenType =
+  | "keyword"
+  | "function"
+  | "macro"
+  | "parameter"
+  | "variable"
+  | "type"
+  | "declaration";
+
+export type SemanticTokenModifier = "definition" | "declaration" | "readonly" | "defaultLibrary";
+
+export interface SemanticTokenEntry {
+  line: number;
+  startChar: number;
+  length: number;
+  tokenType: SemanticTokenType;
+  modifiers: SemanticTokenModifier[];
+}
+
+interface IndexedDocument {
+  filePath: string;
+  rootPath?: string;
+  text: string;
+  byteLength: number;
+  version?: number;
+  isOverlay: boolean;
+  analysis: AnalysisResult;
+  floadEdges: FloadEdge[];
+}
+
+interface RootEntry {
+  rootPath: string;
+  projectConfig: MdlProjectConfig;
+  partialIndex: boolean;
+  partialReasons: string[];
+}
+
+const FSUBR_KEYWORDS = new Set([
+  "AND",
+  "BIND",
+  "COND",
+  "DEFMAC",
+  "DEFINE",
+  "FUNCTION",
+  "GDECL",
+  "OR",
+  "PROG",
+  "QUOTE",
+  "REPEAT",
+  "STACKFORM",
+  "UNWIND",
+]);
+
+function escapeMarkdown(text: string): string {
+  return text.replace(/([\\`*_{}[\]()#+\-.!<>|])/g, "\\$1");
+}
+
+function globToRegex(glob: string): RegExp {
+  const escaped = glob
+    .replace(/\\/g, "/")
+    .replace(/[.+^${}()|[\]]/g, "\\$&")
+    .replace(/\*\*\//g, "\u0001")
+    .replace(/\*\*/g, "\u0000")
+    .replace(/\*/g, "[^/]*")
+    .replace(/\?/g, "[^/]")
+    .replace(/\u0001/g, "(?:.*/)?")
+    .replace(/\u0000/g, ".*");
+  return new RegExp(`^${escaped}$`);
+}
+
+function tokenAt(tokens: Token[], offset: number): Token | undefined {
+  let lo = 0;
+  let hi = tokens.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const tok = tokens[mid];
+    if (offset < tok.start) {
+      hi = mid - 1;
+    } else if (offset >= tok.end) {
+      lo = mid + 1;
+    } else {
+      return tok;
+    }
+  }
+  return undefined;
+}
+
+function normalizePath(p: string): string {
+  return path.resolve(p);
+}
+
+export class WorkspaceIndex {
+  private readonly registry: MdlRegistry;
+  private editorSettings: Partial<AnalysisConfig> = {};
+  private cliOverrides: Partial<AnalysisConfig> = {};
+  private readonly roots = new Map<string, RootEntry>();
+  private readonly docs = new Map<string, IndexedDocument>();
+  private reanalyzedCount = 0;
+
+  constructor(registry: MdlRegistry = loadRegistry()) {
+    this.registry = registry;
+  }
+
+  public setEditorSettings(settings: Partial<AnalysisConfig>): void {
+    this.editorSettings = settings;
+  }
+
+  public setCliOverrides(overrides: Partial<AnalysisConfig>): void {
+    this.cliOverrides = overrides;
+  }
+
+  public addRoot(rootPath: string, projectConfig?: MdlProjectConfig): void {
+    const norm = normalizePath(rootPath);
+    let cfg = projectConfig;
+    if (!cfg) {
+      const cfgFile = path.join(norm, "mdl.project.json");
+      if (fs.existsSync(cfgFile)) {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(cfgFile, "utf8"));
+          const res = validateProjectConfig(parsed);
+          cfg = res.valid ? res.config : { ...DEFAULT_PROJECT_CONFIG };
+        } catch {
+          cfg = { ...DEFAULT_PROJECT_CONFIG };
+        }
+      } else {
+        cfg = { ...DEFAULT_PROJECT_CONFIG };
+      }
+    }
+    this.roots.set(norm, {
+      rootPath: norm,
+      projectConfig: cfg,
+      partialIndex: false,
+      partialReasons: [],
+    });
+  }
+
+  public removeRoot(rootPath: string): void {
+    const norm = normalizePath(rootPath);
+    this.roots.delete(norm);
+    for (const [filePath, doc] of this.docs.entries()) {
+      if (doc.rootPath === norm && !doc.isOverlay) {
+        this.docs.delete(filePath);
+      } else if (doc.rootPath === norm) {
+        doc.rootPath = undefined;
+      }
+    }
+  }
+
+  public getRoots(): string[] {
+    return [...this.roots.keys()];
+  }
+
+  private findRootForFile(filePath: string): RootEntry | undefined {
+    const norm = normalizePath(filePath);
+    let best: RootEntry | undefined;
+    for (const root of this.roots.values()) {
+      const rel = path.relative(root.rootPath, norm);
+      if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))) {
+        if (!best || root.rootPath.length > best.rootPath.length) {
+          best = root;
+        }
+      }
+    }
+    return best;
+  }
+
+  private effectiveConfigForRoot(root?: RootEntry): AnalysisConfig {
+    const proj = root ? root.projectConfig : DEFAULT_PROJECT_CONFIG;
+    return mergeAnalysisConfig(proj, this.editorSettings, this.cliOverrides);
+  }
+
+  private analyzeAndStore(
+    filePath: string,
+    text: string,
+    isOverlay: boolean,
+    version?: number
+  ): IndexedDocument {
+    const norm = normalizePath(filePath);
+    const root = this.findRootForFile(norm);
+    const cfg = this.effectiveConfigForRoot(root);
+    const analysis = analyzeDocument(text, cfg, this.registry);
+    this.reanalyzedCount += 1;
+
+    const floadEdges: FloadEdge[] = root
+      ? analysis.documentIndex.floadCalls.map((call) =>
+          resolveFloadEdge(
+            norm,
+            call,
+            root.rootPath,
+            root.projectConfig.sourceRoots,
+            root.projectConfig.pathMappings
+          )
+        )
+      : [];
+
+    const doc: IndexedDocument = {
+      filePath: norm,
+      rootPath: root?.rootPath,
+      text,
+      byteLength: Buffer.byteLength(text, "utf8"),
+      version,
+      isOverlay,
+      analysis,
+      floadEdges,
+    };
+    this.docs.set(norm, doc);
+    return doc;
+  }
+
+  public indexRoot(rootPath: string): { indexedFiles: number; partialIndex: boolean; reasons: string[] } {
+    const norm = normalizePath(rootPath);
+    if (!this.roots.has(norm)) {
+      this.addRoot(norm);
+    }
+    const root = this.roots.get(norm)!;
+    const cfg = root.projectConfig;
+    const includeRes = cfg.include.map(globToRegex);
+    const excludeRes = cfg.exclude.map(globToRegex);
+    const maxFiles = Math.min(cfg.limits.maxFiles ?? HARD_MAX_WORKSPACE_FILES, HARD_MAX_WORKSPACE_FILES);
+    const maxTotalBytes = Math.min(
+      cfg.limits.maxTotalBytes ?? HARD_MAX_WORKSPACE_BYTES,
+      HARD_MAX_WORKSPACE_BYTES
+    );
+    const maxFileSize = Math.min(
+      cfg.limits.maxFileSize ?? DEFAULT_MAX_FILE_SIZE,
+      HARD_MAX_FILE_SIZE
+    );
+
+    const reasons: string[] = [];
+    let totalBytes = 0;
+    let totalSymbols = 0;
+    let indexedFiles = 0;
+
+    let canonicalRoot: string;
+    try {
+      canonicalRoot = fs.realpathSync(norm);
+    } catch {
+      root.partialIndex = true;
+      root.partialReasons = ["Root directory could not be canonicalized."];
+      return { indexedFiles: 0, partialIndex: true, reasons: root.partialReasons };
+    }
+
+    const stack: Array<{ dir: string; depth: number }> = [{ dir: canonicalRoot, depth: 0 }];
+    while (stack.length > 0) {
+      if (indexedFiles >= maxFiles) {
+        reasons.push(`File limit (${maxFiles}) reached.`);
+        break;
+      }
+      const { dir, depth } = stack.pop()!;
+      if (depth > 64) {
+        reasons.push(`Directory traversal depth limit reached at ${dir}.`);
+        continue;
+      }
+      let entries: fs.Dirent[];
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      entries.sort((a, b) => a.name.localeCompare(b.name));
+      for (const entry of entries) {
+        if (entry.name === ".git" || entry.name === "node_modules") continue;
+        const full = path.join(dir, entry.name);
+        let st: fs.Stats;
+        try {
+          st = fs.lstatSync(full);
+        } catch {
+          continue;
+        }
+        if (st.isSymbolicLink()) continue; // Security: never follow symlinks
+        const rel = path.relative(canonicalRoot, full).replace(/\\/g, "/");
+        if (excludeRes.some((r) => r.test(rel))) continue;
+        if (st.isDirectory()) {
+          stack.push({ dir: full, depth: depth + 1 });
+        } else if (st.isFile()) {
+          if (!includeRes.some((r) => r.test(rel))) continue;
+          if (indexedFiles >= maxFiles) {
+            reasons.push(`File limit (${maxFiles}) reached.`);
+            break;
+          }
+          if (st.size > maxFileSize) {
+            reasons.push(`File ${rel} exceeds maxFileSize (${maxFileSize}).`);
+            continue;
+          }
+          if (totalBytes + st.size > maxTotalBytes) {
+            reasons.push(`Total workspace byte limit (${maxTotalBytes}) reached.`);
+            break;
+          }
+          if (totalSymbols >= HARD_MAX_INDEX_SYMBOLS) {
+            reasons.push(`Total symbol cap (${HARD_MAX_INDEX_SYMBOLS}) reached.`);
+            break;
+          }
+          // Preserve open overlay if already open
+          const existing = this.docs.get(full);
+          if (existing?.isOverlay) {
+            indexedFiles += 1;
+            totalBytes += existing.byteLength;
+            totalSymbols += existing.analysis.symbols.length;
+            continue;
+          }
+          try {
+            const text = fs.readFileSync(full, "utf8");
+            const doc = this.analyzeAndStore(full, text, false);
+            indexedFiles += 1;
+            totalBytes += doc.byteLength;
+            totalSymbols += doc.analysis.symbols.length;
+          } catch {
+            reasons.push(`Failed to read ${rel}.`);
+          }
+        }
+      }
+    }
+
+    root.partialIndex = reasons.length > 0;
+    root.partialReasons = reasons;
+    return { indexedFiles, partialIndex: root.partialIndex, reasons };
+  }
+
+  public openOverlay(filePath: string, text: string, version = 1): AnalysisResult {
+    return this.analyzeAndStore(filePath, text, true, version).analysis;
+  }
+
+  public updateOverlay(filePath: string, text: string, version: number): AnalysisResult {
+    return this.analyzeAndStore(filePath, text, true, version).analysis;
+  }
+
+  public closeOverlay(filePath: string): void {
+    const norm = normalizePath(filePath);
+    const existing = this.docs.get(norm);
+    if (!existing) return;
+    if (existing.rootPath && fs.existsSync(norm)) {
+      try {
+        const st = fs.lstatSync(norm);
+        if (st.isFile() && !st.isSymbolicLink()) {
+          const text = fs.readFileSync(norm, "utf8");
+          this.analyzeAndStore(norm, text, false);
+          return;
+        }
+      } catch {
+        // Fall through to delete
+      }
+    }
+    this.docs.delete(norm);
+  }
+
+  public upsertDiskFile(filePath: string, text?: string): void {
+    const norm = normalizePath(filePath);
+    const existing = this.docs.get(norm);
+    if (existing?.isOverlay) return; // Overlay takes precedence over disk changes
+    if (text !== undefined) {
+      this.analyzeAndStore(norm, text, false);
+      return;
+    }
+    try {
+      const st = fs.lstatSync(norm);
+      if (st.isFile() && !st.isSymbolicLink()) {
+        this.analyzeAndStore(norm, fs.readFileSync(norm, "utf8"), false);
+      }
+    } catch {
+      this.docs.delete(norm);
+    }
+  }
+
+  public removeFile(filePath: string): void {
+    const norm = normalizePath(filePath);
+    const existing = this.docs.get(norm);
+    if (existing && !existing.isOverlay) {
+      this.docs.delete(norm);
+    }
+  }
+
+  public getDocument(filePath: string): IndexedDocument | undefined {
+    return this.docs.get(normalizePath(filePath));
+  }
+
+  public getStats(): {
+    files: number;
+    totalSymbols: number;
+    totalBytes: number;
+    reanalyzedCount: number;
+  } {
+    let totalSymbols = 0;
+    let totalBytes = 0;
+    for (const d of this.docs.values()) {
+      totalSymbols += d.analysis.symbols.length;
+      totalBytes += d.byteLength;
+    }
+    return {
+      files: this.docs.size,
+      totalSymbols,
+      totalBytes,
+      reanalyzedCount: this.reanalyzedCount,
+    };
+  }
+
+  private getScopedDocuments(filePath: string): IndexedDocument[] {
+    const norm = normalizePath(filePath);
+    const target = this.docs.get(norm);
+    if (!target) return [];
+    if (!target.rootPath) return [target];
+    const out: IndexedDocument[] = [];
+    for (const doc of this.docs.values()) {
+      if (doc.rootPath === target.rootPath) {
+        out.push(doc);
+      }
+    }
+    return out;
+  }
+
+  private getReachableFileSet(fromFile: string): Set<string> {
+    const norm = normalizePath(fromFile);
+    const scoped = this.getScopedDocuments(norm);
+    const edgeMap = new Map<string, FloadEdge[]>();
+    for (const doc of scoped) {
+      edgeMap.set(doc.filePath, doc.floadEdges);
+    }
+    const traversal = traverseDependencies([norm], edgeMap, HARD_MAX_DEPENDENCY_DEPTH);
+    return new Set(traversal.reachableFiles);
+  }
+
+  public getFloadEdges(filePath: string): FloadEdge[] {
+    return this.docs.get(normalizePath(filePath))?.floadEdges ?? [];
+  }
+
+  public getDocumentSymbols(filePath: string): DocumentSymbolNode[] {
+    const doc = this.docs.get(normalizePath(filePath));
+    if (!doc) return [];
+
+    const byRegion = new Map<number, DocumentSymbolNode>();
+    const topLevel: DocumentSymbolNode[] = [];
+
+    // Build region hierarchy for nested PROG/REPEAT/BIND/FUNCTION
+    for (const reg of doc.analysis.documentIndex.bindingRegions) {
+      const node: DocumentSymbolNode = {
+        name: reg.kind,
+        detail: reg.activationName ? `activation ${reg.activationName}` : undefined,
+        kind: "region",
+        start: reg.start,
+        end: reg.end,
+        selectionStart: reg.start,
+        selectionEnd: Math.min(reg.end, reg.start + reg.kind.length + 1),
+        children: [],
+      };
+      byRegion.set(reg.id, node);
+    }
+
+    for (const sym of doc.analysis.symbols) {
+      if (sym.kind === "local") continue;
+      const symNode: DocumentSymbolNode = {
+        name: sym.rawSpelling,
+        detail: sym.params ? `(${sym.params.join(" ")})` : sym.kind,
+        kind: sym.kind,
+        start: sym.start,
+        end: sym.end,
+        selectionStart: sym.start,
+        selectionEnd: sym.end,
+        children: [],
+      };
+      if (sym.regionId && byRegion.has(sym.regionId) && (sym.kind === "function" || sym.kind === "macro")) {
+        const regNode = byRegion.get(sym.regionId)!;
+        symNode.start = regNode.start;
+        symNode.end = regNode.end;
+        symNode.children = regNode.children;
+        byRegion.set(sym.regionId, symNode);
+        topLevel.push(symNode);
+      } else {
+        topLevel.push(symNode);
+      }
+    }
+
+    for (const reg of doc.analysis.documentIndex.bindingRegions) {
+      if (reg.kind === "DEFINE" || reg.kind === "DEFMAC") continue;
+      const node = byRegion.get(reg.id)!;
+      if (reg.parentId && byRegion.has(reg.parentId)) {
+        byRegion.get(reg.parentId)!.children.push(node);
+      } else {
+        topLevel.push(node);
+      }
+    }
+
+    return topLevel.sort((a, b) => a.start - b.start);
+  }
+
+  public searchWorkspaceSymbols(query: string, rootPath?: string): WorkspaceSymbolResult[] {
+    const q = query.trim().toLowerCase();
+    const targetRoot = rootPath ? normalizePath(rootPath) : undefined;
+    const out: WorkspaceSymbolResult[] = [];
+    for (const doc of this.docs.values()) {
+      if (targetRoot && doc.rootPath !== targetRoot) continue;
+      for (const sym of doc.analysis.symbols) {
+        if (sym.kind === "local") continue;
+        if (q && !sym.pname.toLowerCase().includes(q) && !sym.rawSpelling.toLowerCase().includes(q)) {
+          continue;
+        }
+        out.push({
+          name: sym.pname,
+          rawSpelling: sym.rawSpelling,
+          kind: sym.kind,
+          filePath: doc.filePath,
+          start: sym.start,
+          end: sym.end,
+          certainty: sym.certainty,
+        });
+        if (out.length >= 200) return out;
+      }
+    }
+    return out;
+  }
+
+  private occurrenceAt(doc: IndexedDocument, offset: number): AtomOccurrence | undefined {
+    for (const occ of doc.analysis.documentIndex.occurrences) {
+      if (offset >= occ.start && offset <= occ.end) {
+        return occ;
+      }
+    }
+    return undefined;
+  }
+
+  public findDefinitions(filePath: string, offset: number): DefinitionResult {
+    const doc = this.docs.get(normalizePath(filePath));
+    if (!doc) return { candidates: [], ambiguous: false };
+
+    const tok = tokenAt(doc.analysis.doc.tokens, offset);
+    if (!tok || tok.kind !== "atom") {
+      return { candidates: [], ambiguous: false };
+    }
+
+    const targetKey = atomIdentityKey(tok);
+    const occ = this.occurrenceAt(doc, offset);
+
+    // 1. Local binding check inside current or enclosing BindingRegion
+    if (occ && (occ.role === "local-ref" || occ.role === "param") && occ.regionId !== undefined) {
+      const regionMap = new Map<number, BindingRegion>();
+      for (const r of doc.analysis.documentIndex.bindingRegions) {
+        regionMap.set(r.id, r);
+      }
+      const localCands: DefinitionCandidate[] = [];
+      let curId: number | undefined = occ.regionId;
+      while (curId !== undefined) {
+        const reg = regionMap.get(curId);
+        if (!reg) break;
+        for (const p of reg.params) {
+          if (atomIdentityKey(p) === targetKey) {
+            localCands.push({
+              filePath: doc.filePath,
+              start: p.start,
+              end: p.end,
+              kind: "local",
+              name: p.pname,
+              rawSpelling: p.rawSpelling,
+              certainty: "likely",
+              reason: `Parameter in enclosing ${reg.kind} binding region`,
+            });
+          }
+        }
+        curId = reg.parentId;
+      }
+      for (const sym of doc.analysis.symbols) {
+        if (sym.kind === "local" && sym.regionId === occ.regionId && atomIdentityKey(sym) === targetKey) {
+          if (!localCands.some((c) => c.start === sym.start && c.end === sym.end)) {
+            localCands.push({
+              filePath: doc.filePath,
+              start: sym.start,
+              end: sym.end,
+              kind: "local",
+              name: sym.pname,
+              rawSpelling: sym.rawSpelling,
+              certainty: "likely",
+              reason: "Local SET/activation binding in region",
+            });
+          }
+        }
+      }
+      if (localCands.length > 0) {
+        return {
+          candidates: localCands,
+          ambiguous: localCands.length > 1,
+        };
+      }
+    }
+
+    // 2. Global / Function / Macro / Type candidates across scoped workspace files
+    const scoped = this.getScopedDocuments(doc.filePath);
+    const reachable = this.getReachableFileSet(doc.filePath);
+    const candidates: DefinitionCandidate[] = [];
+
+    for (const d of scoped) {
+      for (const sym of d.analysis.symbols) {
+        if (sym.kind === "local") continue;
+        if (atomIdentityKey(sym) !== targetKey) continue;
+        const isReachable = d.filePath === doc.filePath || reachable.has(d.filePath);
+        candidates.push({
+          filePath: d.filePath,
+          start: sym.start,
+          end: sym.end,
+          kind: sym.kind,
+          name: sym.pname,
+          rawSpelling: sym.rawSpelling,
+          certainty: isReachable ? "likely" : "unknown",
+          reason: isReachable
+            ? `Defined in ${d.filePath === doc.filePath ? "current file" : "FLOAD-reachable file"}`
+            : "Same-OBLIST definition in workspace (FLOAD reachability unconfirmed)",
+        });
+      }
+    }
+
+    candidates.sort((a, b) => {
+      if (a.filePath === doc.filePath && b.filePath !== doc.filePath) return -1;
+      if (b.filePath === doc.filePath && a.filePath !== doc.filePath) return 1;
+      if (a.certainty === "likely" && b.certainty !== "likely") return -1;
+      if (b.certainty === "likely" && a.certainty !== "likely") return 1;
+      return a.filePath.localeCompare(b.filePath) || a.start - b.start;
+    });
+
+    return {
+      candidates,
+      ambiguous: candidates.length > 1,
+      note:
+        candidates.length > 1
+          ? "Multiple plausible definitions found; MDL dynamic binding prevents selecting a single definitive target."
+          : undefined,
+    };
+  }
+
+  public findReferences(
+    filePath: string,
+    offset: number,
+    includeDeclaration = true
+  ): ReferencesResult {
+    const doc = this.docs.get(normalizePath(filePath));
+    if (!doc) return { references: [], hasDynamicCaveat: true };
+
+    const tok = tokenAt(doc.analysis.doc.tokens, offset);
+    if (!tok || tok.kind !== "atom") {
+      return { references: [], hasDynamicCaveat: true };
+    }
+
+    const targetPname = tok.pname;
+    const targetKey = atomIdentityKey(tok);
+    const sourceOcc = this.occurrenceAt(doc, offset);
+    const isLocalTarget = sourceOcc?.role === "param" || sourceOcc?.role === "local-ref";
+    const scoped = this.getScopedDocuments(doc.filePath);
+    const references: ReferenceCandidate[] = [];
+
+    for (const d of scoped) {
+      for (const occ of d.analysis.documentIndex.occurrences) {
+        if (occ.pname !== targetPname) continue;
+        const isDecl =
+          occ.role === "definition" || occ.role === "param" || occ.role === "declaration";
+        if (!includeDeclaration && isDecl) continue;
+
+        let matchKind: "exact-binding" | "apparent-name" = "apparent-name";
+        let certainty: "proven" | "likely" | "unknown" = "unknown";
+
+        if (isLocalTarget && sourceOcc?.regionId !== undefined) {
+          if (
+            d.filePath === doc.filePath &&
+            occ.regionId === sourceOcc.regionId &&
+            occ.identityKey === targetKey
+          ) {
+            matchKind = "exact-binding";
+            certainty = "likely";
+          }
+        } else if (occ.identityKey === targetKey) {
+          matchKind = "exact-binding";
+          certainty = "likely";
+        }
+
+        references.push({
+          filePath: d.filePath,
+          start: occ.start,
+          end: occ.end,
+          matchKind,
+          role: occ.role,
+          certainty,
+        });
+      }
+    }
+
+    return {
+      references,
+      hasDynamicCaveat: true,
+    };
+  }
+
+  public findDocumentHighlights(filePath: string, offset: number): DocumentHighlightCandidate[] {
+    const doc = this.docs.get(normalizePath(filePath));
+    if (!doc) return [];
+    const tok = tokenAt(doc.analysis.doc.tokens, offset);
+    if (!tok || tok.kind !== "atom") return [];
+    const targetKey = atomIdentityKey(tok);
+    const out: DocumentHighlightCandidate[] = [];
+    for (const occ of doc.analysis.documentIndex.occurrences) {
+      if (occ.identityKey !== targetKey) continue;
+      const kind: DocumentHighlightCandidate["kind"] =
+        occ.role === "definition" ||
+        occ.role === "assignment-global" ||
+        occ.role === "assignment-local" ||
+        occ.role === "param"
+          ? "write"
+          : "read";
+      out.push({ start: occ.start, end: occ.end, kind });
+    }
+    return out;
+  }
+
+  public getCompletions(filePath: string, offset: number): WorkspaceCompletionCandidate[] {
+    const doc = this.docs.get(normalizePath(filePath));
+    if (!doc) return [];
+
+    // Compute exact replacement span preserving ., ,, #, and OBLIST prefixes
+    const tok = tokenAt(doc.analysis.doc.tokens, Math.max(0, offset - 1));
+    let replaceStart = offset;
+    let replaceEnd = offset;
+    let typedPrefix = "";
+    let prefixChar: string | undefined;
+
+    if (tok && tok.kind === "atom" && offset >= tok.start && offset <= tok.end) {
+      // Only replace the pname portion before any !- trailer
+      const trailerIdx = tok.text.indexOf("!-");
+      const pnameEnd = trailerIdx >= 0 ? tok.start + trailerIdx : tok.end;
+      replaceStart = tok.start;
+      replaceEnd = Math.min(pnameEnd, offset);
+      typedPrefix = doc.text.slice(replaceStart, replaceEnd);
+      if (tok.start > 0) {
+        const prev = tokenAt(doc.analysis.doc.tokens, tok.start - 1);
+        if (prev && prev.kind === "prefix") prefixChar = prev.prefix;
+      }
+    } else if (tok && tok.kind === "hashType") {
+      replaceStart = tok.start + 1; // Preserve '#'
+      replaceEnd = offset;
+      typedPrefix = doc.text.slice(replaceStart, replaceEnd);
+      prefixChar = "#";
+    } else if (tok && tok.kind === "prefix") {
+      prefixChar = tok.prefix;
+    }
+
+    const base = getLocalCompletions(doc.analysis, offset, this.registry);
+    const byLabel = new Map<string, WorkspaceCompletionCandidate>();
+    for (const c of base) {
+      const score = typedPrefix && c.label.startsWith(typedPrefix) ? 10 : 50;
+      byLabel.set(`${c.kind}:${c.label}`, {
+        ...c,
+        replaceStart,
+        replaceEnd,
+        sortScore: score,
+      });
+    }
+
+    // Add workspace globals/functions/macros/types (never indiscriminate locals from other files)
+    if (prefixChar !== ".") {
+      const scoped = this.getScopedDocuments(doc.filePath);
+      const reachable = this.getReachableFileSet(doc.filePath);
+      for (const d of scoped) {
+        if (d.filePath === doc.filePath) continue;
+        const isReach = reachable.has(d.filePath);
+        for (const sym of d.analysis.symbols) {
+          if (sym.kind === "local") continue;
+          if (prefixChar === "#" && sym.kind !== "type") continue;
+          if (typedPrefix && !sym.pname.toUpperCase().startsWith(typedPrefix.toUpperCase())) continue;
+          const key = `${sym.kind}:${sym.pname}`;
+          if (byLabel.has(key)) continue;
+          byLabel.set(key, {
+            label: sym.pname,
+            kind: sym.kind === "global" ? "variable" : sym.kind === "type" ? "type" : "function",
+            detail: `${isReach ? "FLOAD" : "Workspace"} ${sym.kind} (${path.basename(d.filePath)})`,
+            replaceStart,
+            replaceEnd,
+            sortScore: isReach ? 15 : 40,
+          });
+        }
+      }
+    }
+
+    const results = [...byLabel.values()];
+    results.sort((a, b) => a.sortScore - b.sortScore || a.label.localeCompare(b.label));
+    return results.slice(0, HARD_MAX_COMPLETION_RESULTS);
+  }
+
+  private formatUserSignature(sym: SymbolDef): string {
+    const details = sym.paramDetails ?? [];
+    const parts: string[] = [];
+    let lastMode: ParamDetail["kind"] | undefined;
+    for (const p of details) {
+      if (p.kind === "aux") continue; // Never show AUX/EXTRA as caller-supplied
+      if (p.kind === "optional" && lastMode !== "optional") parts.push('"OPTIONAL"');
+      else if (p.kind === "tuple" && lastMode !== "tuple") parts.push('"TUPLE"');
+      else if (p.kind === "args" && lastMode !== "args") parts.push('"ARGS"');
+      parts.push(p.kind === "quoted" ? `'${p.pname}` : p.pname);
+      lastMode = p.kind;
+    }
+    return `<${sym.pname}${parts.length > 0 ? " " + parts.join(" ") : ""}>`;
+  }
+
+  public getHover(filePath: string, offset: number): { markdown: string; start: number; end: number } | undefined {
+    const doc = this.docs.get(normalizePath(filePath));
+    if (!doc) return undefined;
+
+    const base = getLocalHover(doc.analysis, offset, this.registry);
+    const tok = tokenAt(doc.analysis.doc.tokens, offset);
+    if (!tok || tok.kind !== "atom") return base;
+
+    const defs = this.findDefinitions(filePath, offset);
+    const workspaceLines: string[] = [];
+    if (defs.candidates.length > 0) {
+      const targetKey = atomIdentityKey(tok);
+      const scoped = this.getScopedDocuments(doc.filePath);
+      const matchedSyms: Array<{ sym: SymbolDef; file: string }> = [];
+      for (const d of scoped) {
+        for (const s of d.analysis.symbols) {
+          if (atomIdentityKey(s) === targetKey && (s.kind === "function" || s.kind === "macro")) {
+            matchedSyms.push({ sym: s, file: d.filePath });
+          }
+        }
+      }
+      if (matchedSyms.length > 0) {
+        const first = matchedSyms[0];
+        const sig = this.formatUserSignature(first.sym);
+        workspaceLines.push(`\`\`\`mdl\n${sig}\n\`\`\``);
+      }
+      for (const c of defs.candidates.slice(0, 5)) {
+        const line = (this.docs.get(c.filePath)?.analysis.lineIndex.positionAt(c.start).line ?? 0) + 1;
+        workspaceLines.push(
+          `- **${escapeMarkdown(c.kind)}** \`${escapeMarkdown(c.rawSpelling)}\` in ${escapeMarkdown(path.basename(c.filePath))}:${line} (${c.certainty})`
+        );
+      }
+    }
+
+    if (workspaceLines.length === 0) return base;
+    const wsMd = workspaceLines.join("\n\n");
+    if (base) {
+      return {
+        markdown: `${base.markdown}\n\n---\n\n${wsMd}`,
+        start: base.start,
+        end: base.end,
+      };
+    }
+    return {
+      markdown: wsMd,
+      start: tok.start,
+      end: tok.end,
+    };
+  }
+
+  public getSignatureHelp(
+    filePath: string,
+    offset: number
+  ): ReturnType<typeof getLocalSignatureHelp> {
+    const doc = this.docs.get(normalizePath(filePath));
+    if (!doc) return undefined;
+    const localSig = getLocalSignatureHelp(doc.analysis, offset, this.registry);
+    if (localSig) return localSig;
+
+    // Walk CST to find innermost Form containing offset
+    let cur = doc.analysis.doc as { children: import("@mdl-tools/syntax").CstNode[]; kind: string };
+    let innermostForm: import("@mdl-tools/syntax").CstNode | undefined;
+    while (true) {
+      let next: import("@mdl-tools/syntax").CstNode | undefined;
+      for (const ch of cur.children) {
+        if (offset >= ch.start && offset <= ch.end) {
+          next = ch;
+          break;
+        }
+      }
+      if (!next) break;
+      if (next.kind === "Form") innermostForm = next;
+      cur = next;
+    }
+    if (!innermostForm) return undefined;
+    const elems = innermostForm.children.filter(
+      (c) => c.kind !== "Comment" && c.kind !== "LangLine"
+    );
+    if (elems.length === 0) return undefined;
+    const head = elems[0];
+    if (head.kind !== "Atom" || head.token?.kind !== "atom") return undefined;
+
+    const defs = this.findDefinitions(filePath, head.start + 1);
+    if (defs.candidates.length !== 1) return undefined; // Ambiguous or unknown -> do not guess
+    const cand = defs.candidates[0];
+    if (cand.kind !== "function" && cand.kind !== "macro") return undefined;
+    const targetDoc = this.docs.get(cand.filePath);
+    const sym = targetDoc?.analysis.symbols.find(
+      (s) => s.start === cand.start && s.end === cand.end
+    );
+    if (!sym || !sym.paramDetails) return undefined;
+    const callerParams = sym.paramDetails.filter((p) => p.kind !== "aux");
+    let activeParameter = 0;
+    for (let i = 1; i < elems.length; i++) {
+      if (elems[i].end <= offset) {
+        activeParameter += 1;
+      } else {
+        break;
+      }
+    }
+    return {
+      label: this.formatUserSignature(sym),
+      documentation: `Workspace ${sym.kind} defined in ${path.basename(cand.filePath)}`,
+      parameters: callerParams.map((p) => ({ label: p.pname })),
+      activeParameter: Math.min(activeParameter, Math.max(0, callerParams.length - 1)),
+    };
+  }
+
+  public getSemanticTokens(filePath: string): SemanticTokenEntry[] {
+    const doc = this.docs.get(normalizePath(filePath));
+    if (!doc || doc.analysis.doc.tooLarge) return [];
+
+    const entries: SemanticTokenEntry[] = [];
+    const seen = new Set<string>();
+    const pushToken = (
+      start: number,
+      end: number,
+      tokenType: SemanticTokenType,
+      modifiers: SemanticTokenModifier[] = []
+    ) => {
+      if (end <= start) return;
+      const pos = doc.analysis.lineIndex.positionAt(start);
+      const endPos = doc.analysis.lineIndex.positionAt(end);
+      // Keep single-line semantic tokens for strict LSP compatibility
+      if (pos.line !== endPos.line) return;
+      const length = endPos.character - pos.character;
+      if (length <= 0) return;
+      const key = `${pos.line}:${pos.character}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      entries.push({ line: pos.line, startChar: pos.character, length, tokenType, modifiers });
+    };
+
+    const userDefinedNames = new Set(
+      doc.analysis.symbols.map((s) => atomIdentityKey(s))
+    );
+
+    for (const occ of doc.analysis.documentIndex.occurrences) {
+      if (occ.role === "type-ref") {
+        const typeName = occ.pname;
+        const isBuiltin = Boolean(getType(typeName, this.registry));
+        pushToken(
+          occ.start,
+          occ.end,
+          occ.evalContext === "decl-syntax" ? "declaration" : "type",
+          isBuiltin ? ["defaultLibrary"] : []
+        );
+      } else if (occ.role === "definition") {
+        const sym = doc.analysis.symbols.find((s) => s.start === occ.start && s.end === occ.end);
+        const tt: SemanticTokenType =
+          sym?.kind === "macro" ? "macro" : sym?.kind === "type" ? "type" : "function";
+        pushToken(occ.start, occ.end, tt, ["definition"]);
+      } else if (occ.role === "param") {
+        pushToken(occ.start, occ.end, "parameter", ["declaration"]);
+      } else if (occ.role === "local-ref" || occ.role === "assignment-local") {
+        pushToken(occ.start, occ.end, "variable", []);
+      } else if (occ.role === "global-ref" || occ.role === "assignment-global") {
+        pushToken(occ.start, occ.end, "variable", ["readonly"]);
+      } else if (occ.role === "invocation") {
+        const unqualified = occ.trailers.length === 0 || (occ.trailers.length === 1 && occ.trailers[0] === "");
+        const subr = unqualified ? getSubroutine(occ.pname, this.registry) : undefined;
+        if (FSUBR_KEYWORDS.has(occ.pname) && unqualified) {
+          pushToken(occ.start, occ.end, "keyword", ["defaultLibrary"]);
+        } else if (subr) {
+          pushToken(occ.start, occ.end, "function", ["defaultLibrary"]);
+        } else if (userDefinedNames.has(occ.identityKey)) {
+          pushToken(occ.start, occ.end, "function", []);
+        }
+      }
+    }
+
+    entries.sort((a, b) => a.line - b.line || a.startChar - b.startChar);
+    return entries;
+  }
+
+  public getWorkspaceDiagnostics(filePath: string): AnalysisDiagnostic[] {
+    const doc = this.docs.get(normalizePath(filePath));
+    if (!doc) return [];
+    const diags = [...doc.analysis.diagnostics];
+
+    const root = doc.rootPath ? this.roots.get(doc.rootPath) : undefined;
+    if (root?.partialIndex) {
+      diags.push({
+        code: "MDL-WSP-001",
+        message: `Workspace index is partial (${root.partialReasons[0] ?? "limit reached"}); cross-file results may be incomplete.`,
+        start: 0,
+        end: 0,
+        severity: "info",
+        certainty: "proven",
+      });
+    }
+
+    for (const edge of doc.floadEdges) {
+      if (edge.status === "missing" || edge.status === "external-blocked" || edge.status === "historical-unmapped") {
+        diags.push({
+          code: "MDL-WSP-002",
+          message: `FLOAD dependency '${edge.requestedSpec ?? "<dynamic>"}' is ${edge.status}${edge.reason ? `: ${edge.reason}` : ""}`,
+          start: edge.start,
+          end: edge.end,
+          severity: edge.status === "external-blocked" ? "warning" : "info",
+          certainty: "proven",
+        });
+      }
+    }
+
+    return diags;
+  }
+}

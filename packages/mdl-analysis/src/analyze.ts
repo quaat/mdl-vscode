@@ -520,9 +520,11 @@ export function analyzeDocument(
               certainty: "likely",
             });
           }
-        } else if (headAtom && isRootOrUnqualified(headAtom)) {
-          const headName = headAtom.pname;
+        } else if (headAtom) {
           recordOccurrence(headAtom, "invocation", ctx, regionId);
+        }
+        if (headAtom && isRootOrUnqualified(headAtom)) {
+          const headName = headAtom.pname;
 
           if (TYPE_CUSTOMIZATION_ATOMS.has(headName)) {
             hasTypeCustomization = true;
