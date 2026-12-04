@@ -1,9 +1,9 @@
 # Milestone M4 Evidence Report (`0.4.0` — Conservative MDL Formatter)
 
-- **Gate Result**: `PASS`
+- **Gate Result**: `PASS` (pending PR #2 hosted CI confirmation on final commit; release tag/publication require explicit maintainer approval)
 - **Branch**: `m4-conservative-formatter`
-- **Base Commit (M3.1)**: `11460df` (PR #1)
-- **Verified Implementation Commit**: `c8fcf52`
+- **Base Commit (M3.1)**: `7ca4ceb` (PR #1, merged cleanly into `m4-conservative-formatter`)
+- **Code-Bearing Commit**: `ee378cc`
 - **Target Version**: `0.4.0`
 
 ## Upstream Provenance (`sources.lock.json`)
@@ -14,49 +14,48 @@
 - `mdl_racket`: `f17e7b9a3458443a8cbfcb00e36e822cd0da6c41`
 - `mdl_websrv`: `04f6299d1b98a6536e602b0de56d96f48125470c`
 
-## Summary of Delivered Capabilities
+## Summary of Delivered Capabilities (including Part A Consolidation)
 
 1. **`@mdl-tools/formatter` (`packages/mdl-formatter`)**:
    - Conservative, non-evaluating formatter built on `@mdl-tools/syntax` (`ADR-0013`).
-   - Normalizes leading indentation (`DEFINE`, `DEFMAC`, `FUNCTION`, `PROG`, `REPEAT`, `BIND`, `UNWIND`, `COND`, `LIST`, `VECTOR`, `UVECTOR`, `FORM`, `SEGMENT`, `TEMPLATE`) and trailing line whitespace outside protected spans while preserving comments, strings, character literals (including EOL `!\ `), escapes, OBLIST trailers, CRLF/LF, UTF-8 BOM, and final newlines byte-for-byte.
-   - Pre-edit abstention on syntax/incomplete errors, `tooLarge` (enforced pre-parse against `HARD_MAX_FILE_SIZE`), `READ-TABLE`/`PARSE-TABLE` customization (including `BIND`/`PROG`/`REPEAT` binding lists), layout-sensitive read-time evaluation (`%`/`%%` calling I/O/reader functions, `Typed`, `Segment`, or non-allowlisted forms), and `mdl-racket` incompatibilities (`MDL-FMT-RACKET-UNSUPPORTED`).
+   - Normalizes leading indentation and trailing line whitespace outside protected spans while preserving comments, strings, character literals (including EOL `!\ `), escapes, OBLIST trailers, CRLF/LF, UTF-8 BOM, and final newlines byte-for-byte.
+   - Pre-edit abstention on syntax/incomplete errors, `tooLarge` (enforced pre-parse against `HARD_MAX_FILE_SIZE`), any `READ-TABLE`/`PARSE-TABLE` (`MDL-FMT-READER-CUSTOMIZED`) or `EVALTYPE`/`APPLYTYPE` (`MDL-FMT-EVAL-CUSTOMIZED`) atom or string literal, layout-sensitive `%`/`%%` read-time evaluation (`isReadEvalLayoutSafe`, allowing only leaf literals, `%<>`, and nested `ReadMacro`s), and `mdl-racket` incompatibilities (`MDL-FMT-RACKET-UNSUPPORTED`).
+   - Single shared configuration precedence (`resolveEffectiveFormatterConfig`): `defaults < LSP FormattingOptions < mdl.project.json < explicit editor settings < CLI overrides`, clamped to `HARD_MAX_FILE_SIZE` (`8 MiB`), with `indentSize` in `1..8` and `maxFileSize` in `1024..HARD_MAX_FILE_SIZE`.
    - Post-edit validation (`validateFormattedOutput`) enforcing sorted non-overlapping edits, UTF-8 byte cap, zero introduced syntax errors, 1-to-1 non-trivia token equality, byte-exact comment preservation, CST structural equivalence, `toRacketAst` projection equivalence, and idempotence (`secondEdits.length === 0`).
-   - `O(N log N)` monotonic CST cursor (`containers` + `comments` stacks) and `WeakMap` `nonTriviaChildren` caching.
 2. **`mdl-fmt` CLI (`packages/mdl-formatter/src/cli.ts`)**:
-   - Supports `--check`, `--write` (atomic write with `O_NOFOLLOW`/`O_NONBLOCK`, bounded `fstatSync` read, `fchmodSync`, pre-rename `(dev, ino, size, mtimeMs)` identity verification), `--diff`, `--stdin`, `--indent-size`, `--use-tabs`/`--no-tabs`, `--max-file-size`, `--project`/`--no-project` (`mdl.project.json` discovery, project-relative globs, limits, and profile), `--strict`, `-q`/`--quiet`, `-V`/`--version`, `-h`/`--help`.
-3. **LSP & VS Code Integration**:
-   - Optional `format: { indentSize, useTabs }` in `MdlProjectConfig` and `schemas/mdl.project.schema.json`.
-   - `textDocument/formatting` and `textDocument/rangeFormatting` in `@mdl-tools/language-server` (`resolveFormatOptions` with longest-root matching and `projectConfig.format < mdl.format.* < LSP options` precedence).
-   - `mdl.format.indentSize` (default `2`) and `mdl.format.useTabs` (default `false`) in `packages/vscode-mdl/package.json` and `readExplicitMdlSettings` middleware (no default `editor.formatOnSave`).
+   - Uses `resolveEffectiveFormatterConfig` for both formatting and I/O size limits (`readStdin` and `readFileBoundedNoFollow`).
+3. **LSP, On-Type Indentation & Packaged VSIX Acceptance**:
+   - `MdlOnTypeFormattingProvider` (`packages/vscode-mdl/src/indent.ts`) skips `#lang mdl`/BOM line 0, continuation lines after odd trailing backslashes, `Comment` CST spans, and EOF after unterminated string/character literals.
+   - `scripts/smoke-vsix.mjs` + `packages/vscode-mdl/test/integration/packaged-vsix-runner.ts` install the candidate `.vsix` into an isolated `--extensions-dir` and verify extension identity/version, bundled assets, commands, LSP diagnostics/hover/completion/navigation/formatting, commenting, escaped-bracket jump, and Restricted Mode on VS Code `1.90.2` and `1.96.4`.
+   - `scripts/generate-provenance.mjs` generates `dist/PROVENANCE.json` directly from `sources.lock.json`.
 
-## Verification Commands & Exit Statuses
+## Verification Commands & Exit Statuses (at `ee378cc`)
 
 | Check | Command | Result |
 | --- | --- | --- |
 | Build & Bundle | `npm run build` | `PASS` (exit 0, all 8 packages + grammar) |
 | Codebase Lint & Typecheck | `npm run lint:codebase` | `PASS` (exit 0, v0.4.0, zero forbidden APIs or raw `any`) |
-| Unit, Property, CLI, LSP & Grammar Suites | `MDL_CI_STRICT=1 npm test` | `PASS` (exit 0; 16/16 formatter tests, 108/108 grammar corpus) |
+| Unit, Property, CLI, LSP & Grammar Suites | `MDL_CI_STRICT=1 npm test` | `PASS` (exit 0; 18/18 formatter tests, 108/108 grammar corpus) |
 | Differential Conformance (`mdl/parser.rkt`) | `MDL_CI_STRICT=1 npm run test:differential` | `PASS` (exit 0; `0 MISMATCH` across 108 corpus files + 312 manual blocks) |
-| Formatter Corpus Conformance & AST Equivalence | `MDL_CI_STRICT=1 MDL_FORMATTER_REQUIRE_RACKET=1 node scripts/verify-formatter-corpus.mjs` | `PASS` (exit 0; 108 files, 91.7% coverage, 68 AST pairs compared, `0` mismatches) |
+| Formatter Corpus & Manual Conformance | `MDL_CI_STRICT=1 MDL_FORMATTER_REQUIRE_RACKET=1 node scripts/verify-formatter-corpus.mjs` | `PASS` (exit 0; 108 corpus + 312 manual blocks, 88 AST pairs compared, `0` mismatches, `0` idempotence/validation failures) |
 | Performance Benchmarks | `node --expose-gc scripts/bench-m4.mjs` | `PASS` (exit 0; all 5 p95 budgets met, `heapUsed=5.0MiB`) |
-| Packaging & Tarball/VSIX Smoke Tests | `npm run package && node scripts/smoke-lint-pkg.mjs && node scripts/smoke-lsp-pkg.mjs && node scripts/smoke-fmt-pkg.mjs && node scripts/verify-package-contents.mjs && node scripts/test-release-guards.mjs && node scripts/smoke-vsix.mjs` | `PASS` (exit 0) |
-| VS Code Integration (`1.90.2` & `1.96.4` + Restricted Mode) | `npm run test:integration` and `VSCODE_TEST_VERSION=1.96.4 npm run test:integration` | `PASS` (exit 0; 7/7 + Restricted Mode on both versions) |
+| Packaging & Tarball Smoke Tests | `npm run package && node scripts/smoke-lint-pkg.mjs && node scripts/smoke-lsp-pkg.mjs && node scripts/smoke-fmt-pkg.mjs && node scripts/verify-package-contents.mjs && node scripts/test-release-guards.mjs` | `PASS` (exit 0) |
+| Packaged VSIX Runtime & Restricted Mode (`1.90.2` + `1.96.4`) | `node scripts/smoke-vsix.mjs && VSCODE_TEST_VERSION=1.96.4 node scripts/smoke-vsix.mjs` | `PASS` (exit 0 on both `1.90.2` and `1.96.4`) |
+| VS Code Integration (`1.90.2` + Restricted Mode) | `npm run test:integration` | `PASS` (exit 0; 7/7 + Restricted Mode) |
 
 ## `0.4.0` Release Artifacts (`dist/SHA256SUMS`)
 
 ```text
-c905c3cb98f49629c020d683a5720b6b4e7ac0ac0ded38c65dbb48424a188e02  mdl-language-0.4.0.vsix
+68140b29d2a865403b49893206029bfd88199f5578cc74d0bbf99b193e711b68  mdl-language-0.4.0.vsix
 37a5b08d07ec7ab77d37fc117af7c2a38d060f3f772e3714c5c255bf18f6d90e  mdl-tools-lint-0.4.0.tgz
-6b635de1b75651cebe21eb83b1bc59f90ca3e1cc11532c9cc45740578d6eb5f9  mdl-tools-language-server-0.4.0.tgz
-ba6ff912392c2fc327b31bd33190116594ce292eabbec6b5bf8311ba9e090e2f  mdl-tools-formatter-0.4.0.tgz
+7e401cf30ac64bba6da75c5cd5646a3200579537e39e838fd3c6730a3305d181  mdl-tools-language-server-0.4.0.tgz
+75ec2be6b62a7bc1b6149e931ebf8c6cec8bf3e6410169be9c7d26eb60597cb4  mdl-tools-formatter-0.4.0.tgz
 ```
 
-## Hosted CI Verification (PR #2, commit `31b4cec`)
+## Hosted CI Verification (PR #2)
 
 - **PR #2**: <https://github.com/quaat/mdl-vscode/pull/2> (`m4-conservative-formatter` -> `m3.1-production-stabilization`)
-- **CI (Ubuntu 24.04 Node 20/22, Windows Server 2022 Node 22, macOS 15 Node 22)**: `PASS` — <https://github.com/quaat/mdl-vscode/actions/runs/47311504526>
-- **Differential Conformance (Racket `8.10-bc`, `MDL_CI_STRICT=1`, `MDL_FORMATTER_REQUIRE_RACKET=1`)**: `PASS` — <https://github.com/quaat/mdl-vscode/actions/runs/47311504655>
-- **MDL Lint Example**: `PASS` — <https://github.com/quaat/mdl-vscode/actions/runs/47311504460>
+- *(Pending final push of Part A consolidation commits)*
 
 ## Sub-Reports
 
