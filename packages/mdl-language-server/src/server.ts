@@ -152,8 +152,13 @@ export function startLanguageServer(): void {
   const workspace = new WorkspaceIndex(registry);
 
   const docVersions = new Map<string, number>();
+  const dirtyDocs = new Map<string, TextDocument>();
+  const pendingAnalysis = new Map<string, ReturnType<typeof setTimeout>>();
   const pendingDiagnostics = new Map<string, ReturnType<typeof setTimeout>>();
   const uriByKey = new Map<string, string>();
+  const watchedQueue = new Map<string, FileChangeType>();
+  let watchedTimer: ReturnType<typeof setTimeout> | undefined;
+  let isShuttingDown = false;
   let hasWorkspaceFolderCapability = false;
   let hasConfigurationCapability = false;
   let initialFolders: string[] = [];
@@ -199,22 +204,59 @@ export function startLanguageServer(): void {
     });
   }
 
-  function scheduleDiagnostics(textDoc: TextDocument, immediate = false): void {
+  function ensureAnalyzed(textDoc: TextDocument): string {
     const uri = textDoc.uri;
-    const existing = pendingDiagnostics.get(uri);
-    if (existing) clearTimeout(existing);
-
-    const delay = immediate ? 0 : 75;
-    const timer = setTimeout(() => {
-      pendingDiagnostics.delete(uri);
-      publishDiagnosticsFor(textDoc);
-    }, delay);
-    pendingDiagnostics.set(uri, timer);
+    const key = trackUri(uri);
+    if (dirtyDocs.has(uri)) {
+      const timer = pendingAnalysis.get(uri);
+      if (timer) {
+        clearTimeout(timer);
+        pendingAnalysis.delete(uri);
+      }
+      dirtyDocs.delete(uri);
+      workspace.updateOverlay(key, textDoc.getText(), textDoc.version);
+    }
+    return key;
   }
 
-  function reanalyzeOpenDocuments(): void {
+  function scheduleAnalysisAndDiagnostics(textDoc: TextDocument, immediate = false): void {
+    const uri = textDoc.uri;
+    const existingA = pendingAnalysis.get(uri);
+    if (existingA) clearTimeout(existingA);
+    const existingD = pendingDiagnostics.get(uri);
+    if (existingD) clearTimeout(existingD);
+
+    if (immediate) {
+      ensureAnalyzed(textDoc);
+      const timer = setTimeout(() => {
+        pendingDiagnostics.delete(uri);
+        if (!isShuttingDown) publishDiagnosticsFor(textDoc);
+      }, 0);
+      pendingDiagnostics.set(uri, timer);
+      return;
+    }
+
+    dirtyDocs.set(uri, textDoc);
+    const timer = setTimeout(() => {
+      pendingAnalysis.delete(uri);
+      if (isShuttingDown) return;
+      ensureAnalyzed(textDoc);
+      publishDiagnosticsFor(textDoc);
+    }, 75);
+    pendingAnalysis.set(uri, timer);
+  }
+
+  function reanalyzeOpenDocuments(onlyPaths?: Iterable<string>): void {
+    const targetSet = onlyPaths ? new Set(onlyPaths) : undefined;
     for (const doc of documents.all()) {
       const key = trackUri(doc.uri);
+      if (targetSet && !targetSet.has(key)) continue;
+      dirtyDocs.delete(doc.uri);
+      const t = pendingAnalysis.get(doc.uri);
+      if (t) {
+        clearTimeout(t);
+        pendingAnalysis.delete(doc.uri);
+      }
       workspace.openOverlay(key, doc.getText(), doc.version);
       publishDiagnosticsFor(doc);
     }
@@ -361,22 +403,25 @@ export function startLanguageServer(): void {
   });
 
   connection.onInitialized(() => {
-    // Yield to event loop so initialize response is flushed immediately, then index roots
-    setImmediate(() => {
+    // Yield to event loop so initialize response is flushed immediately, then index roots asynchronously
+    setImmediate(async () => {
       for (const folder of initialFolders) {
+        if (isShuttingDown) return;
         try {
           workspace.addRoot(folder);
-          workspace.indexRoot(folder);
-          publishRootConfigDiagnostics(folder);
+          await workspace.indexRootAsync(folder, () => isShuttingDown);
+          if (!isShuttingDown) publishRootConfigDiagnostics(folder);
         } catch {
           // Ignore invalid root
         }
       }
-      void refreshConfigFromClient();
+      if (!isShuttingDown) {
+        void refreshConfigFromClient();
+      }
     });
 
     if (hasWorkspaceFolderCapability) {
-      connection.workspace.onDidChangeWorkspaceFolders((ev) => {
+      connection.workspace.onDidChangeWorkspaceFolders(async (ev) => {
         for (const rem of ev.removed) {
           const { fsPath, isFile } = uriToKey(rem.uri);
           if (isFile) {
@@ -388,18 +433,21 @@ export function startLanguageServer(): void {
           }
         }
         for (const add of ev.added) {
+          if (isShuttingDown) return;
           const { fsPath, isFile } = uriToKey(add.uri);
           if (isFile) {
             try {
               workspace.addRoot(fsPath);
-              workspace.indexRoot(fsPath);
-              publishRootConfigDiagnostics(fsPath);
+              await workspace.indexRootAsync(fsPath, () => isShuttingDown);
+              if (!isShuttingDown) publishRootConfigDiagnostics(fsPath);
             } catch {
               // Ignore invalid root
             }
           }
         }
-        void refreshConfigFromClient();
+        if (!isShuttingDown) {
+          void refreshConfigFromClient();
+        }
       });
     }
   });
@@ -414,57 +462,93 @@ export function startLanguageServer(): void {
     }
   });
 
-  connection.onDidChangeWatchedFiles((params) => {
-    let changed = false;
-    for (const ch of params.changes) {
-      const { fsPath, isFile } = uriToKey(ch.uri);
+  function flushWatchedFiles(): void {
+    if (isShuttingDown || watchedQueue.size === 0) return;
+    const batch = [...watchedQueue.entries()];
+    watchedQueue.clear();
+    const affectedKeys = new Set<string>();
+    for (const [uriStr, changeType] of batch) {
+      const { fsPath, isFile } = uriToKey(uriStr);
       if (!isFile) continue;
-      changed = true;
       if (path.basename(fsPath) === "mdl.project.json") {
         const dir = path.dirname(fsPath);
         const rel = workspace.reloadRootConfig(dir);
         if (rel.reloaded) {
           publishRootConfigDiagnostics(dir);
+          for (const ov of rel.affectedOverlays) affectedKeys.add(ov);
         }
-      } else if (ch.type === FileChangeType.Deleted) {
+      } else if (changeType === FileChangeType.Deleted) {
+        for (const ov of workspace.getAffectedOpenFiles(fsPath)) affectedKeys.add(ov);
         workspace.removeFile(fsPath);
       } else {
         workspace.upsertDiskFile(fsPath);
+        for (const ov of workspace.getAffectedOpenFiles(fsPath)) affectedKeys.add(ov);
       }
     }
-    if (changed) {
-      reanalyzeOpenDocuments();
+    if (affectedKeys.size > 0) {
+      reanalyzeOpenDocuments(affectedKeys);
     }
+  }
+
+  connection.onDidChangeWatchedFiles((params) => {
+    for (const ch of params.changes) {
+      watchedQueue.set(ch.uri, ch.type);
+    }
+    if (watchedTimer) clearTimeout(watchedTimer);
+    watchedTimer = setTimeout(() => {
+      watchedTimer = undefined;
+      flushWatchedFiles();
+    }, 50);
   });
 
   documents.onDidOpen((e) => {
     docVersions.set(e.document.uri, e.document.version);
     const key = trackUri(e.document.uri);
     workspace.openOverlay(key, e.document.getText(), e.document.version);
-    scheduleDiagnostics(e.document, true);
+    scheduleAnalysisAndDiagnostics(e.document, true);
   });
 
   documents.onDidChangeContent((e) => {
     docVersions.set(e.document.uri, e.document.version);
-    const key = trackUri(e.document.uri);
-    workspace.updateOverlay(key, e.document.getText(), e.document.version);
-    scheduleDiagnostics(e.document, false);
+    scheduleAnalysisAndDiagnostics(e.document, false);
   });
 
   documents.onDidSave((e) => {
-    scheduleDiagnostics(e.document, true);
+    scheduleAnalysisAndDiagnostics(e.document, true);
   });
 
   documents.onDidClose((e) => {
-    const timer = pendingDiagnostics.get(e.document.uri);
-    if (timer) {
-      clearTimeout(timer);
+    const dTimer = pendingDiagnostics.get(e.document.uri);
+    if (dTimer) {
+      clearTimeout(dTimer);
       pendingDiagnostics.delete(e.document.uri);
     }
+    const aTimer = pendingAnalysis.get(e.document.uri);
+    if (aTimer) {
+      clearTimeout(aTimer);
+      pendingAnalysis.delete(e.document.uri);
+    }
+    dirtyDocs.delete(e.document.uri);
     docVersions.delete(e.document.uri);
     const key = trackUri(e.document.uri);
     workspace.closeOverlay(key);
+    if (!workspace.getDocument(key)) {
+      uriByKey.delete(key);
+    }
     connection.sendDiagnostics({ uri: e.document.uri, diagnostics: [] });
+  });
+
+  connection.onShutdown(() => {
+    isShuttingDown = true;
+    for (const t of pendingDiagnostics.values()) clearTimeout(t);
+    for (const t of pendingAnalysis.values()) clearTimeout(t);
+    if (watchedTimer) clearTimeout(watchedTimer);
+    pendingDiagnostics.clear();
+    pendingAnalysis.clear();
+    watchedQueue.clear();
+    dirtyDocs.clear();
+    docVersions.clear();
+    uriByKey.clear();
   });
 
   connection.onHover((params, token: CancellationToken): Hover | null => {
@@ -472,7 +556,7 @@ export function startLanguageServer(): void {
       if (token.isCancellationRequested) return null;
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return null;
-      const key = trackUri(doc.uri);
+      const key = ensureAnalyzed(doc);
       const indexed = workspace.getDocument(key);
       if (!indexed) return null;
       const offset = doc.offsetAt(params.position);
@@ -492,7 +576,7 @@ export function startLanguageServer(): void {
       if (token.isCancellationRequested) return [];
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return [];
-      const key = trackUri(doc.uri);
+      const key = ensureAnalyzed(doc);
       const indexed = workspace.getDocument(key);
       if (!indexed) return [];
       const offset = doc.offsetAt(params.position);
@@ -518,7 +602,7 @@ export function startLanguageServer(): void {
       if (token.isCancellationRequested) return null;
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return null;
-      const key = trackUri(doc.uri);
+      const key = ensureAnalyzed(doc);
       const offset = doc.offsetAt(params.position);
       const sig = workspace.getSignatureHelp(key, offset);
       if (!sig) return null;
@@ -543,7 +627,7 @@ export function startLanguageServer(): void {
       if (token.isCancellationRequested) return [];
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return [];
-      const key = trackUri(doc.uri);
+      const key = ensureAnalyzed(doc);
       const indexed = workspace.getDocument(key);
       if (!indexed) return [];
       const syms = workspace.getDocumentSymbols(key);
@@ -606,7 +690,7 @@ export function startLanguageServer(): void {
       if (token.isCancellationRequested) return [];
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return [];
-      const key = trackUri(doc.uri);
+      const key = ensureAnalyzed(doc);
       const offset = doc.offsetAt(params.position);
       const res = workspace.findDefinitions(key, offset);
       const locs: Location[] = [];
@@ -629,7 +713,7 @@ export function startLanguageServer(): void {
       if (token.isCancellationRequested) return [];
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return [];
-      const key = trackUri(doc.uri);
+      const key = ensureAnalyzed(doc);
       const offset = doc.offsetAt(params.position);
       const res = workspace.findReferences(key, offset, params.context.includeDeclaration);
       const locs: Location[] = [];
@@ -652,7 +736,7 @@ export function startLanguageServer(): void {
       if (token.isCancellationRequested) return [];
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return [];
-      const key = trackUri(doc.uri);
+      const key = ensureAnalyzed(doc);
       const indexed = workspace.getDocument(key);
       if (!indexed) return [];
       const offset = doc.offsetAt(params.position);
@@ -675,7 +759,8 @@ export function startLanguageServer(): void {
     const builder = new SemanticTokensBuilder();
     try {
       if (token.isCancellationRequested) return builder.build();
-      const key = trackUri(params.textDocument.uri);
+      const doc = documents.get(params.textDocument.uri);
+      const key = doc ? ensureAnalyzed(doc) : trackUri(params.textDocument.uri);
       const entries = workspace.getSemanticTokens(key);
       for (const e of entries) {
         const typeIdx = TOKEN_TYPE_INDEX.get(e.tokenType);
@@ -703,7 +788,7 @@ export function startLanguageServer(): void {
       if (!arg.uri || !arg.position) return null;
       const doc = documents.get(arg.uri);
       if (!doc) return null;
-      const key = trackUri(doc.uri);
+      const key = ensureAnalyzed(doc);
       const offset = doc.offsetAt(arg.position);
       const definitions = workspace.findDefinitions(key, offset);
       const references = workspace.findReferences(key, offset, arg.includeDeclaration ?? true);
