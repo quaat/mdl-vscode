@@ -51,6 +51,13 @@ c905c3cb98f49629c020d683a5720b6b4e7ac0ac0ded38c65dbb48424a188e02  mdl-language-0
 ba6ff912392c2fc327b31bd33190116594ce292eabbec6b5bf8311ba9e090e2f  mdl-tools-formatter-0.4.0.tgz
 ```
 
+## Hosted CI Verification (PR #2, commit `31b4cec`)
+
+- **PR #2**: <https://github.com/quaat/mdl-vscode/pull/2> (`m4-conservative-formatter` -> `m3.1-production-stabilization`)
+- **CI (Ubuntu 24.04 Node 20/22, Windows Server 2022 Node 22, macOS 15 Node 22)**: `PASS` — <https://github.com/quaat/mdl-vscode/actions/runs/47311504526>
+- **Differential Conformance (Racket `8.10-bc`, `MDL_CI_STRICT=1`, `MDL_FORMATTER_REQUIRE_RACKET=1`)**: `PASS` — <https://github.com/quaat/mdl-vscode/actions/runs/47311504655>
+- **MDL Lint Example**: `PASS` — <https://github.com/quaat/mdl-vscode/actions/runs/47311504460>
+
 ## Sub-Reports
 
 - [Formatter Conformance Report](FORMATTER-CONFORMANCE.md)
