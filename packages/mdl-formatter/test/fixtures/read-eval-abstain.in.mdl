@@ -1,0 +1,4 @@
+; Golden fixture: read-time evaluation %<...> inside form abstains
+<DEFINE  FOO ()
+  %<+ 1 2>
+<+ 3 4>>
