@@ -204,7 +204,7 @@ export function startLanguageServer(): void {
     });
   }
 
-  function ensureAnalyzed(textDoc: TextDocument): string {
+  function ensureAnalyzed(textDoc: TextDocument, scheduleDiag = true): string {
     const uri = textDoc.uri;
     const key = trackUri(uri);
     if (dirtyDocs.has(uri)) {
@@ -215,6 +215,17 @@ export function startLanguageServer(): void {
       }
       dirtyDocs.delete(uri);
       workspace.updateOverlay(key, textDoc.getText(), textDoc.version);
+      if (scheduleDiag && !isShuttingDown) {
+        const existingD = pendingDiagnostics.get(uri);
+        if (existingD) clearTimeout(existingD);
+        pendingDiagnostics.set(
+          uri,
+          setTimeout(() => {
+            pendingDiagnostics.delete(uri);
+            if (!isShuttingDown) publishDiagnosticsFor(textDoc);
+          }, 0)
+        );
+      }
     }
     return key;
   }
@@ -227,7 +238,7 @@ export function startLanguageServer(): void {
     if (existingD) clearTimeout(existingD);
 
     if (immediate) {
-      ensureAnalyzed(textDoc);
+      ensureAnalyzed(textDoc, false);
       const timer = setTimeout(() => {
         pendingDiagnostics.delete(uri);
         if (!isShuttingDown) publishDiagnosticsFor(textDoc);

@@ -28,6 +28,9 @@ jobs:
       - name: Verify strict semver tag and synchronized versions
         run: node scripts/verify-release-version.mjs --tag "${GITHUB_REF_NAME}"
 
+      - name: Build packages before typecheck gate
+        run: npm run build
+
       - name: Run codebase lint and typecheck
         run: npm run lint:codebase
 
@@ -180,7 +183,12 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mdl-release-${{ github.ref_name }}
-          path: dist/*
+          path: |
+            dist/mdl-language-*.vsix
+            dist/mdl-tools-lint-*.tgz
+            dist/mdl-tools-language-server-*.tgz
+            dist/SHA256SUMS
+            dist/PROVENANCE.json
           retention-days: 30
 
   publish-release:
@@ -196,16 +204,23 @@ jobs:
           name: mdl-release-${{ github.ref_name }}
           path: dist
 
-      - name: Refuse to overwrite existing release and create GitHub Release
+      - name: Verify checksums, tag immutability, and create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          VER="${GITHUB_REF_NAME#v}"
+          (cd dist && sha256sum -c SHA256SUMS)
           if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             echo "Release ${GITHUB_REF_NAME} already exists; refusing to overwrite." >&2
             exit 1
           fi
           gh release create "${GITHUB_REF_NAME}" \
+            --verify-tag \
             --repo "${GITHUB_REPOSITORY}" \
             --title "MDL Language Support ${GITHUB_REF_NAME}" \
             --generate-notes \
-            dist/*
+            "dist/mdl-language-${VER}.vsix" \
+            "dist/mdl-tools-lint-${VER}.tgz" \
+            "dist/mdl-tools-language-server-${VER}.tgz" \
+            "dist/SHA256SUMS" \
+            "dist/PROVENANCE.json"

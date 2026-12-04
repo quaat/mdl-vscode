@@ -180,5 +180,18 @@ describe("@mdl-tools/lint CLI and Editor Parity (M2D / M2.1)", () => {
     fs.writeFileSync(path.join(badProj, "mdl.project.json"), JSON.stringify({ schemaVersion: 99 }), "utf8");
     fs.writeFileSync(path.join(badProj, "a.mdl"), "<+ 1 2>\n", "utf8");
     assert.strictEqual(runCli([badProj]).exitCode, 2);
+
+    // M31-REV-02 & M31-REV-11: parent-dir symlink blocked and oversized glob returns exit 2
+    const symParentWs = path.join(tmpDir, "sym-parent-ws");
+    const symOutside = path.join(tmpDir, "sym-outside");
+    fs.mkdirSync(symParentWs, { recursive: true });
+    fs.mkdirSync(symOutside, { recursive: true });
+    fs.writeFileSync(path.join(symOutside, "leak.mdl"), "<NTH>\n", "utf8");
+    fs.symlinkSync(symOutside, path.join(symParentWs, "link"));
+    const leakRes = runCli(["--no-project", path.join(symParentWs, "link", "leak.mdl")]);
+    assert.strictEqual(leakRes.exitCode, 2);
+
+    const badGlobRes = runCli(["--no-project", "--include", "a".repeat(513), projDir]);
+    assert.strictEqual(badGlobRes.exitCode, 2);
   });
 });

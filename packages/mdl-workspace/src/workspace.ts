@@ -32,7 +32,7 @@ import {
   isEligibleRelPath,
   isInsideRoot,
   isVirtualPath,
-  readBoundedRegularFile,
+  readBoundedRegularFileWithinRoot,
   readProjectConfigFile,
 } from "./fsPolicy";
 import { compileGlob } from "./glob";
@@ -152,6 +152,7 @@ interface RootEntry {
   configErrors: string[];
   partialIndex: boolean;
   partialReasons: string[];
+  scanGeneration: number;
 }
 
 const FSUBR_KEYWORDS = new Set([
@@ -248,6 +249,7 @@ export class WorkspaceIndex {
       cfg = res.config;
       configErrors = res.valid ? [] : res.errors;
     }
+    const prevGen = this.roots.get(canonical)?.scanGeneration ?? 0;
     this.roots.set(canonical, {
       rootPath: canonical,
       rawRootPath,
@@ -255,6 +257,7 @@ export class WorkspaceIndex {
       configErrors,
       partialIndex: false,
       partialReasons: [],
+      scanGeneration: prevGen + 1,
     });
   }
 
@@ -274,6 +277,7 @@ export class WorkspaceIndex {
     const res = readProjectConfigFile(root.rootPath, DEFAULT_PROJECT_CONFIG);
     root.projectConfig = res.config;
     root.configErrors = res.valid ? [] : res.errors;
+    root.scanGeneration += 1;
     this.indexRoot(root.rootPath);
 
     const affectedOverlays: string[] = [];
@@ -289,6 +293,7 @@ export class WorkspaceIndex {
     const root = this.findRegisteredRoot(rootPath);
     if (!root) return;
     const norm = root.rootPath;
+    root.scanGeneration += 1;
     this.roots.delete(norm);
     this.rootEditorSettings.delete(norm);
     for (const [filePath, doc] of [...this.docs.entries()]) {
@@ -427,8 +432,8 @@ export class WorkspaceIndex {
     const doc: IndexedDocument = {
       filePath: key,
       rootPath: root?.rootPath,
-      text,
-      byteLength: Buffer.byteLength(text, "utf8"),
+      text: analysis.doc.tooLarge ? "" : text,
+      byteLength: analysis.doc.tooLarge ? 0 : Buffer.byteLength(text, "utf8"),
       version,
       isOverlay,
       analysis,
@@ -461,7 +466,8 @@ export class WorkspaceIndex {
   private checkRootResourceBudget(
     root: RootEntry,
     candidateKey: string,
-    candidateBytes: number
+    candidateBytes: number,
+    candidateSymbols = 0
   ): string | undefined {
     const cfg = root.projectConfig;
     const maxFiles = Math.min(cfg.limits.maxFiles ?? HARD_MAX_WORKSPACE_FILES, HARD_MAX_WORKSPACE_FILES);
@@ -476,7 +482,7 @@ export class WorkspaceIndex {
     if (usage.bytes + candidateBytes > maxTotalBytes) {
       return `Total workspace byte limit (${maxTotalBytes}) reached.`;
     }
-    if (usage.symbols >= HARD_MAX_INDEX_SYMBOLS) {
+    if (usage.symbols + candidateSymbols > HARD_MAX_INDEX_SYMBOLS) {
       return `Total symbol cap (${HARD_MAX_INDEX_SYMBOLS}) reached.`;
     }
     return undefined;
@@ -595,10 +601,16 @@ export class WorkspaceIndex {
             totalSymbols += existing.analysis.symbols.length;
             continue;
           }
-          const readRes = readBoundedRegularFile(full, maxFileSize);
+          const readRes = readBoundedRegularFileWithinRoot(root.rootPath, rel, maxFileSize);
           if (!readRes.ok) {
             reasons.push(`Skipped ${rel}: ${readRes.reason}`);
             continue;
+          }
+          const cfgEff = this.effectiveConfigForRoot(root);
+          const candidateAnalysis = analyzeDocument(readRes.text, cfgEff, this.registry);
+          if (totalSymbols + candidateAnalysis.symbols.length > HARD_MAX_INDEX_SYMBOLS) {
+            reasons.push(`Total symbol cap (${HARD_MAX_INDEX_SYMBOLS}) reached.`);
+            break;
           }
           const doc = this.analyzeAndStore(full, root, readRes.text, false);
           indexedFiles += 1;
@@ -620,6 +632,10 @@ export class WorkspaceIndex {
   ): Promise<{ indexedFiles: number; partialIndex: boolean; reasons: string[]; aborted: boolean }> {
     const { root, includeMatchers, excludeMatchers, maxFiles, maxTotalBytes, maxFileSize } =
       this.prepareRootScan(rootPath);
+    root.scanGeneration += 1;
+    const expectedGen = root.scanGeneration;
+    const isCancelled = () =>
+      Boolean(shouldAbort?.()) || this.roots.get(root.rootPath)?.scanGeneration !== expectedGen;
 
     const reasons: string[] = [];
     const seenDiskFiles = new Set<string>();
@@ -627,11 +643,23 @@ export class WorkspaceIndex {
     let totalSymbols = 0;
     let indexedFiles = 0;
     let dirEntriesVisited = 0;
-    let filesSinceYield = 0;
+    let entriesSinceYield = 0;
+    let lastYieldMs = Date.now();
+
+    const maybeYield = async (): Promise<boolean> => {
+      if (isCancelled()) return true;
+      if (entriesSinceYield >= 200 || Date.now() - lastYieldMs >= 15) {
+        entriesSinceYield = 0;
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        lastYieldMs = Date.now();
+        if (isCancelled()) return true;
+      }
+      return false;
+    };
 
     const stack: Array<{ dir: string; depth: number }> = [{ dir: root.rootPath, depth: 0 }];
     while (stack.length > 0) {
-      if (shouldAbort?.()) {
+      if (isCancelled()) {
         return { indexedFiles, partialIndex: true, reasons: ["Indexing aborted."], aborted: true };
       }
       if (indexedFiles >= maxFiles) {
@@ -655,7 +683,8 @@ export class WorkspaceIndex {
       }
       entries.sort((a, b) => a.name.localeCompare(b.name));
       for (const entry of entries) {
-        if (shouldAbort?.()) {
+        entriesSinceYield += 1;
+        if (await maybeYield()) {
           return { indexedFiles, partialIndex: true, reasons: ["Indexing aborted."], aborted: true };
         }
         dirEntriesVisited += 1;
@@ -702,24 +731,32 @@ export class WorkspaceIndex {
             totalSymbols += existing.analysis.symbols.length;
             continue;
           }
-          const readRes = readBoundedRegularFile(full, maxFileSize);
+          const readRes = readBoundedRegularFileWithinRoot(root.rootPath, rel, maxFileSize);
           if (!readRes.ok) {
             reasons.push(`Skipped ${rel}: ${readRes.reason}`);
             continue;
+          }
+          if (isCancelled()) {
+            return { indexedFiles, partialIndex: true, reasons: ["Indexing aborted."], aborted: true };
+          }
+          const cfgEff = this.effectiveConfigForRoot(root);
+          const candidateAnalysis = analyzeDocument(readRes.text, cfgEff, this.registry);
+          if (totalSymbols + candidateAnalysis.symbols.length > HARD_MAX_INDEX_SYMBOLS) {
+            reasons.push(`Total symbol cap (${HARD_MAX_INDEX_SYMBOLS}) reached.`);
+            break;
           }
           const doc = this.analyzeAndStore(full, root, readRes.text, false);
           indexedFiles += 1;
           totalBytes += doc.byteLength;
           totalSymbols += doc.analysis.symbols.length;
-          filesSinceYield += 1;
-          if (filesSinceYield >= 25) {
-            filesSinceYield = 0;
-            await new Promise<void>((resolve) => setImmediate(resolve));
-          }
+          entriesSinceYield += 8;
         }
       }
     }
 
+    if (isCancelled()) {
+      return { indexedFiles, partialIndex: true, reasons: ["Indexing aborted."], aborted: true };
+    }
     this.reconcileStaleDiskEntries(root.rootPath, seenDiskFiles);
     root.partialIndex = reasons.length > 0;
     root.partialReasons = reasons;
@@ -769,11 +806,15 @@ export class WorkspaceIndex {
 
   public upsertDiskFile(filePath: string, text?: string): void {
     const { key, root, admittedPath } = this.resolveKey(filePath);
-    if (!root || !admittedPath) {
-      return; // Never admit or index disk files outside authorized roots or across symlinks
+    if (!root) {
+      return; // Never admit or index disk files outside authorized roots
     }
     const existing = this.docs.get(key);
     if (existing?.isOverlay) return; // Overlay takes precedence over disk changes
+    if (!admittedPath) {
+      this.deleteDocument(key); // Evict stale disk entry if path became a symlink/escaped
+      return;
+    }
 
     const cfg = this.effectiveConfigForRoot(root);
     const maxFileSize = Math.min(cfg.maxFileSize ?? DEFAULT_MAX_FILE_SIZE, HARD_MAX_FILE_SIZE);
@@ -791,8 +832,15 @@ export class WorkspaceIndex {
         this.deleteDocument(key);
         return;
       }
-      const capReason = this.checkRootResourceBudget(root, key, byteLength);
+      const candidateAnalysis = analyzeDocument(text, cfg, this.registry);
+      const capReason = this.checkRootResourceBudget(
+        root,
+        key,
+        byteLength,
+        candidateAnalysis.symbols.length
+      );
       if (capReason) {
+        this.deleteDocument(key);
         root.partialIndex = true;
         if (!root.partialReasons.includes(capReason)) root.partialReasons.push(capReason);
         return;
@@ -812,8 +860,15 @@ export class WorkspaceIndex {
       this.deleteDocument(key);
       return;
     }
-    const capReason = this.checkRootResourceBudget(root, adm.canonicalPath, adm.byteLength);
+    const candidateAnalysis = analyzeDocument(adm.text, cfg, this.registry);
+    const capReason = this.checkRootResourceBudget(
+      root,
+      adm.canonicalPath,
+      adm.byteLength,
+      candidateAnalysis.symbols.length
+    );
     if (capReason) {
+      this.deleteDocument(key);
       root.partialIndex = true;
       if (!root.partialReasons.includes(capReason)) root.partialReasons.push(capReason);
       return;

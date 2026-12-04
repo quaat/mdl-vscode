@@ -18,7 +18,10 @@ export function isVirtualPath(p: string): boolean {
 
 export function isInsideRoot(canonicalRoot: string, canonicalCandidate: string): boolean {
   const rel = path.relative(canonicalRoot, canonicalCandidate);
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  return (
+    rel === "" ||
+    (rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel))
+  );
 }
 
 export function canonicalizeRootPath(rootPath: string): string | undefined {
@@ -56,11 +59,11 @@ export function checkPathWithinRoot(
 
   const resolvedCandidate = path.resolve(candidatePath);
   let rel = path.relative(canonicalRoot, resolvedCandidate);
-  if (rel.startsWith("..") || path.isAbsolute(rel)) {
+  if (!isInsideRoot(canonicalRoot, resolvedCandidate)) {
     if (rawRootPath) {
       const resolvedRawRoot = path.resolve(rawRootPath);
       const rawRel = path.relative(resolvedRawRoot, resolvedCandidate);
-      if (!rawRel.startsWith("..") && !path.isAbsolute(rawRel)) {
+      if (isInsideRoot(resolvedRawRoot, resolvedCandidate)) {
         rel = rawRel;
       } else {
         return { ok: false, reason: "Path is outside authorized workspace root." };
@@ -165,9 +168,10 @@ export function readBoundedRegularFile(
   }
 
   const noFollowFlag = (fs.constants as Record<string, number>).O_NOFOLLOW ?? 0;
+  const nonBlockFlag = (fs.constants as Record<string, number>).O_NONBLOCK ?? 0;
   let fd: number | undefined;
   try {
-    fd = fs.openSync(canonicalPath, fs.constants.O_RDONLY | noFollowFlag);
+    fd = fs.openSync(canonicalPath, fs.constants.O_RDONLY | noFollowFlag | nonBlockFlag);
     const fst = fs.fstatSync(fd);
     if (!fst.isFile()) {
       return { ok: false, code: "not-file", reason: "Opened descriptor is not a regular file." };
@@ -232,9 +236,33 @@ export function isEligibleRelPath(
 ): boolean {
   const norm = relPath.replace(/\\/g, "/");
   const segs = norm.split("/");
+  if (segs.length > HARD_MAX_TRAVERSAL_DEPTH + 1) return false;
   if (segs.includes(".git") || segs.includes("node_modules")) return false;
+  // Check both the full path and every ancestor directory prefix against excludeMatchers
   if (excludeMatchers.some((m) => m(norm))) return false;
+  let prefix = "";
+  for (let i = 0; i < segs.length - 1; i++) {
+    prefix = prefix ? `${prefix}/${segs[i]}` : segs[i];
+    if (excludeMatchers.some((m) => m(prefix))) return false;
+  }
   return includeMatchers.some((m) => m(norm));
+}
+
+export function readBoundedRegularFileWithinRoot(
+  canonicalRoot: string,
+  relPath: string,
+  maxBytes: number
+): BoundedReadResult {
+  const target = path.join(canonicalRoot, ...relPath.split("/"));
+  const check = checkPathWithinRoot(canonicalRoot, target);
+  if (!check.ok || !check.exists) {
+    return {
+      ok: false,
+      code: check.ok ? "io-error" : "symlink",
+      reason: check.ok ? "File no longer exists." : check.reason,
+    };
+  }
+  return readBoundedRegularFile(check.canonicalPath, maxBytes);
 }
 
 export type DiskAdmissionResult =

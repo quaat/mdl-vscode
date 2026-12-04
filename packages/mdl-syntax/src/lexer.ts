@@ -300,7 +300,7 @@ export function lex(text: string, opts: LexOptions = {}): LexResult {
       continue;
     }
 
-    if (ch === "!" && text[pos + 1] !== "-") {
+    if (ch === "!") {
       const start = pos;
       const next = pos + 1 < len ? text[pos + 1] : "";
       if (next === "\\" || next === '"') {

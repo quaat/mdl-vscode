@@ -428,4 +428,63 @@ describe("@mdl-tools/workspace (M3B)", () => {
     const hover = idx.getHover(ambigFile, 2);
     assert.ok(hover?.markdown.includes("Ambiguous definitions (2)"));
   });
+
+  it("Codex review regressions (M31-REV-01..16): async scan cancellation on removeRoot, ancestor exclude, symlink eviction, ..legal.mdl, and config deduplication", async () => {
+    // M31-REV-05 / M31-REV-11: sourceRoots deduplication + glob validation
+    const dedupCfg = validateProjectConfig({
+      schemaVersion: 1,
+      sourceRoots: Array(100).fill("."),
+    });
+    assert.strictEqual(dedupCfg.valid, true);
+    assert.deepStrictEqual(dedupCfg.config.sourceRoots, ["."]);
+
+    const badGlobCfg = validateProjectConfig({
+      schemaVersion: 1,
+      include: ["a".repeat(513)],
+    });
+    assert.strictEqual(badGlobCfg.valid, false);
+
+    // M31-REV-03: indexRootAsync aborted by removeRoot must not resurrect files
+    const asyncWs = path.join(tmpDir, "async-cancel-ws");
+    fs.mkdirSync(path.join(asyncWs, "src", "excluded"), { recursive: true });
+    for (let i = 0; i < 30; i++) {
+      fs.writeFileSync(path.join(asyncWs, `f${i}.mdl`), `<DEFINE AFN-${i} () 1>\n`, "utf8");
+    }
+    // M31-REV-16: ..legal.mdl is valid inside root
+    const dotdotLegal = path.join(asyncWs, "..legal.mdl");
+    fs.writeFileSync(dotdotLegal, "<DEFINE DOTDOT-LEGAL () 1>\n", "utf8");
+    // M31-REV-07: ancestor exclusion
+    const exclChild = path.join(asyncWs, "src", "excluded", "x.mdl");
+    fs.writeFileSync(exclChild, "<DEFINE EXCL-CHILD () 1>\n", "utf8");
+
+    const idx = new WorkspaceIndex();
+    idx.addRoot(asyncWs, {
+      ...DEFAULT_PROJECT_CONFIG,
+      exclude: ["src/excluded"],
+    });
+    const scanPromise = idx.indexRootAsync(asyncWs);
+    idx.removeRoot(asyncWs);
+    const scanRes = await scanPromise;
+    assert.strictEqual(scanRes.aborted, true);
+    assert.strictEqual(idx.getRoots().length, 0);
+    assert.strictEqual(idx.getStats().files, 0);
+
+    // Re-add root and verify ..legal.mdl is admitted while src/excluded/x.mdl is excluded on upsertDiskFile
+    idx.addRoot(asyncWs, {
+      ...DEFAULT_PROJECT_CONFIG,
+      exclude: ["src/excluded"],
+    });
+    idx.indexRoot(asyncWs);
+    assert.ok(idx.getDocument(dotdotLegal), "..legal.mdl must be admitted");
+    idx.upsertDiskFile(exclChild);
+    assert.strictEqual(idx.getDocument(exclChild), undefined);
+
+    // M31-REV-08: replacing indexed disk file with symlink evicts stale entry
+    const targetFile = path.join(asyncWs, "f0.mdl");
+    assert.ok(idx.getDocument(targetFile));
+    fs.unlinkSync(targetFile);
+    fs.symlinkSync(dotdotLegal, targetFile);
+    idx.upsertDiskFile(targetFile);
+    assert.strictEqual(idx.getDocument(targetFile), undefined);
+  });
 });

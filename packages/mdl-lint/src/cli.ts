@@ -17,9 +17,12 @@ import {
   HARD_MAX_FILE_SIZE,
 } from "@mdl-tools/syntax";
 import {
+  canonicalizeRootPath,
+  checkPathWithinRoot,
   compileGlob,
   DEFAULT_PROJECT_CONFIG,
   HARD_MAX_CONFIG_BYTES,
+  isInsideRoot,
   MdlProjectConfig,
   mergeAnalysisConfig,
   readBoundedRegularFile,
@@ -132,14 +135,54 @@ function collectFiles(
       continue;
     }
     if (st.isFile()) {
+      const resolvedFile = path.resolve(target);
+      const parentDir = path.dirname(resolvedFile);
+      let parentBlocked = false;
+      try {
+        if (fs.lstatSync(parentDir).isSymbolicLink()) {
+          parentBlocked = true;
+        }
+      } catch {
+        parentBlocked = true;
+      }
+      const cwdRoot = canonicalizeRootPath(process.cwd());
+      if (!parentBlocked && cwdRoot && isInsideRoot(cwdRoot, resolvedFile)) {
+        const chk = checkPathWithinRoot(cwdRoot, resolvedFile, process.cwd());
+        if (!chk.ok) parentBlocked = true;
+      } else if (!parentBlocked && path.isAbsolute(target)) {
+        // Also check intermediate segments below deepest canonicalized ancestor
+        let cur = parentDir;
+        for (let depth = 0; depth < 16; depth++) {
+          try {
+            if (fs.lstatSync(cur).isSymbolicLink()) {
+              parentBlocked = true;
+              break;
+            }
+          } catch {
+            break;
+          }
+          const next = path.dirname(cur);
+          if (next === cur) break;
+          cur = next;
+        }
+      }
+      if (parentBlocked) {
+        skippedSymlinks += 1;
+        continue;
+      }
       if (matchesFilters(target, true)) {
-        files.add(path.resolve(target));
+        files.add(resolvedFile);
       }
       continue;
     }
     if (st.isDirectory()) {
+      const canonicalDirRoot = canonicalizeRootPath(target);
+      if (!canonicalDirRoot) {
+        errors.push(`Directory could not be canonicalized: ${target}`);
+        continue;
+      }
       const stack: Array<{ dir: string; depth: number }> = [
-        { dir: path.resolve(target), depth: 0 },
+        { dir: canonicalDirRoot, depth: 0 },
       ];
       while (stack.length > 0) {
         if (files.size >= maxFiles) {
@@ -513,7 +556,12 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
     excludeGlobs.length > 0 ? excludeGlobs : projectConfig ? projectConfig.exclude : [];
   const matchSuffix = includeGlobs.length > 0 || excludeGlobs.length > 0 || !projectConfig;
 
-  const collected = collectFiles(targets, effectiveInclude, effectiveExclude, maxFiles, matchSuffix);
+  let collected: ReturnType<typeof collectFiles>;
+  try {
+    collected = collectFiles(targets, effectiveInclude, effectiveExclude, maxFiles, matchSuffix);
+  } catch (err) {
+    return { exitCode: 2, stdout: "", stderr: `Invalid glob filter: ${(err as Error).message}\n` };
+  }
   if (collected.errors.length > 0) {
     return { exitCode: 2, stdout: "", stderr: collected.errors.join("\n") + "\n" };
   }
@@ -550,7 +598,6 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
     config.maxFileSize ?? DEFAULT_MAX_FILE_SIZE,
     HARD_MAX_FILE_SIZE
   );
-  const decoder = new TextDecoder("utf-8", { fatal: true });
 
   for (const file of collected.files) {
     const relFile = toPortableUri(file);
@@ -571,7 +618,8 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
     }
 
     const fileBytes = st.size;
-    if (totalBytesRead + fileBytes > maxTotalBytes) {
+    const remainingBudget = maxTotalBytes - totalBytesRead;
+    if (remainingBudget <= 0 || fileBytes > remainingBudget) {
       incompleteReasons.push(`total byte limit (${maxTotalBytes}) exceeded at ${relFile}`);
       break;
     }
@@ -596,40 +644,15 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
         },
       ];
     } else {
-      let rawBuf: Buffer;
-      try {
-        rawBuf = fs.readFileSync(file);
-      } catch (err) {
-        return {
-          exitCode: 2,
-          stdout: "",
-          stderr: `Failed to read '${file}': ${(err as Error).message}\n`,
-        };
-      }
-      totalBytesRead += rawBuf.byteLength;
-      if (rawBuf.byteLength > maxBytesLimit) {
-        incompleteReasons.push(`file grew past size limit during read: ${relFile}`);
-        summary.warning += 1;
-        maxRank = Math.max(maxRank, SEVERITY_RANK.warning);
-        diags = [
-          {
-            code: "MDL-LIM-001",
-            message: `File size ${rawBuf.byteLength} bytes exceeds physical limit of ${maxBytesLimit}`,
-            start: 0,
-            end: 0,
-            severity: "warning",
-            certainty: "proven",
-            line: 1,
-            column: 1,
-            endLine: 1,
-            endColumn: 1,
-          },
-        ];
-      } else {
-        let text: string;
-        try {
-          text = decoder.decode(rawBuf);
-        } catch {
+      const readLimit = Math.min(maxBytesLimit, remainingBudget);
+      const readRes = readBoundedRegularFile(file, readLimit);
+      if (!readRes.ok) {
+        if (readRes.code === "symlink") {
+          summary.skippedSymlinks += 1;
+          incompleteReasons.push(`symlink appeared during traversal: ${relFile}`);
+          continue;
+        }
+        if (readRes.code === "invalid-utf8") {
           incompleteReasons.push(`invalid UTF-8 encoding: ${relFile}`);
           return {
             exitCode: 2,
@@ -637,6 +660,38 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
             stderr: `Invalid UTF-8 encoding in '${relFile}'\n`,
           };
         }
+        if (readRes.code === "too-large") {
+          if (readLimit < maxBytesLimit) {
+            incompleteReasons.push(`total byte limit (${maxTotalBytes}) exceeded at ${relFile}`);
+            break;
+          }
+          incompleteReasons.push(`file grew past size limit during read: ${relFile}`);
+          summary.warning += 1;
+          maxRank = Math.max(maxRank, SEVERITY_RANK.warning);
+          diags = [
+            {
+              code: "MDL-LIM-001",
+              message: readRes.reason,
+              start: 0,
+              end: 0,
+              severity: "warning",
+              certainty: "proven",
+              line: 1,
+              column: 1,
+              endLine: 1,
+              endColumn: 1,
+            },
+          ];
+        } else {
+          return {
+            exitCode: 2,
+            stdout: "",
+            stderr: `Failed to read '${file}': ${readRes.reason}\n`,
+          };
+        }
+      } else {
+        totalBytesRead += readRes.byteLength;
+        const text = readRes.text;
 
         const analysis = analyzeDocument(text, config, registry);
         if (

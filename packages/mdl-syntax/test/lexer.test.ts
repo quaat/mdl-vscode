@@ -151,31 +151,28 @@ describe("MDL Lexer (traceability)", () => {
     assert.strictEqual(hashAtom?.kind, "atom");
   });
 
-  it("handles leading !- and records exact trailerStartOffset even with backslash escapes", () => {
-    const res = lex("!-FOO !- FOO!-OB A\\!-B");
+  it("records exact trailerStartOffset even with backslash escapes and preserves ! prefix on !-FOO", () => {
+    const res = lex("!-FOO FOO!-OB A\\!-B");
+    const prefixTok = res.tokens[0];
+    assert.strictEqual(prefixTok.kind, "prefix");
     const atoms = res.tokens.filter((t) => t.kind === "atom");
-    assert.strictEqual(atoms.length, 4);
+    assert.strictEqual(atoms.length, 3);
     if (
       atoms[0].kind === "atom" &&
       atoms[1].kind === "atom" &&
-      atoms[2].kind === "atom" &&
-      atoms[3].kind === "atom"
+      atoms[2].kind === "atom"
     ) {
-      assert.strictEqual(atoms[0].pname, "");
-      assert.deepStrictEqual(atoms[0].trailers, ["FOO"]);
-      assert.strictEqual(atoms[0].trailerStartOffset, atoms[0].start);
+      assert.strictEqual(atoms[0].pname, "-FOO");
+      assert.deepStrictEqual(atoms[0].trailers, []);
+      assert.strictEqual(atoms[0].trailerStartOffset, undefined);
 
-      assert.strictEqual(atoms[1].pname, "");
-      assert.deepStrictEqual(atoms[1].trailers, [""]);
-      assert.strictEqual(atoms[1].trailerStartOffset, atoms[1].start);
+      assert.strictEqual(atoms[1].pname, "FOO");
+      assert.deepStrictEqual(atoms[1].trailers, ["OB"]);
+      assert.strictEqual(atoms[1].trailerStartOffset, atoms[1].start + 3);
 
-      assert.strictEqual(atoms[2].pname, "FOO");
-      assert.deepStrictEqual(atoms[2].trailers, ["OB"]);
-      assert.strictEqual(atoms[2].trailerStartOffset, atoms[2].start + 3);
-
-      assert.strictEqual(atoms[3].pname, "A");
-      assert.deepStrictEqual(atoms[3].trailers, ["B"]);
-      assert.strictEqual(atoms[3].trailerStartOffset, atoms[3].start + 1);
+      assert.strictEqual(atoms[2].pname, "A");
+      assert.deepStrictEqual(atoms[2].trailers, ["B"]);
+      assert.strictEqual(atoms[2].trailerStartOffset, atoms[2].start + 1);
     }
   });
 });

@@ -6,6 +6,7 @@ import {
   validateConfig,
 } from "@mdl-tools/analysis";
 import { HARD_MAX_FILE_SIZE } from "@mdl-tools/syntax";
+import { compileGlob } from "./glob";
 
 export interface WorkspaceLimits {
   maxFileSize?: number;
@@ -64,25 +65,33 @@ function isSafeRelativePath(p: string): boolean {
   return !parts.some((seg) => seg === "..");
 }
 
+export const HARD_MAX_SOURCE_ROOTS = 32;
+export const HARD_MAX_GLOB_LIST = 64;
+
 function validateStringArray(
   val: unknown,
   field: string,
   errors: string[],
-  requireSafeRelative = false
+  requireSafeRelative = false,
+  maxItems?: number
 ): string[] | undefined {
   if (val === undefined) return undefined;
   if (!Array.isArray(val) || !val.every((x) => typeof x === "string")) {
     errors.push(`'${field}' must be an array of strings.`);
     return undefined;
   }
+  const deduped = [...new Set(val)];
+  if (maxItems !== undefined && deduped.length > maxItems) {
+    errors.push(`'${field}' exceeds maximum of ${maxItems} entries.`);
+  }
   if (requireSafeRelative) {
-    for (const item of val) {
+    for (const item of deduped) {
       if (!isSafeRelativePath(item)) {
         errors.push(`'${field}' contains unsafe or absolute path '${item}'.`);
       }
     }
   }
-  return [...val];
+  return deduped;
 }
 
 export function validateProjectConfig(raw: unknown): {
@@ -142,17 +151,35 @@ export function validateProjectConfig(raw: unknown): {
     }
   }
 
-  const sr = validateStringArray(obj.sourceRoots, "sourceRoots", errors, true);
+  const sr = validateStringArray(obj.sourceRoots, "sourceRoots", errors, true, HARD_MAX_SOURCE_ROOTS);
   if (sr) config.sourceRoots = sr;
 
-  const ep = validateStringArray(obj.entryPoints, "entryPoints", errors, true);
+  const ep = validateStringArray(obj.entryPoints, "entryPoints", errors, true, HARD_MAX_GLOB_LIST);
   if (ep) config.entryPoints = ep;
 
-  const inc = validateStringArray(obj.include, "include", errors, false);
-  if (inc) config.include = inc;
+  const inc = validateStringArray(obj.include, "include", errors, false, HARD_MAX_GLOB_LIST);
+  if (inc) {
+    for (const pat of inc) {
+      try {
+        compileGlob(pat);
+      } catch (err) {
+        errors.push(`Invalid include glob '${pat}': ${(err as Error).message}`);
+      }
+    }
+    config.include = inc;
+  }
 
-  const exc = validateStringArray(obj.exclude, "exclude", errors, false);
-  if (exc) config.exclude = exc;
+  const exc = validateStringArray(obj.exclude, "exclude", errors, false, HARD_MAX_GLOB_LIST);
+  if (exc) {
+    for (const pat of exc) {
+      try {
+        compileGlob(pat);
+      } catch (err) {
+        errors.push(`Invalid exclude glob '${pat}': ${(err as Error).message}`);
+      }
+    }
+    config.exclude = exc;
+  }
 
   if (hasOwn.call(obj, "pathMappings") && obj.pathMappings !== undefined) {
     if (obj.pathMappings === null || typeof obj.pathMappings !== "object" || Array.isArray(obj.pathMappings)) {
