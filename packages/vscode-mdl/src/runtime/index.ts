@@ -194,7 +194,14 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
         return;
       }
       await runner.disposeAll(3000);
-      void vscode.window.showInformationMessage(`Stopped ${active.length} active MDL session(s).`);
+      const remaining = runner.getActiveSessionIds().length;
+      if (remaining === 0) {
+        void vscode.window.showInformationMessage(`Stopped ${active.length} active MDL session(s).`);
+      } else {
+        void vscode.window.showWarningMessage(
+          `Requested stop for ${active.length} session(s), but ${remaining} did not exit within grace timeout.`
+        );
+      }
     })
   );
 }

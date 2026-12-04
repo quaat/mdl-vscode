@@ -148,15 +148,19 @@ jobs:
           - os: ubuntu-24.04
             racket-version: "8.14"
             racket-variant: CS
+            racket-arch: x64
           - os: ubuntu-24.04
             racket-version: "8.10"
             racket-variant: BC
+            racket-arch: x64
           - os: windows-2022
             racket-version: "8.14"
             racket-variant: CS
+            racket-arch: x64
           - os: macos-15
             racket-version: "8.14"
             racket-variant: CS
+            racket-arch: aarch64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
@@ -176,8 +180,8 @@ jobs:
       - name: Setup Racket (${{ matrix.racket-version }} ${{ matrix.racket-variant }})
         uses: Bogdanp/setup-racket@2466913449df77df2bad149d1f2fc4e1ea4795dd # v1.15
         with:
-          architecture: x64
-          distribution: regular
+          architecture: ${{ matrix.racket-arch }}
+          distribution: full
           variant: ${{ matrix.racket-variant }}
           version: ${{ matrix.racket-version }}
 
@@ -217,7 +221,7 @@ jobs:
         uses: Bogdanp/setup-racket@2466913449df77df2bad149d1f2fc4e1ea4795dd # v1.15
         with:
           architecture: x64
-          distribution: regular
+          distribution: full
           variant: CS
           version: "8.14"
 

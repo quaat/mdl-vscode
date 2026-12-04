@@ -7,7 +7,7 @@ import {
   ExecutionConfig,
   canonicalizeRootPath,
   checkPathWithinRoot,
-  readBoundedRegularFileWithinRoot,
+  readBoundedFilePrefixWithinRoot,
   readProjectConfigFile,
 } from "@mdl-tools/workspace";
 
@@ -64,34 +64,9 @@ export function readFirstLineWithinRoot(
     return { ok: false, error: pathCheck.reason };
   }
   const relPath = path.relative(canonicalRoot, pathCheck.canonicalPath);
-  const res = readBoundedRegularFileWithinRoot(canonicalRoot, relPath, MAX_FIRST_LINE_BYTES);
+  const res = readBoundedFilePrefixWithinRoot(canonicalRoot, relPath, MAX_FIRST_LINE_BYTES);
   if (!res.ok) {
-    // Allow files larger than MAX_FIRST_LINE_BYTES by reading only the first 4 KiB safely
-    let fd: number | undefined;
-    try {
-      fd = fs.openSync(pathCheck.canonicalPath, fs.constants.O_RDONLY);
-      const st = fs.fstatSync(fd);
-      if (!st.isFile()) {
-        return { ok: false, error: "Target is not a regular file." };
-      }
-      const buf = Buffer.allocUnsafe(MAX_FIRST_LINE_BYTES);
-      const bytesRead = fs.readSync(fd, buf, 0, MAX_FIRST_LINE_BYTES, 0);
-      const firstLine = buf.toString("utf8", 0, bytesRead).split(/\r?\n/, 1)[0] ?? "";
-      return { ok: true, firstLine, canonicalPath: pathCheck.canonicalPath };
-    } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : String(err),
-      };
-    } finally {
-      if (fd !== undefined) {
-        try {
-          fs.closeSync(fd);
-        } catch {
-          // Ignore close error
-        }
-      }
-    }
+    return { ok: false, error: res.reason };
   }
   return {
     ok: true,

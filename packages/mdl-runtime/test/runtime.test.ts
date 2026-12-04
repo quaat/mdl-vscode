@@ -129,12 +129,23 @@ describe("@mdl-tools/runtime (M5)", () => {
       }
 
       // 1. Absolute executable with spaces resolves to itself
-      assert.strictEqual(resolveTrustedExecutable(validExe), validExe);
+      const expectedExe = fs.realpathSync.native(validExe);
+      assert.strictEqual(resolveTrustedExecutable(validExe), expectedExe);
 
       // 2. Bare command resolves via absolute PATH entry (never returns unresolved bare name)
       const resolved = resolveTrustedExecutable("racket", { PATH: binDir, PATHEXT: ".EXE" });
-      assert.strictEqual(resolved, validExe);
+      assert.strictEqual(resolved, expectedExe);
       assert.strictEqual(path.isAbsolute(resolved), true);
+
+      if (process.platform === "win32") {
+        // Windows direct spawn (shell: false) must reject .cmd/.bat batch shims
+        const cmdShim = path.join(binDir, "shim.cmd");
+        fs.writeFileSync(cmdShim, "@echo off\r\n", "utf8");
+        assert.throws(
+          () => resolveTrustedExecutable(cmdShim, { PATHEXT: ".CMD;.EXE" }),
+          (err: unknown) => err instanceof ExecutableResolutionError && err.code === "INVALID_EXECUTABLE"
+        );
+      }
 
       // 3. Relative PATH entry "." or workspace-local binary is never used
       const oldCwd = process.cwd();
@@ -356,13 +367,15 @@ describe("@mdl-tools/runtime (M5)", () => {
     );
     assert.strictEqual(malformed.status, "failed");
 
-    // 4. Duplicate marker fails suite
+    // 4. Duplicate marker fails suite and collapses PASS+FAIL into a single failed case
     const dup = aggregateTestSuite(
       ["T1"],
       baseOutcome,
-      parseTestMarkers("MDL-TEST-PASS T1\nMDL-TEST-PASS T1\n")
+      parseTestMarkers("MDL-TEST-PASS T1\nMDL-TEST-FAIL T1: later failure\n")
     );
     assert.strictEqual(dup.status, "failed");
+    assert.strictEqual(dup.cases.length, 1);
+    assert.strictEqual(dup.cases.find((c) => c.name === "T1")?.status, "failed");
 
     // 5. Truncated output fails suite
     const truncated = aggregateTestSuite(

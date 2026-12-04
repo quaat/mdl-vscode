@@ -206,6 +206,23 @@ export async function run(): Promise<void> {
       .getDiagnostics(failDoc.uri)
       .filter((d) => d.source === "mdl-runtime");
     assert.ok(rtDiags.length >= 1, "Expected mdl-runtime diagnostic in packaged VSIX");
+
+    // Project execution (mdl.runProject)
+    fs.writeFileSync(
+      path.join(folder.uri.fsPath, "vsix_proj.mdl"),
+      '#lang mdl\n<PRINC "VSIX-PROJECT">\n<CRLF>\n',
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(folder.uri.fsPath, "mdl.project.json"),
+      JSON.stringify({ execution: { entryPoint: "vsix_proj.mdl" } }),
+      "utf8"
+    );
+    const projRes = await vscode.commands.executeCommand<{ status: string; stdout: string }>(
+      "mdl.runProject"
+    );
+    assert.ok(projRes && projRes.status === "success", `Expected VSIX mdl.runProject success, got ${projRes?.status}`);
+    assert.strictEqual(projRes.stdout.trim(), "VSIX-PROJECT");
   }
 
   console.log(

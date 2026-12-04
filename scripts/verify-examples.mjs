@@ -100,7 +100,7 @@ async function main() {
   assert.strictEqual(r4b.status, "runtime-failure");
   assert.ok(r4b.diagnostics.length >= 1 && r4b.diagnostics[0].hasPosition === false);
 
-  // 5. Test suite discovery + execution
+  // 5. Test suite discovery + execution (passing + failing)
   const testFile = path.join(ROOT, "examples/05-test-suite/tests/math.test.mdl");
   const discovered = discoverTestsStatic(fs.readFileSync(testFile, "utf8"), testFile);
   assert.strictEqual(discovered.length, 2);
@@ -109,10 +109,12 @@ async function main() {
       filePath: testFile,
       workingDirectory: path.join(ROOT, "examples/05-test-suite"),
       mode: "lang-mdl",
+      discoveredNames: discovered.map((d) => d.name),
       runtime,
     },
     runner
   );
+  assert.strictEqual(suite.status, "passed", `Expected passed suite, got ${suite.status}`);
   assert.strictEqual(suite.outcome.status, "success", suite.outcome.stderr);
   assert.deepStrictEqual(
     suite.cases.map((c) => [c.name, c.status]),
@@ -121,6 +123,38 @@ async function main() {
       ["TEST-MUL", "passed"],
     ]
   );
+
+  // 5b. Failing test suite assertion
+  const os = await import("node:os");
+  const failTmp = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-fail-suite-"));
+  try {
+    const failTestFile = path.join(failTmp, "fail.test.mdl");
+    fs.writeFileSync(
+      failTestFile,
+      [
+        "#lang mdl",
+        '<DEFINE TEST-FAIL () <PRINC "MDL-TEST-FAIL TEST-FAIL: expected 4 got 5"> <CRLF> <ERROR TEST-FAILURE "failed">>',
+        "<TEST-FAIL>",
+        "",
+      ].join("\n"),
+      "utf8"
+    );
+    const failDiscovered = discoverTestsStatic(fs.readFileSync(failTestFile, "utf8"), failTestFile);
+    const failSuite = await runMdlTests(
+      {
+        filePath: failTestFile,
+        workingDirectory: failTmp,
+        mode: "lang-mdl",
+        discoveredNames: failDiscovered.map((d) => d.name),
+        runtime,
+      },
+      runner
+    );
+    assert.strictEqual(failSuite.status, "failed");
+    assert.strictEqual(failSuite.cases.find((c) => c.name === "TEST-FAIL")?.status, "failed");
+  } finally {
+    fs.rmSync(failTmp, { recursive: true, force: true });
+  }
 
   // 6. Real-world corpus workload check: mdl_websrv/src/hello_check.mdl
   const websrvHello = path.join(ROOT, ".cache", "corpora", "mdl_websrv", "src", "hello_check.mdl");

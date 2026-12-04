@@ -67,6 +67,24 @@ const FLOAD_LOADER_DRIVER = `
     (exit 1)))
 `.trim();
 
+const WIN32_DIRECT_EXTS = new Set([".exe", ".com"]);
+
+function getWin32DirectExtensions(env: NodeJS.ProcessEnv): string[] {
+  const rawExts = (env.PATHEXT ?? ".EXE;.COM")
+    .split(";")
+    .map((e) => e.trim().toLowerCase())
+    .filter((e) => WIN32_DIRECT_EXTS.has(e));
+  return rawExts.length > 0 ? rawExts : [".exe", ".com"];
+}
+
+function normalizeResolvedExecutable(candidate: string): string {
+  try {
+    return fs.realpathSync.native(candidate);
+  } catch {
+    return path.resolve(candidate);
+  }
+}
+
 function isExecutableFile(candidate: string, env: NodeJS.ProcessEnv): boolean {
   let st: fs.Stats;
   try {
@@ -76,10 +94,7 @@ function isExecutableFile(candidate: string, env: NodeJS.ProcessEnv): boolean {
   }
   if (!st.isFile()) return false;
   if (process.platform === "win32") {
-    const exts = (env.PATHEXT ?? ".EXE;.CMD;.BAT;.COM")
-      .split(";")
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean);
+    const exts = getWin32DirectExtensions(env);
     const lower = candidate.toLowerCase();
     return exts.some((ext) => lower.endsWith(ext));
   }
@@ -123,16 +138,13 @@ export function resolveTrustedExecutable(
         `Configured path '${raw}' is not an executable regular file.`
       );
     }
-    return raw;
+    return normalizeResolvedExecutable(raw);
   }
 
   const pathEnv = env.PATH ?? env.Path ?? "";
   const exts =
     process.platform === "win32"
-      ? (env.PATHEXT ?? ".EXE;.CMD;.BAT;.COM")
-          .split(";")
-          .map((e) => e.trim())
-          .filter(Boolean)
+      ? getWin32DirectExtensions(env)
       : [""];
 
   for (const dir of pathEnv.split(path.delimiter)) {
@@ -143,7 +155,7 @@ export function resolveTrustedExecutable(
           ? path.join(dir, raw + ext)
           : path.join(dir, raw);
       if (isExecutableFile(candidate, env)) {
-        return candidate;
+        return normalizeResolvedExecutable(candidate);
       }
     }
   }
@@ -260,7 +272,16 @@ export const defaultProcessAdapter: ProcessAdapter = {
           }
           finish();
         }, 5000);
-        killer.on("close", finish);
+        killer.on("close", (code) => {
+          if (code !== 0) {
+            try {
+              process.kill(pid, signal);
+            } catch {
+              // Process already exited or inaccessible
+            }
+          }
+          finish();
+        });
         killer.on("error", () => {
           try {
             process.kill(pid, signal);
@@ -372,8 +393,8 @@ export class MdlRuntimeRunner {
       detached: process.platform !== "win32",
     });
 
-    const stdoutChunks: Buffer[] = [];
-    const stderrChunks: Buffer[] = [];
+    const stdoutParts: string[] = [];
+    const stderrParts: string[] = [];
     const stdoutDecoder = new StringDecoder("utf8");
     const stderrDecoder = new StringDecoder("utf8");
     let totalBytes = 0;
@@ -393,10 +414,9 @@ export class MdlRuntimeRunner {
         void this.adapter.killProcessTree(pid, "SIGTERM");
         if (process.platform !== "win32") {
           forceKillTimer = setTimeout(() => {
-            if (!settled) {
-              void this.adapter.killProcessTree(pid, "SIGKILL");
-            }
+            void this.adapter.killProcessTree(pid, "SIGKILL");
           }, 1000);
+          forceKillTimer.unref?.();
         }
       } else {
         handle.kill("SIGTERM");
@@ -417,13 +437,37 @@ export class MdlRuntimeRunner {
         if (settled) return;
         settled = true;
         if (timeoutTimer) clearTimeout(timeoutTimer);
-        if (forceKillTimer) clearTimeout(forceKillTimer);
+        if (forceKillTimer) {
+          let groupAlive = false;
+          if (terminating && process.platform !== "win32" && handle.pid !== undefined) {
+            try {
+              process.kill(-handle.pid, 0);
+              groupAlive = true;
+            } catch {
+              groupAlive = false;
+            }
+          }
+          if (!groupAlive) {
+            clearTimeout(forceKillTimer);
+            forceKillTimer = undefined;
+          }
+        }
         this.sessions.delete(sessionId);
 
-        stdoutDecoder.end();
-        stderrDecoder.end();
-        const stdout = Buffer.concat(stdoutChunks).toString("utf8");
-        const stderr = Buffer.concat(stderrChunks).toString("utf8");
+        const stdoutTail = stdoutDecoder.end();
+        const stderrTail = stderrDecoder.end();
+        if (!outputTruncated) {
+          if (stdoutTail && totalBytes + Buffer.byteLength(stdoutTail, "utf8") <= maxOutputBytes) {
+            stdoutParts.push(stdoutTail);
+            totalBytes += Buffer.byteLength(stdoutTail, "utf8");
+          }
+          if (stderrTail && totalBytes + Buffer.byteLength(stderrTail, "utf8") <= maxOutputBytes) {
+            stderrParts.push(stderrTail);
+            totalBytes += Buffer.byteLength(stderrTail, "utf8");
+          }
+        }
+        const stdout = stdoutParts.join("");
+        const stderr = stderrParts.join("");
 
         let status: ExecutionStatus;
         if (spawnErr) status = "infrastructure-failure";
@@ -447,46 +491,53 @@ export class MdlRuntimeRunner {
         });
       };
 
-      handle.onStdout((buf) => {
+      const appendStreamChunk = (
+        buf: Buffer,
+        decoder: StringDecoder,
+        parts: string[],
+        onText: ((text: string) => void) | undefined,
+        truncNotice: string
+      ): void => {
         if (outputTruncated) return;
+        const text = decoder.write(buf);
+        const textBytes = Buffer.byteLength(text, "utf8");
         const remaining = maxOutputBytes - totalBytes;
-        if (buf.length <= remaining) {
-          stdoutChunks.push(buf);
-          totalBytes += buf.length;
-          const text = stdoutDecoder.write(buf);
-          if (text) req.onStdout?.(text);
-        } else {
-          const partial = sliceUtf8Safe(buf, remaining);
-          if (partial.length > 0) {
-            stdoutChunks.push(partial);
-            totalBytes += partial.length;
-            const text = stdoutDecoder.write(partial);
-            if (text) req.onStdout?.(text);
+        if (textBytes <= remaining) {
+          if (text) {
+            parts.push(text);
+            totalBytes += textBytes;
+            onText?.(text);
           }
-          outputTruncated = true;
-          req.onStdout?.("\n[mdl-runtime] Output truncated at limit.\n");
+          return;
         }
+        const partial = sliceUtf8Safe(Buffer.from(text, "utf8"), remaining).toString("utf8");
+        if (partial) {
+          parts.push(partial);
+          totalBytes += Buffer.byteLength(partial, "utf8");
+          onText?.(partial);
+        }
+        outputTruncated = true;
+        onText?.(truncNotice);
+      };
+
+      handle.onStdout((buf) => {
+        appendStreamChunk(
+          buf,
+          stdoutDecoder,
+          stdoutParts,
+          req.onStdout,
+          "\n[mdl-runtime] Output truncated at limit.\n"
+        );
       });
 
       handle.onStderr((buf) => {
-        if (outputTruncated) return;
-        const remaining = maxOutputBytes - totalBytes;
-        if (buf.length <= remaining) {
-          stderrChunks.push(buf);
-          totalBytes += buf.length;
-          const text = stderrDecoder.write(buf);
-          if (text) req.onStderr?.(text);
-        } else {
-          const partial = sliceUtf8Safe(buf, remaining);
-          if (partial.length > 0) {
-            stderrChunks.push(partial);
-            totalBytes += partial.length;
-            const text = stderrDecoder.write(partial);
-            if (text) req.onStderr?.(text);
-          }
-          outputTruncated = true;
-          req.onStderr?.("\n[mdl-runtime] Error output truncated at limit.\n");
-        }
+        appendStreamChunk(
+          buf,
+          stderrDecoder,
+          stderrParts,
+          req.onStderr,
+          "\n[mdl-runtime] Error output truncated at limit.\n"
+        );
       });
 
       handle.onError((err) => {

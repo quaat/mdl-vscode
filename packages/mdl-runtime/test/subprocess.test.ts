@@ -252,4 +252,31 @@ describe("@mdl-tools/runtime real subprocess lifecycle (M5)", () => {
     assert.strictEqual(streamed.join("").includes("\uFFFD"), false);
     assert.ok(Buffer.byteLength(out.stdout, "utf8") <= 20);
   });
+
+  it("12. cross-chunk multibyte UTF-8 split at maxOutputBytes avoids U+FFFD", async () => {
+    const runner = new MdlRuntimeRunner();
+    const streamed: string[] = [];
+    // Write 3 ASCII bytes + first 2 bytes of '€' (0xE2 0x82), then pause and write 3rd byte (0xAC) + 'd'
+    // With maxOutputBytes=5, chunk 1 has 3 complete bytes + 2 pending bytes; chunk 2 completes '€' exceeding 5 bytes.
+    const script = [
+      "process.stdout.write(Buffer.from([0x61, 0x62, 0x63, 0xe2, 0x82]));",
+      "setTimeout(() => { process.stdout.write(Buffer.from([0xac, 0x64])); }, 40);",
+    ].join(" ");
+    const s = runner.start({
+      entryFile: "-e",
+      workingDirectory: os.tmpdir(),
+      mode: "lang-mdl",
+      args: [script],
+      runtime: { racketPath: nodeExe },
+      maxOutputBytes: 5,
+      onStdout: (c) => streamed.push(c),
+    });
+    s.endStdin();
+    const out = await s.done;
+    assert.strictEqual(out.status, "success");
+    assert.strictEqual(out.outputTruncated, true);
+    assert.strictEqual(out.stdout, "abc");
+    assert.strictEqual(out.stdout.includes("\uFFFD"), false);
+    assert.strictEqual(streamed.join("").includes("\uFFFD"), false);
+  });
 });

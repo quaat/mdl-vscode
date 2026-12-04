@@ -7,10 +7,11 @@
 
 | Platform | Racket Version / VM | `#lang mdl` Direct Execution | Historical `.mud` `FLOAD` (`mdl/loader`) | Notes |
 | --- | --- | --- | --- | --- |
-| Linux (`x86_64`) | Racket `v9.3 [cs]` | `PASS` | `PASS` | Verified locally across `@mdl-tools/runtime` tests, 5 examples (`verify-examples.mjs`), and `mdl_websrv/src/hello_check.mdl`. |
-| Linux (`ubuntu-24.04` CI) | Racket `8.10 [bc]` | `PASS` (via CI) | `PASS` (via CI) | Verified in `Differential Conformance` workflow (`dump-ast.rkt` + `racket`). |
-| Windows (`windows-2022` CI) | Not run in M5 CI | `NOT RUN` | `NOT RUN` | Process-tree termination uses `taskkill /PID <pid> /T /F`; mock adapter unit tests pass on Windows CI. |
-| macOS (`macos-15` CI) | Not run in M5 CI | `NOT RUN` | `NOT RUN` | POSIX process-group termination (`process.kill(-pid, ...)`); mock adapter unit tests pass on macOS CI. |
+| Linux (`x86_64`) | Racket `v9.3 [cs]` | `PASS` | `PASS` | Verified locally across `@mdl-tools/runtime` unit + subprocess tests, 5 examples + failing suite (`verify-examples.mjs`), `mdl_websrv/src/hello_check.mdl`, and VS Code `1.90.2` real-runtime commands. |
+| Linux (`ubuntu-24.04` CI) | Racket `8.14 [cs]` | Pending CI | Pending CI | `real-runtime` job runs `@mdl-tools/runtime`, `verify-examples.mjs`, `xvfb-run -a npm run test:integration`, and `xvfb-run -a node scripts/smoke-vsix.mjs`. |
+| Linux (`ubuntu-24.04` CI) | Racket `8.10 [bc]` | Pending CI | Pending CI | `real-runtime` job runs `@mdl-tools/runtime` + `verify-examples.mjs` (plus `Differential Conformance` container). |
+| Windows (`windows-2022` CI) | Racket `8.14 [cs]` | Pending CI | Pending CI | `real-runtime` job runs `@mdl-tools/runtime` + `verify-examples.mjs`; process-tree termination uses `${SystemRoot}\System32\taskkill.exe /PID <pid> /T /F` with `process.kill` fallback. |
+| macOS (`macos-15` CI) | Racket `8.14 [cs]` (`aarch64`) | Pending CI | Pending CI | `real-runtime` job runs `@mdl-tools/runtime` + `verify-examples.mjs`; POSIX process-group termination (`process.kill(-pid, ...)`). |
 
 ## Observed Runtime Interface Notes
 

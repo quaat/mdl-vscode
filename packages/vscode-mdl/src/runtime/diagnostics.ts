@@ -7,6 +7,7 @@ export const RUNTIME_DIAG_SOURCE = "mdl-runtime";
 export class RuntimeDiagnosticManager {
   readonly collection: vscode.DiagnosticCollection;
   private generation = 0;
+  private readonly lastEditAtGen = new Map<string, number>();
 
   constructor() {
     this.collection = vscode.languages.createDiagnosticCollection(RUNTIME_DIAG_SOURCE);
@@ -26,6 +27,7 @@ export class RuntimeDiagnosticManager {
   }
 
   clearUri(uri: vscode.Uri): void {
+    this.lastEditAtGen.set(uri.toString(), this.generation);
     this.collection.delete(uri);
   }
 
@@ -59,6 +61,7 @@ export class RuntimeDiagnosticManager {
       grouped.set(key, list);
     }
     for (const [uriStr, list] of grouped.entries()) {
+      if ((this.lastEditAtGen.get(uriStr) ?? -1) >= gen) continue;
       this.collection.set(vscode.Uri.parse(uriStr), list);
     }
   }

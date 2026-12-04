@@ -144,7 +144,22 @@ export function aggregateTestSuite(
   outcome: ExecutionOutcome,
   parsed: TestMarkerParseResult
 ): { status: TestSuiteStatus; cases: TestCaseResult[]; missingTests: string[] } {
-  const cases = [...parsed.cases];
+  const dupSet = new Set(parsed.duplicateNames);
+  const cases: TestCaseResult[] = [];
+  const emitted = new Set<string>();
+  for (const c of parsed.cases) {
+    if (emitted.has(c.name)) continue;
+    emitted.add(c.name);
+    if (dupSet.has(c.name)) {
+      cases.push({
+        name: c.name,
+        status: "failed",
+        message: "Duplicate test marker reported.",
+      });
+    } else {
+      cases.push(c);
+    }
+  }
   const reportedNames = new Set(cases.map((c) => c.name));
   const missingTests: string[] = [];
 

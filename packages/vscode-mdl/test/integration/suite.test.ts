@@ -357,6 +357,39 @@ describe("MDL VS Code Extension Integration Suite", () => {
           .getDiagnostics(failDoc.uri)
           .filter((d) => d.source === "mdl-runtime");
         assert.ok(rtDiags.length >= 1, "Expected mdl-runtime diagnostic on failing MDL file");
+
+        // 4. Project execution (mdl.runProject) if workspace folder is present
+        const wsFolder = vscode.workspace.workspaceFolders?.[0];
+        if (wsFolder && wsFolder.uri.scheme === "file") {
+          const projJsonPath = path.join(wsFolder.uri.fsPath, "mdl.project.json");
+          const projEntryPath = path.join(wsFolder.uri.fsPath, "__test_proj_entry.mdl");
+          const hadProjJson = fs.existsSync(projJsonPath);
+          const prevProjJson = hadProjJson ? fs.readFileSync(projJsonPath, "utf8") : undefined;
+          try {
+            fs.writeFileSync(
+              projEntryPath,
+              '#lang mdl\n<PRINC "EXT-PROJECT">\n<CRLF>\n',
+              "utf8"
+            );
+            fs.writeFileSync(
+              projJsonPath,
+              JSON.stringify({ execution: { entryPoint: "__test_proj_entry.mdl" } }),
+              "utf8"
+            );
+            const projRes = await vscode.commands.executeCommand<{ status: string; stdout: string }>(
+              "mdl.runProject"
+            );
+            assert.ok(projRes && projRes.status === "success", `Expected mdl.runProject success, got ${projRes?.status}`);
+            assert.strictEqual(projRes.stdout.trim(), "EXT-PROJECT");
+          } finally {
+            fs.rmSync(projEntryPath, { force: true });
+            if (hadProjJson && prevProjJson !== undefined) {
+              fs.writeFileSync(projJsonPath, prevProjJson, "utf8");
+            } else {
+              fs.rmSync(projJsonPath, { force: true });
+            }
+          }
+        }
       } finally {
         fs.rmSync(tmp, { recursive: true, force: true });
       }

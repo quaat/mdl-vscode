@@ -1,33 +1,39 @@
 # M5 Independent Adversarial Review Record
 
 - **Reviewers**:
-  - OpenAI Codex CLI (`codex exec --sandbox read-only`, `gpt-6.2-sol`)
+  - OpenAI Codex CLI (`codex exec --sandbox read-only`)
   - Independent Read-Only Review Subagent (`M5 Independent Adversarial Reviewer`)
-- **Reviewed Baseline**: `2a61b74` (diff `1ce8fef..2a61b74`)
-- **Final Code-Bearing Commit**: `59655ab`
+- **Hardening Review Baseline (`b1bf97a`, `1ce8fef..b1bf97a`)**: **0 Critical, 1 High, 8 Medium, 1 Low**
 
-## Findings & Dispositions
+## Findings & Dispositions (Hardening Pass)
 
-### High (Codex CLI: 0 Critical, 3 High)
-1. **High #1 — Automatic workspace task on folder open (`MdlTaskProvider.resolveTask`)**:
-   - *Fix (`59655ab`)*: `packages/vscode-mdl/src/runtimeController.ts` now refuses tasks with `runOptions.runOn === "folderOpen"`, scopes resolution to `task.scope`, verifies canonical `fs.realpathSync` containment, and verifies `#lang mdl` header when `mode === "lang-mdl"`.
-2. **High #2 — Unresolved relative executable / Windows CWD binary lookup (`discovery.ts`, `runner.ts`)**:
-   - *Fix (`59655ab`)*: Added `resolveTrustedExecutable()` requiring absolute paths when `/` or `\` is present and resolving bare command names strictly against absolute `PATH` entries (never CWD). Required `mdlRacketPath` to be absolute. Windows `taskkill.exe` uses `${SystemRoot}\System32\taskkill.exe` with `5000ms` timeout.
-3. **High #3 — Environment variable injection (`PLTCONFIGDIR`, `PATH`/`PATHEXT`, `=`, NUL bytes)**:
-   - *Fix (`59655ab`)*: Expanded both `FORBIDDEN_PROJECT_ENV_KEYS` (`projectConfig.ts`) and `FORBIDDEN_ENV_KEYS` (`runner.ts`) to block `PATH`, `PATHEXT`, `LD_PRELOAD`, `LD_LIBRARY_PATH`, `LD_AUDIT`, `DYLD_INSERT_LIBRARIES`, `DYLD_LIBRARY_PATH`, `DYLD_FRAMEWORK_PATH`, `PLTCOLLECTS`, `PLTADDONDIR`, `PLTUSERHOME`, `PLTCONFIGDIR`, `PLTCOMPILEDROOTS`, `PLT_EXTENSION_LIB_PATHS`, `PLTPLANETDIR`, `RACKET_EXE`. Rejected empty/=`/`\0` keys and `\0` in `args`/`env`, and deduplicated case-insensitively on Windows. Regression tests added in `workspace.test.ts` and `runtime.test.ts`.
+### High
+1. **High #1 — Unshared test discovery budgets across roots (`packages/vscode-mdl/src/runtime/testing.ts`)**:
+   - *Fix*: `discoverProjectTests()` now tracks shared `remainingFiles` (`MAX_DISCOVERED_TEST_FILES = 200`) and `remainingBytes` (`MAX_TOTAL_TEST_BYTES = 10 MiB`) budgets across all workspace folders, and `collectWorkspaceTestFiles` stops early at `remainingFiles` and `HARD_MAX_DIR_ENTRIES`.
 
-### Medium (Codex CLI & Subagent)
-1. **Symlink escapes & unbounded `fs.readFileSync` in `runtimeController.ts`**: Added `resolveContainedPath()` (`fs.realpathSync` containment), `readFirstLineBounded()` (`fstatSync().isFile()` + 4 KiB cap), `64 KiB` bounded `readProjectExecutionConfig`, and `{ flag: "wx" }` + symlink checks in `mdl.createProject`.
-2. **`fload-loader` structured diagnostics lost on `status: "FAIL"`**: Updated `FLOAD_LOADER_DRIVER` (`runner.ts`) to emit `__MDL_DIAG__` JSON from `res.failure` before `(exit 1)`, and fixed `diagnosticBaseDir` in `runtimeController.ts` to use `workingDirectory` in `fload-loader` mode. Verified with a real `mdl-racket` regression test in `runtime.test.ts`.
-3. **Process lifecycle, timer leaks & stdin `EPIPE`**: Guarded `terminate()` with `terminating` in `runner.ts`, attached `child.stdin.on("error", () => {})`, removed `setInterval` in `runInTerminal` (added `try/catch` around `runner.start` and clean `pty.close()` settlement), capped `lineBuf` at `16 KiB`, and gated terminal streaming on `maxOutputBytes`.
-4. **Test Runner cancellation, exclusions & stale diagnostics**: Wired `token.onCancellationRequested` via `onSession`, respected `request.exclude`, clamped `testTimeoutMs` to `[1000, 600000]`, cleared/published `runtimeDiagnostics` with monotonic `runGeneration`, capped `discoverTestsStatic` at `500` items, and cleaned up `testController.items` on `onDidCloseTextDocument`.
+### Medium
+2. **`readFirstLineWithinRoot` raw `fs.openSync` fallback (`packages/vscode-mdl/src/runtime/config.ts`)**:
+   - *Fix*: Added `readBoundedFilePrefixWithinRoot` in `packages/mdl-workspace/src/fsPolicy.ts` using `checkPathWithinRoot`, `O_NOFOLLOW | O_NONBLOCK`, `fstatSync().isFile()`, bounded chunked reading, incomplete trailing UTF-8 trimming, and post-read canonical path verification; removed raw `fs.openSync` from `config.ts`.
+3. **Process-tree termination & `mdl.stopExecution` reporting (`packages/mdl-runtime/src/runner.ts`, `packages/vscode-mdl/src/runtime/index.ts`)**:
+   - *Fix*: Added non-zero `taskkill` fallback (`process.kill(pid, signal)`), retained POSIX `forceKillTimer` (unref'd) in `finish()` if `process.kill(-pid, 0)` reports live group members after leader exit, and updated `mdl.stopExecution` to verify `runner.getActiveSessionIds().length === 0` after `disposeAll` instead of unconditionally reporting "Stopped".
+4. **Windows `.cmd`/`.bat` resolution with `shell: false` (`packages/mdl-runtime/src/runner.ts`)**:
+   - *Fix*: Restricted `win32` direct-launch (`shell: false`) extensions in `isExecutableFile` and `resolveTrustedExecutable` to `[".exe", ".com"]`, normalized resolved paths via `fs.realpathSync.native`, and added Windows `.cmd` rejection + case-normalized assertions in `runtime.test.ts`.
+5. **Cross-chunk multibyte UTF-8 truncation (`packages/mdl-runtime/src/runner.ts`)**:
+   - *Fix*: Replaced raw `Buffer` chunk concatenation with `StringDecoder("utf8")` + `sliceUtf8Safe` byte-bounded `appendStreamChunk` so a multibyte UTF-8 character split across two pipe chunks at `maxOutputBytes` never leaves orphaned leading bytes (`U+FFFD`). Added real subprocess regression test #12 in `subprocess.test.ts`.
+6. **Synchronous `runMdlTests` launch errors in `runTestProfile` (`packages/vscode-mdl/src/runtime/testing.ts`)**:
+   - *Fix*: Wrapped `await runMdlTests(...)` in `try/catch` so synchronous launch failures mark started `target` and child items as `errored` cleanly and continue remaining files.
+7. **Duplicate test markers masking failures (`packages/mdl-runtime/src/testing.ts`)**:
+   - *Fix*: Updated `aggregateTestSuite()` to collapse duplicate test names into a single `failed` `TestCaseResult` (`"Duplicate test marker reported."`), preventing `.find()` from surfacing an earlier `PASS`. Added regression assertion in `runtime.test.ts`.
+8. **Example & real-runtime VS Code/VSIX test coverage (`scripts/verify-examples.mjs`, `suite.test.ts`, `packaged-vsix-runner.ts`)**:
+   - *Fix*: `verify-examples.mjs` now passes `discoveredNames`, asserts `suite.status === "passed"`, and verifies a failing test fixture (`suite.status === "failed"`). `suite.test.ts` and `packaged-vsix-runner.ts` now also exercise `mdl.runProject` with real `mdl-racket`.
+9. **Restricted Mode return-value assertions (`packages/vscode-mdl/test/integration/restricted.test.ts`)**:
+   - *Fix*: Added `assert.strictEqual(..., undefined)` assertions for `mdl.checkRuntime`, `mdl.runCurrentFile`, and `mdl.runProject` in Restricted Mode.
 
-### Low & Tooling
-- Updated `scripts/lint-codebase.mjs` to forbid static packages from importing `@mdl-tools/runtime` and forbid non-method `exec`/`execSync` in `mdl-runtime`.
-- Added `timeoutMs: 30_000` and honest `mdl_websrv` reporting in `scripts/verify-examples.mjs`.
-- Updated `docs/SECURITY.md` to reflect `untrustedWorkspaces: "limited"`.
+### Low
+10. **In-flight document edits vs. stale runtime diagnostics (`packages/vscode-mdl/src/runtime/diagnostics.ts`)**:
+    - *Fix*: `RuntimeDiagnosticManager` now tracks `lastEditAtGen` in `clearUri()` and skips publishing diagnostics for any URI edited at or after the run's generation.
 
-### Residual Limitations Noted Honestly
+## Residual Limitations Noted Honestly
 - Workspace Trust is an authorization boundary, not an OS process sandbox.
 - Node.js lacks `openat`/`O_DIRECTORY`, so atomic directory-fd-anchored traversal is not available at the OS handle level.
 - Remote extension hosts and Windows UNC shares are outside the local-only `file:` scheme check if configured with a remote `file:` path.

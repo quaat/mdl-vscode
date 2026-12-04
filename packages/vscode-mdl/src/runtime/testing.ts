@@ -26,18 +26,26 @@ import { RuntimeDiagnosticManager } from "./diagnostics";
 
 const DEFAULT_TEST_PATTERN = "**/*test*.mdl";
 const MAX_TEST_FILE_READ_BYTES = 1024 * 1024;
-const MAX_DISCOVERED_TEST_FILES = 500;
+const MAX_DISCOVERED_TEST_FILES = 200;
+const MAX_TOTAL_TEST_BYTES = 10 * 1024 * 1024;
 
 function collectWorkspaceTestFiles(
   canonicalRoot: string,
-  pattern: string
+  pattern: string,
+  maxFiles: number
 ): string[] {
   const matcher = compileGlob(pattern);
   const results: string[] = [];
   let dirEntries = 0;
 
   const walk = (dir: string, depth: number): void => {
-    if (depth > HARD_MAX_TRAVERSAL_DEPTH || results.length >= MAX_DISCOVERED_TEST_FILES) return;
+    if (
+      depth > HARD_MAX_TRAVERSAL_DEPTH ||
+      results.length >= maxFiles ||
+      dirEntries >= HARD_MAX_DIR_ENTRIES
+    ) {
+      return;
+    }
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -45,8 +53,8 @@ function collectWorkspaceTestFiles(
       return;
     }
     for (const entry of entries) {
+      if (dirEntries >= HARD_MAX_DIR_ENTRIES || results.length >= maxFiles) break;
       dirEntries += 1;
-      if (dirEntries > HARD_MAX_DIR_ENTRIES || results.length >= MAX_DISCOVERED_TEST_FILES) break;
       if (entry.isSymbolicLink()) continue;
       if (entry.name === ".git" || entry.name === "node_modules") continue;
       const full = path.join(dir, entry.name);
@@ -102,22 +110,28 @@ export function registerMdlTestController(
 
   const discoverProjectTests = (): void => {
     const folders = vscode.workspace.workspaceFolders ?? [];
+    let remainingFiles = MAX_DISCOVERED_TEST_FILES;
+    let remainingBytes = MAX_TOTAL_TEST_BYTES;
     for (const folder of folders) {
+      if (remainingFiles <= 0 || remainingBytes <= 0) break;
       if (folder.uri.scheme !== "file") continue;
       const proj = loadProjectExecutionConfig(folder.uri.fsPath);
       if (!proj.ok || !proj.canonicalRoot) continue;
       const pattern = proj.testPattern ?? DEFAULT_TEST_PATTERN;
-      const files = collectWorkspaceTestFiles(proj.canonicalRoot, pattern);
+      const files = collectWorkspaceTestFiles(proj.canonicalRoot, pattern, remainingFiles);
       for (const file of files) {
+        if (remainingFiles <= 0 || remainingBytes <= 0) break;
         const pathCheck = checkPathWithinRoot(proj.canonicalRoot, file);
         if (!pathCheck.ok) continue;
         const rel = path.relative(proj.canonicalRoot, pathCheck.canonicalPath);
         const readRes = readBoundedRegularFileWithinRoot(
           proj.canonicalRoot,
           rel,
-          MAX_TEST_FILE_READ_BYTES
+          Math.min(MAX_TEST_FILE_READ_BYTES, remainingBytes)
         );
+        remainingFiles -= 1;
         if (readRes.ok) {
+          remainingBytes -= readRes.byteLength;
           upsertTestItemsForFile(pathCheck.canonicalPath, readRes.text);
         }
       }
@@ -202,22 +216,34 @@ export function registerMdlTestController(
           });
           run.started(target);
 
-          const res = await runMdlTests(
-            {
-              filePath: headerRes.canonicalPath,
-              workingDirectory: canonicalRoot,
-              mode,
-              runtime: runtimeCfg,
-              env: proj?.execution?.env,
-              timeoutMs,
-              discoveredNames,
-              onSession: (s: RunningSession) => {
-                activeSession = s;
-                if (token.isCancellationRequested) s.cancel();
+          let res;
+          try {
+            res = await runMdlTests(
+              {
+                filePath: headerRes.canonicalPath,
+                workingDirectory: canonicalRoot,
+                mode,
+                runtime: runtimeCfg,
+                env: proj?.execution?.env,
+                timeoutMs,
+                discoveredNames,
+                onSession: (s: RunningSession) => {
+                  activeSession = s;
+                  if (token.isCancellationRequested) s.cancel();
+                },
               },
-            },
-            runner
-          );
+              runner
+            );
+          } catch (err) {
+            activeSession = undefined;
+            const msg = err instanceof Error ? err.message : String(err);
+            const testMsg = new vscode.TestMessage(msg);
+            target.children.forEach((child) => {
+              if (!excludedIds.has(child.id)) run.errored(child, testMsg);
+            });
+            run.errored(target, testMsg);
+            continue;
+          }
           activeSession = undefined;
 
           if (res.outcome.stdout) run.appendOutput(res.outcome.stdout.replace(/\r?\n/g, "\r\n"));
