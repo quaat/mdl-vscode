@@ -2,6 +2,7 @@ import {
   CstNode,
   DEFAULT_MAX_FILE_SIZE,
   DocumentNode,
+  HARD_MAX_FILE_SIZE,
   LineIndex,
   parse,
   Token,
@@ -113,18 +114,11 @@ function isReadEvalLayoutSafe(
     inner.kind === "Quote" ||
     inner.kind === "Number" ||
     inner.kind === "String" ||
-    inner.kind === "Character" ||
-    inner.kind === "Typed"
+    inner.kind === "Character"
   ) {
     return true;
   }
-  if (inner.kind !== "Form") return false;
-  const elems = nonTriviaChildren(inner, cache);
-  if (elems.length === 0) return true; // %<> evaluates to #FALSE ()
-  const head = elems[0];
-  if (head?.kind !== "Atom" || head.token?.kind !== "atom") return false;
-  const hName = head.token.pname;
-  if (!SAFE_READ_EVAL_HEADS.has(hName)) return false;
+  if (inner.kind !== "Form" && inner.kind !== "Typed") return false;
 
   const subStack: CstNode[] = [inner];
   while (subStack.length > 0) {
@@ -136,7 +130,10 @@ function isReadEvalLayoutSafe(
         if (fHead?.kind !== "Atom" || fHead.token?.kind !== "atom") {
           return false;
         }
-        if (!SAFE_READ_EVAL_HEADS.has(fHead.token.pname)) {
+        const unqualified =
+          fHead.token.trailers.length === 0 ||
+          (fHead.token.trailers.length === 1 && fHead.token.trailers[0] === "");
+        if (!unqualified || !SAFE_READ_EVAL_HEADS.has(fHead.token.pname)) {
           return false;
         }
       }
@@ -270,51 +267,26 @@ function tokenCovering(tokens: Token[], offset: number): Token | undefined {
   return undefined;
 }
 
-function isStrictlyInsideProtectedSpan(
-  doc: DocumentNode,
-  offset: number
-): boolean {
-  const tok = tokenCovering(doc.tokens, offset);
-  if (
-    tok &&
-    (tok.kind === "string" ||
-      tok.kind === "character" ||
-      tok.kind === "atom" ||
-      tok.kind === "hashType" ||
-      tok.kind === "number" ||
-      tok.kind === "langLine")
-  ) {
-    return true;
-  }
-
-  // Iterative descent to check if strictly inside a Comment CST node
-  let cur: CstNode = doc;
-  while (true) {
-    const children = cur.children;
-    let lo = 0;
-    let hi = children.length - 1;
-    let found: CstNode | undefined;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      const ch = children[mid];
-      if (offset <= ch.start) {
-        hi = mid - 1;
-      } else if (offset >= ch.end) {
-        lo = mid + 1;
-      } else {
-        found = ch;
-        break;
-      }
-    }
-    if (!found) return false;
-    if (found.kind === "Comment") return true;
-    cur = found;
-  }
+interface MonotonicCstCursor {
+  stack: CstNode[];
+  containers: CstNode[];
+  commentDepth: number;
 }
 
-function enclosingContainerCursor(stack: CstNode[], offset: number): CstNode | undefined {
+function createMonotonicCursor(doc: DocumentNode): MonotonicCstCursor {
+  return { stack: [doc], containers: [], commentDepth: 0 };
+}
+
+function advanceCursor(cursor: MonotonicCstCursor, offset: number): void {
+  const { stack, containers } = cursor;
   while (stack.length > 1 && offset >= stack[stack.length - 1].end) {
-    stack.pop();
+    const popped = stack.pop()!;
+    if (popped.kind === "Comment") {
+      cursor.commentDepth -= 1;
+    }
+    if (containers.length > 0 && containers[containers.length - 1] === popped) {
+      containers.pop();
+    }
   }
   while (true) {
     const cur = stack[stack.length - 1];
@@ -336,14 +308,53 @@ function enclosingContainerCursor(stack: CstNode[], offset: number): CstNode | u
     }
     if (!found) break;
     stack.push(found);
-  }
-  for (let i = stack.length - 1; i >= 1; i--) {
-    const node = stack[i];
-    if (isContainerNode(node) && (!node.open || offset >= node.open.end)) {
-      return node;
+    if (found.kind === "Comment") {
+      cursor.commentDepth += 1;
+    }
+    if (isContainerNode(found)) {
+      containers.push(found);
     }
   }
-  return undefined;
+}
+
+function isStrictlyInsideProtectedSpanCursor(
+  doc: DocumentNode,
+  cursor: MonotonicCstCursor,
+  offset: number
+): boolean {
+  const tok = tokenCovering(doc.tokens, offset);
+  if (
+    tok &&
+    (tok.kind === "string" ||
+      tok.kind === "character" ||
+      tok.kind === "atom" ||
+      tok.kind === "hashType" ||
+      tok.kind === "number" ||
+      tok.kind === "langLine")
+  ) {
+    return true;
+  }
+  advanceCursor(cursor, offset);
+  // Strictly inside Comment node (not at its opening ';')
+  if (cursor.commentDepth > 0) {
+    for (let i = cursor.stack.length - 1; i >= 1; i--) {
+      if (cursor.stack[i].kind === "Comment") {
+        return offset > cursor.stack[i].start;
+      }
+    }
+  }
+  return false;
+}
+
+function enclosingContainerCursor(cursor: MonotonicCstCursor, offset: number): CstNode | undefined {
+  advanceCursor(cursor, offset);
+  const { containers } = cursor;
+  const top = containers[containers.length - 1];
+  if (!top) return undefined;
+  if (!top.open || offset >= top.open.end) {
+    return top;
+  }
+  return containers.length >= 2 ? containers[containers.length - 2] : undefined;
 }
 
 function formatIndentString(columns: number, indentSize: number, useTabs: boolean): string {
@@ -429,7 +440,7 @@ function computeLineEdits(
   if (estimatedOutputBytes > maxOutputBytes) {
     return { edits: [], tooLarge: true };
   }
-  const containerStack: CstNode[] = [doc];
+  const cursor = createMonotonicCursor(doc);
   let prevContentEnd = -1;
 
   for (let line = 0; line < lineCount; line++) {
@@ -465,7 +476,7 @@ function computeLineEdits(
     if (line === 0 && (doc.tokens[0]?.kind === "langLine" || text.startsWith("\uFEFF"))) {
       continue;
     }
-    if (prevEndedWithEscape || isStrictlyInsideProtectedSpan(doc, lineStart)) {
+    if (prevEndedWithEscape || isStrictlyInsideProtectedSpanCursor(doc, cursor, lineStart)) {
       continue;
     }
 
@@ -476,7 +487,7 @@ function computeLineEdits(
     const isBlankLine = wsEnd === contentEnd;
 
     if (!isBlankLine) {
-      const container = enclosingContainerCursor(containerStack, wsEnd);
+      const container = enclosingContainerCursor(cursor, wsEnd);
       if (container && container.open) {
         const openPos = lineIndex.positionAt(container.open.start);
         const openLine = openPos.line;
@@ -559,7 +570,7 @@ function computeLineEdits(
       }
 
       // Trim trailing spaces/tabs only when the characters belong to a whitespace token
-      if (!isBlankLine && !isStrictlyInsideProtectedSpan(doc, contentEnd)) {
+      if (!isBlankLine && !isStrictlyInsideProtectedSpanCursor(doc, cursor, contentEnd)) {
         let trimStart = contentEnd;
         while (
           trimStart > wsEnd &&
@@ -588,8 +599,21 @@ function runFormat(
   const cfg: FormatterConfig = validated.valid
     ? validated.config
     : { ...DEFAULT_FORMATTER_CONFIG };
+  const effectiveMaxBytes = Math.min(cfg.maxFileSize ?? DEFAULT_MAX_FILE_SIZE, HARD_MAX_FILE_SIZE);
 
-  const doc = parse(text, cfg.maxFileSize ? { maxFileSize: cfg.maxFileSize } : {});
+  if (new TextEncoder().encode(text).length > effectiveMaxBytes) {
+    return {
+      status: "abstained",
+      changed: false,
+      text,
+      edits: [],
+      code: "MDL-FMT-TOO-LARGE",
+      reason: "File exceeds maxFileSize.",
+      hasReadTimeEvaluation: false,
+    };
+  }
+
+  const doc = parse(text, { maxFileSize: effectiveMaxBytes });
   const cache = new WeakMap<CstNode, CstNode[]>();
   const abstention = checkAbstention(doc, cfg, text, cache);
   if (abstention) {

@@ -1,3 +1,5 @@
+import { HARD_MAX_FILE_SIZE } from "@mdl-tools/syntax";
+
 export type FormatterProfile = "historical" | "mdl-racket";
 
 export interface FormatterConfig {
@@ -69,9 +71,10 @@ export function validateFormatterConfig(raw: unknown): {
     if (
       typeof obj.maxFileSize !== "number" ||
       !Number.isInteger(obj.maxFileSize) ||
-      obj.maxFileSize < 1024
+      obj.maxFileSize < 1024 ||
+      obj.maxFileSize > HARD_MAX_FILE_SIZE
     ) {
-      errors.push("'maxFileSize' must be an integer >= 1024.");
+      errors.push(`'maxFileSize' must be an integer between 1024 and ${HARD_MAX_FILE_SIZE}.`);
     } else {
       config.maxFileSize = obj.maxFileSize;
     }

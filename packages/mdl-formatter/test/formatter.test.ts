@@ -178,6 +178,16 @@ describe("@mdl-tools/formatter (M4)", () => {
     const rByteCap = formatDocument(mbInput, { maxFileSize: 1024 });
     assert.strictEqual(rByteCap.status, "abstained");
     assert.strictEqual(rByteCap.code, "MDL-FMT-TOO-LARGE");
+
+    // Round 3: OBLIST-qualified ReadMacro head, %#FORM, 4000 nested quotes, and hard cap clamping
+    assert.strictEqual(formatDocument("%<LIST <LIST!-MY-OBLIST>>  \n").code, "MDL-FMT-READ-EVAL");
+    assert.strictEqual(formatDocument("%#FORM <TAKE-CHAR>  \n").code, "MDL-FMT-READ-EVAL");
+    const quotes4k = "'".repeat(4000) + "<A\n1>\n";
+    const tq = performance.now();
+    const rq = formatDocument(quotes4k);
+    assert.ok(rq.status === "formatted" || rq.status === "unchanged");
+    assert.ok(performance.now() - tq < 200, "4000 nested quotes took too long");
+    assert.strictEqual(validateFormatterConfig({ maxFileSize: 99_999_999 }).valid, false);
   });
 
   it("matches golden fixtures", async () => {
