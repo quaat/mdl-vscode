@@ -19,10 +19,22 @@ import { getSubroutine, getType, loadRegistry, MdlRegistry } from "@mdl-tools/re
 import { DEFAULT_MAX_FILE_SIZE, HARD_MAX_FILE_SIZE, Token } from "@mdl-tools/syntax";
 import { FloadEdge, HARD_MAX_DEPENDENCY_DEPTH, resolveFloadEdge, traverseDependencies } from "./fload";
 import {
+  admitWorkspaceDiskFile,
+  canonicalizeRootPath,
+  checkPathWithinRoot,
+  HARD_MAX_DIR_ENTRIES,
+  HARD_MAX_TRAVERSAL_DEPTH,
+  isEligibleRelPath,
+  isInsideRoot,
+  isVirtualPath,
+  readBoundedRegularFile,
+  readProjectConfigFile,
+} from "./fsPolicy";
+import { compileGlob } from "./glob";
+import {
   DEFAULT_PROJECT_CONFIG,
   MdlProjectConfig,
   mergeAnalysisConfig,
-  validateProjectConfig,
 } from "./projectConfig";
 
 export const HARD_MAX_WORKSPACE_FILES = 2_000;
@@ -130,7 +142,9 @@ interface IndexedDocument {
 
 interface RootEntry {
   rootPath: string;
+  rawRootPath: string;
   projectConfig: MdlProjectConfig;
+  configErrors: string[];
   partialIndex: boolean;
   partialReasons: string[];
 }
@@ -155,19 +169,6 @@ function escapeMarkdown(text: string): string {
   return text.replace(/([\\`*_{}[\]()#+\-.!<>|])/g, "\\$1");
 }
 
-function globToRegex(glob: string): RegExp {
-  const escaped = glob
-    .replace(/\\/g, "/")
-    .replace(/[.+^${}()|[\]]/g, "\\$&")
-    .replace(/\*\*\//g, "\u0001")
-    .replace(/\*\*/g, "\u0000")
-    .replace(/\*/g, "[^/]*")
-    .replace(/\?/g, "[^/]")
-    .replace(/\u0001/g, "(?:.*/)?")
-    .replace(/\u0000/g, ".*");
-  return new RegExp(`^${escaped}$`);
-}
-
 function tokenAt(tokens: Token[], offset: number): Token | undefined {
   let lo = 0;
   let hi = tokens.length - 1;
@@ -185,22 +186,15 @@ function tokenAt(tokens: Token[], offset: number): Token | undefined {
   return undefined;
 }
 
-function normalizePath(p: string): string {
-  if (p.startsWith("\0virtual:")) return p;
-  const resolved = path.resolve(p);
-  try {
-    return fs.realpathSync(resolved);
-  } catch {
-    return resolved;
-  }
-}
-
 export class WorkspaceIndex {
   private readonly registry: MdlRegistry;
   private editorSettings: Partial<AnalysisConfig> = {};
+  private readonly rootEditorSettings = new Map<string, Partial<AnalysisConfig>>();
   private cliOverrides: Partial<AnalysisConfig> = {};
   private readonly roots = new Map<string, RootEntry>();
   private readonly docs = new Map<string, IndexedDocument>();
+  private readonly reverseFloadDeps = new Map<string, Set<string>>();
+  private readonly unresolvedFloadDocs = new Set<string>();
   private reanalyzedCount = 0;
 
   constructor(registry: MdlRegistry = loadRegistry()) {
@@ -211,43 +205,94 @@ export class WorkspaceIndex {
     this.editorSettings = settings;
   }
 
+  public setRootEditorSettings(rootPath: string, settings: Partial<AnalysisConfig>): void {
+    const root = this.findRegisteredRoot(rootPath);
+    if (root) {
+      this.rootEditorSettings.set(root.rootPath, settings);
+    }
+  }
+
   public setCliOverrides(overrides: Partial<AnalysisConfig>): void {
     this.cliOverrides = overrides;
   }
 
-  public addRoot(rootPath: string, projectConfig?: MdlProjectConfig): void {
-    const norm = normalizePath(rootPath);
-    let cfg = projectConfig;
-    if (!cfg) {
-      const cfgFile = path.join(norm, "mdl.project.json");
-      if (fs.existsSync(cfgFile)) {
-        try {
-          const parsed = JSON.parse(fs.readFileSync(cfgFile, "utf8"));
-          const res = validateProjectConfig(parsed);
-          cfg = res.valid ? res.config : { ...DEFAULT_PROJECT_CONFIG };
-        } catch {
-          cfg = { ...DEFAULT_PROJECT_CONFIG };
-        }
-      } else {
-        cfg = { ...DEFAULT_PROJECT_CONFIG };
+  private findRegisteredRoot(rootPath: string): RootEntry | undefined {
+    const canonical = canonicalizeRootPath(rootPath);
+    if (canonical && this.roots.has(canonical)) {
+      return this.roots.get(canonical);
+    }
+    const resolved = path.resolve(rootPath);
+    for (const entry of this.roots.values()) {
+      if (entry.rawRootPath === resolved || entry.rootPath === resolved) {
+        return entry;
       }
     }
-    this.roots.set(norm, {
-      rootPath: norm,
+    return undefined;
+  }
+
+  public addRoot(rootPath: string, projectConfig?: MdlProjectConfig): void {
+    const canonical = canonicalizeRootPath(rootPath);
+    if (!canonical) {
+      throw new Error(`Workspace root does not exist or is not a directory: ${rootPath}`);
+    }
+    const rawRootPath = path.resolve(rootPath);
+    let cfg = projectConfig;
+    let configErrors: string[] = [];
+    if (!cfg) {
+      const res = readProjectConfigFile(canonical, DEFAULT_PROJECT_CONFIG);
+      cfg = res.config;
+      configErrors = res.valid ? [] : res.errors;
+    }
+    this.roots.set(canonical, {
+      rootPath: canonical,
+      rawRootPath,
       projectConfig: cfg,
+      configErrors,
       partialIndex: false,
       partialReasons: [],
     });
   }
 
+  /**
+   * Reloads mdl.project.json ONLY if `rootPath` is already a registered workspace root.
+   * Nested mdl.project.json files never create new authorized roots.
+   */
+  public reloadRootConfig(rootPath: string): {
+    reloaded: boolean;
+    configErrors: string[];
+    affectedOverlays: string[];
+  } {
+    const root = this.findRegisteredRoot(rootPath);
+    if (!root) {
+      return { reloaded: false, configErrors: [], affectedOverlays: [] };
+    }
+    const res = readProjectConfigFile(root.rootPath, DEFAULT_PROJECT_CONFIG);
+    root.projectConfig = res.config;
+    root.configErrors = res.valid ? [] : res.errors;
+    this.indexRoot(root.rootPath);
+
+    const affectedOverlays: string[] = [];
+    for (const doc of this.docs.values()) {
+      if (doc.rootPath === root.rootPath && doc.isOverlay) {
+        affectedOverlays.push(doc.filePath);
+      }
+    }
+    return { reloaded: true, configErrors: root.configErrors, affectedOverlays };
+  }
+
   public removeRoot(rootPath: string): void {
-    const norm = normalizePath(rootPath);
+    const root = this.findRegisteredRoot(rootPath);
+    if (!root) return;
+    const norm = root.rootPath;
     this.roots.delete(norm);
-    for (const [filePath, doc] of this.docs.entries()) {
+    this.rootEditorSettings.delete(norm);
+    for (const [filePath, doc] of [...this.docs.entries()]) {
       if (doc.rootPath === norm && !doc.isOverlay) {
-        this.docs.delete(filePath);
+        this.deleteDocument(filePath);
       } else if (doc.rootPath === norm) {
         doc.rootPath = undefined;
+        doc.floadEdges = [];
+        this.updateReverseDeps(doc);
       }
     }
   }
@@ -256,13 +301,16 @@ export class WorkspaceIndex {
     return [...this.roots.keys()];
   }
 
+  public getRootConfigErrors(rootPath: string): string[] {
+    return this.findRegisteredRoot(rootPath)?.configErrors ?? [];
+  }
+
   private findRootForFile(filePath: string): RootEntry | undefined {
-    if (filePath.startsWith("\0virtual:")) return undefined;
-    const norm = normalizePath(filePath);
+    if (isVirtualPath(filePath) || filePath.includes("\0")) return undefined;
+    const resolved = path.resolve(filePath);
     let best: RootEntry | undefined;
     for (const root of this.roots.values()) {
-      const rel = path.relative(root.rootPath, norm);
-      if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))) {
+      if (isInsideRoot(root.rootPath, resolved) || isInsideRoot(root.rawRootPath, resolved)) {
         if (!best || root.rootPath.length > best.rootPath.length) {
           best = root;
         }
@@ -271,19 +319,90 @@ export class WorkspaceIndex {
     return best;
   }
 
+  private resolveKey(filePath: string): { key: string; root?: RootEntry; admittedPath: boolean } {
+    if (isVirtualPath(filePath)) {
+      return { key: filePath, root: undefined, admittedPath: false };
+    }
+    const root = this.findRootForFile(filePath);
+    if (!root) {
+      return { key: path.resolve(filePath), root: undefined, admittedPath: false };
+    }
+    const check = checkPathWithinRoot(root.rootPath, filePath, root.rawRootPath);
+    if (check.ok) {
+      return { key: check.canonicalPath, root, admittedPath: true };
+    }
+    return { key: path.resolve(filePath), root, admittedPath: false };
+  }
+
   private effectiveConfigForRoot(root?: RootEntry): AnalysisConfig {
     const proj = root ? root.projectConfig : DEFAULT_PROJECT_CONFIG;
-    return mergeAnalysisConfig(proj, this.editorSettings, this.cliOverrides);
+    const ed = root
+      ? this.rootEditorSettings.get(root.rootPath) ?? this.editorSettings
+      : this.editorSettings;
+    return mergeAnalysisConfig(proj, ed, this.cliOverrides);
+  }
+
+  private clearReverseDepsFor(sourceFile: string): void {
+    this.unresolvedFloadDocs.delete(sourceFile);
+    for (const [target, sources] of this.reverseFloadDeps.entries()) {
+      sources.delete(sourceFile);
+      if (sources.size === 0) {
+        this.reverseFloadDeps.delete(target);
+      }
+    }
+  }
+
+  private updateReverseDeps(doc: IndexedDocument): void {
+    this.clearReverseDepsFor(doc.filePath);
+    for (const edge of doc.floadEdges) {
+      if ((edge.status === "resolved" || edge.status === "conditional") && edge.targetPath) {
+        let set = this.reverseFloadDeps.get(edge.targetPath);
+        if (!set) {
+          set = new Set<string>();
+          this.reverseFloadDeps.set(edge.targetPath, set);
+        }
+        set.add(doc.filePath);
+      } else if (edge.status === "missing" || edge.status === "ambiguous") {
+        this.unresolvedFloadDocs.add(doc.filePath);
+      }
+    }
+  }
+
+  private deleteDocument(key: string): void {
+    this.docs.delete(key);
+    this.clearReverseDepsFor(key);
+  }
+
+  public getAffectedOpenFiles(changedFilePath: string): string[] {
+    const { key, root } = this.resolveKey(changedFilePath);
+    const affected = new Set<string>();
+    const direct = this.docs.get(key);
+    if (direct?.isOverlay) {
+      affected.add(direct.filePath);
+    }
+    const dependents = this.reverseFloadDeps.get(key);
+    if (dependents) {
+      for (const src of dependents) {
+        const doc = this.docs.get(src);
+        if (doc?.isOverlay) affected.add(src);
+      }
+    }
+    for (const src of this.unresolvedFloadDocs) {
+      const doc = this.docs.get(src);
+      if (doc?.isOverlay && (!root || doc.rootPath === root.rootPath)) {
+        affected.add(src);
+      }
+    }
+    return [...affected];
   }
 
   private analyzeAndStore(
-    filePath: string,
+    key: string,
+    root: RootEntry | undefined,
     text: string,
     isOverlay: boolean,
     version?: number
   ): IndexedDocument {
-    const norm = normalizePath(filePath);
-    const root = this.findRootForFile(norm);
     const cfg = this.effectiveConfigForRoot(root);
     const analysis = analyzeDocument(text, cfg, this.registry);
     this.reanalyzedCount += 1;
@@ -291,7 +410,7 @@ export class WorkspaceIndex {
     const floadEdges: FloadEdge[] = root
       ? analysis.documentIndex.floadCalls.map((call) =>
           resolveFloadEdge(
-            norm,
+            key,
             call,
             root.rootPath,
             root.projectConfig.sourceRoots,
@@ -301,7 +420,7 @@ export class WorkspaceIndex {
       : [];
 
     const doc: IndexedDocument = {
-      filePath: norm,
+      filePath: key,
       rootPath: root?.rootPath,
       text,
       byteLength: Buffer.byteLength(text, "utf8"),
@@ -310,51 +429,112 @@ export class WorkspaceIndex {
       analysis,
       floadEdges,
     };
-    this.docs.set(norm, doc);
+    this.docs.set(key, doc);
+    this.updateReverseDeps(doc);
     return doc;
   }
 
-  public indexRoot(rootPath: string): { indexedFiles: number; partialIndex: boolean; reasons: string[] } {
-    const norm = normalizePath(rootPath);
-    if (!this.roots.has(norm)) {
-      this.addRoot(norm);
+  private rootUsageStats(rootPath: string, excludeKey?: string): {
+    files: number;
+    bytes: number;
+    symbols: number;
+  } {
+    let files = 0;
+    let bytes = 0;
+    let symbols = 0;
+    for (const doc of this.docs.values()) {
+      if (doc.filePath === excludeKey) continue;
+      symbols += doc.analysis.symbols.length;
+      if (doc.rootPath === rootPath) {
+        files += 1;
+        bytes += doc.byteLength;
+      }
     }
-    const root = this.roots.get(norm)!;
+    return { files, bytes, symbols };
+  }
+
+  private checkRootResourceBudget(
+    root: RootEntry,
+    candidateKey: string,
+    candidateBytes: number
+  ): string | undefined {
     const cfg = root.projectConfig;
-    const includeRes = cfg.include.map(globToRegex);
-    const excludeRes = cfg.exclude.map(globToRegex);
     const maxFiles = Math.min(cfg.limits.maxFiles ?? HARD_MAX_WORKSPACE_FILES, HARD_MAX_WORKSPACE_FILES);
     const maxTotalBytes = Math.min(
       cfg.limits.maxTotalBytes ?? HARD_MAX_WORKSPACE_BYTES,
       HARD_MAX_WORKSPACE_BYTES
     );
-    const maxFileSize = Math.min(
-      cfg.limits.maxFileSize ?? DEFAULT_MAX_FILE_SIZE,
-      HARD_MAX_FILE_SIZE
-    );
+    const usage = this.rootUsageStats(root.rootPath, candidateKey);
+    if (usage.files >= maxFiles) {
+      return `File limit (${maxFiles}) reached.`;
+    }
+    if (usage.bytes + candidateBytes > maxTotalBytes) {
+      return `Total workspace byte limit (${maxTotalBytes}) reached.`;
+    }
+    if (usage.symbols >= HARD_MAX_INDEX_SYMBOLS) {
+      return `Total symbol cap (${HARD_MAX_INDEX_SYMBOLS}) reached.`;
+    }
+    return undefined;
+  }
+
+  private prepareRootScan(rootPath: string): {
+    root: RootEntry;
+    includeMatchers: Array<(p: string) => boolean>;
+    excludeMatchers: Array<(p: string) => boolean>;
+    maxFiles: number;
+    maxTotalBytes: number;
+    maxFileSize: number;
+  } {
+    let root = this.findRegisteredRoot(rootPath);
+    if (!root) {
+      this.addRoot(rootPath);
+      root = this.findRegisteredRoot(rootPath)!;
+    }
+    const cfg = root.projectConfig;
+    return {
+      root,
+      includeMatchers: cfg.include.map((p) => compileGlob(p)),
+      excludeMatchers: cfg.exclude.map((p) => compileGlob(p)),
+      maxFiles: Math.min(cfg.limits.maxFiles ?? HARD_MAX_WORKSPACE_FILES, HARD_MAX_WORKSPACE_FILES),
+      maxTotalBytes: Math.min(
+        cfg.limits.maxTotalBytes ?? HARD_MAX_WORKSPACE_BYTES,
+        HARD_MAX_WORKSPACE_BYTES
+      ),
+      maxFileSize: Math.min(cfg.limits.maxFileSize ?? DEFAULT_MAX_FILE_SIZE, HARD_MAX_FILE_SIZE),
+    };
+  }
+
+  private reconcileStaleDiskEntries(rootPath: string, seenDiskFiles: Set<string>): void {
+    for (const [filePath, doc] of [...this.docs.entries()]) {
+      if (doc.rootPath === rootPath && !doc.isOverlay && !seenDiskFiles.has(filePath)) {
+        this.deleteDocument(filePath);
+      }
+    }
+  }
+
+  public indexRoot(rootPath: string): { indexedFiles: number; partialIndex: boolean; reasons: string[] } {
+    const { root, includeMatchers, excludeMatchers, maxFiles, maxTotalBytes, maxFileSize } =
+      this.prepareRootScan(rootPath);
 
     const reasons: string[] = [];
+    const seenDiskFiles = new Set<string>();
     let totalBytes = 0;
     let totalSymbols = 0;
     let indexedFiles = 0;
+    let dirEntriesVisited = 0;
 
-    let canonicalRoot: string;
-    try {
-      canonicalRoot = fs.realpathSync(norm);
-    } catch {
-      root.partialIndex = true;
-      root.partialReasons = ["Root directory could not be canonicalized."];
-      return { indexedFiles: 0, partialIndex: true, reasons: root.partialReasons };
-    }
-
-    const stack: Array<{ dir: string; depth: number }> = [{ dir: canonicalRoot, depth: 0 }];
+    const stack: Array<{ dir: string; depth: number }> = [{ dir: root.rootPath, depth: 0 }];
     while (stack.length > 0) {
       if (indexedFiles >= maxFiles) {
         reasons.push(`File limit (${maxFiles}) reached.`);
         break;
       }
+      if (dirEntriesVisited >= HARD_MAX_DIR_ENTRIES) {
+        reasons.push(`Directory entry limit (${HARD_MAX_DIR_ENTRIES}) reached.`);
+        break;
+      }
       const { dir, depth } = stack.pop()!;
-      if (depth > 64) {
+      if (depth > HARD_MAX_TRAVERSAL_DEPTH) {
         reasons.push(`Directory traversal depth limit reached at ${dir}.`);
         continue;
       }
@@ -366,6 +546,11 @@ export class WorkspaceIndex {
       }
       entries.sort((a, b) => a.name.localeCompare(b.name));
       for (const entry of entries) {
+        dirEntriesVisited += 1;
+        if (dirEntriesVisited > HARD_MAX_DIR_ENTRIES) {
+          reasons.push(`Directory entry limit (${HARD_MAX_DIR_ENTRIES}) reached.`);
+          break;
+        }
         if (entry.name === ".git" || entry.name === "node_modules") continue;
         const full = path.join(dir, entry.name);
         let st: fs.Stats;
@@ -375,12 +560,12 @@ export class WorkspaceIndex {
           continue;
         }
         if (st.isSymbolicLink()) continue; // Security: never follow symlinks
-        const rel = path.relative(canonicalRoot, full).replace(/\\/g, "/");
-        if (excludeRes.some((r) => r.test(rel))) continue;
+        const rel = path.relative(root.rootPath, full).replace(/\\/g, "/");
+        if (excludeMatchers.some((m) => m(rel))) continue;
         if (st.isDirectory()) {
           stack.push({ dir: full, depth: depth + 1 });
         } else if (st.isFile()) {
-          if (!includeRes.some((r) => r.test(rel))) continue;
+          if (!isEligibleRelPath(rel, includeMatchers, excludeMatchers)) continue;
           if (indexedFiles >= maxFiles) {
             reasons.push(`File limit (${maxFiles}) reached.`);
             break;
@@ -397,7 +582,7 @@ export class WorkspaceIndex {
             reasons.push(`Total symbol cap (${HARD_MAX_INDEX_SYMBOLS}) reached.`);
             break;
           }
-          // Preserve open overlay if already open
+          seenDiskFiles.add(full);
           const existing = this.docs.get(full);
           if (existing?.isOverlay) {
             indexedFiles += 1;
@@ -405,79 +590,242 @@ export class WorkspaceIndex {
             totalSymbols += existing.analysis.symbols.length;
             continue;
           }
-          try {
-            const text = fs.readFileSync(full, "utf8");
-            const doc = this.analyzeAndStore(full, text, false);
-            indexedFiles += 1;
-            totalBytes += doc.byteLength;
-            totalSymbols += doc.analysis.symbols.length;
-          } catch {
-            reasons.push(`Failed to read ${rel}.`);
+          const readRes = readBoundedRegularFile(full, maxFileSize);
+          if (!readRes.ok) {
+            reasons.push(`Skipped ${rel}: ${readRes.reason}`);
+            continue;
           }
+          const doc = this.analyzeAndStore(full, root, readRes.text, false);
+          indexedFiles += 1;
+          totalBytes += doc.byteLength;
+          totalSymbols += doc.analysis.symbols.length;
         }
       }
     }
 
+    this.reconcileStaleDiskEntries(root.rootPath, seenDiskFiles);
     root.partialIndex = reasons.length > 0;
     root.partialReasons = reasons;
     return { indexedFiles, partialIndex: root.partialIndex, reasons };
   }
 
+  public async indexRootAsync(
+    rootPath: string,
+    shouldAbort?: () => boolean
+  ): Promise<{ indexedFiles: number; partialIndex: boolean; reasons: string[]; aborted: boolean }> {
+    const { root, includeMatchers, excludeMatchers, maxFiles, maxTotalBytes, maxFileSize } =
+      this.prepareRootScan(rootPath);
+
+    const reasons: string[] = [];
+    const seenDiskFiles = new Set<string>();
+    let totalBytes = 0;
+    let totalSymbols = 0;
+    let indexedFiles = 0;
+    let dirEntriesVisited = 0;
+    let filesSinceYield = 0;
+
+    const stack: Array<{ dir: string; depth: number }> = [{ dir: root.rootPath, depth: 0 }];
+    while (stack.length > 0) {
+      if (shouldAbort?.()) {
+        return { indexedFiles, partialIndex: true, reasons: ["Indexing aborted."], aborted: true };
+      }
+      if (indexedFiles >= maxFiles) {
+        reasons.push(`File limit (${maxFiles}) reached.`);
+        break;
+      }
+      if (dirEntriesVisited >= HARD_MAX_DIR_ENTRIES) {
+        reasons.push(`Directory entry limit (${HARD_MAX_DIR_ENTRIES}) reached.`);
+        break;
+      }
+      const { dir, depth } = stack.pop()!;
+      if (depth > HARD_MAX_TRAVERSAL_DEPTH) {
+        reasons.push(`Directory traversal depth limit reached at ${dir}.`);
+        continue;
+      }
+      let entries: fs.Dirent[];
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      entries.sort((a, b) => a.name.localeCompare(b.name));
+      for (const entry of entries) {
+        if (shouldAbort?.()) {
+          return { indexedFiles, partialIndex: true, reasons: ["Indexing aborted."], aborted: true };
+        }
+        dirEntriesVisited += 1;
+        if (dirEntriesVisited > HARD_MAX_DIR_ENTRIES) {
+          reasons.push(`Directory entry limit (${HARD_MAX_DIR_ENTRIES}) reached.`);
+          break;
+        }
+        if (entry.name === ".git" || entry.name === "node_modules") continue;
+        const full = path.join(dir, entry.name);
+        let st: fs.Stats;
+        try {
+          st = fs.lstatSync(full);
+        } catch {
+          continue;
+        }
+        if (st.isSymbolicLink()) continue;
+        const rel = path.relative(root.rootPath, full).replace(/\\/g, "/");
+        if (excludeMatchers.some((m) => m(rel))) continue;
+        if (st.isDirectory()) {
+          stack.push({ dir: full, depth: depth + 1 });
+        } else if (st.isFile()) {
+          if (!isEligibleRelPath(rel, includeMatchers, excludeMatchers)) continue;
+          if (indexedFiles >= maxFiles) {
+            reasons.push(`File limit (${maxFiles}) reached.`);
+            break;
+          }
+          if (st.size > maxFileSize) {
+            reasons.push(`File ${rel} exceeds maxFileSize (${maxFileSize}).`);
+            continue;
+          }
+          if (totalBytes + st.size > maxTotalBytes) {
+            reasons.push(`Total workspace byte limit (${maxTotalBytes}) reached.`);
+            break;
+          }
+          if (totalSymbols >= HARD_MAX_INDEX_SYMBOLS) {
+            reasons.push(`Total symbol cap (${HARD_MAX_INDEX_SYMBOLS}) reached.`);
+            break;
+          }
+          seenDiskFiles.add(full);
+          const existing = this.docs.get(full);
+          if (existing?.isOverlay) {
+            indexedFiles += 1;
+            totalBytes += existing.byteLength;
+            totalSymbols += existing.analysis.symbols.length;
+            continue;
+          }
+          const readRes = readBoundedRegularFile(full, maxFileSize);
+          if (!readRes.ok) {
+            reasons.push(`Skipped ${rel}: ${readRes.reason}`);
+            continue;
+          }
+          const doc = this.analyzeAndStore(full, root, readRes.text, false);
+          indexedFiles += 1;
+          totalBytes += doc.byteLength;
+          totalSymbols += doc.analysis.symbols.length;
+          filesSinceYield += 1;
+          if (filesSinceYield >= 25) {
+            filesSinceYield = 0;
+            await new Promise<void>((resolve) => setImmediate(resolve));
+          }
+        }
+      }
+    }
+
+    this.reconcileStaleDiskEntries(root.rootPath, seenDiskFiles);
+    root.partialIndex = reasons.length > 0;
+    root.partialReasons = reasons;
+    return { indexedFiles, partialIndex: root.partialIndex, reasons, aborted: false };
+  }
+
   public openOverlay(filePath: string, text: string, version = 1): AnalysisResult {
-    return this.analyzeAndStore(filePath, text, true, version).analysis;
+    const { key, root, admittedPath } = this.resolveKey(filePath);
+    // Standalone or symlink-blocked documents analyze supplied text without authorizing disk access
+    const effectiveRoot = admittedPath ? root : undefined;
+    return this.analyzeAndStore(key, effectiveRoot, text, true, version).analysis;
   }
 
   public updateOverlay(filePath: string, text: string, version: number): AnalysisResult {
-    return this.analyzeAndStore(filePath, text, true, version).analysis;
+    const { key, root, admittedPath } = this.resolveKey(filePath);
+    const effectiveRoot = admittedPath ? root : undefined;
+    return this.analyzeAndStore(key, effectiveRoot, text, true, version).analysis;
   }
 
   public closeOverlay(filePath: string): void {
-    const norm = normalizePath(filePath);
-    const existing = this.docs.get(norm);
+    const { key, root, admittedPath } = this.resolveKey(filePath);
+    const existing = this.docs.get(key);
     if (!existing) return;
-    if (existing.rootPath && fs.existsSync(norm)) {
-      try {
-        const st = fs.lstatSync(norm);
-        if (st.isFile() && !st.isSymbolicLink()) {
-          const text = fs.readFileSync(norm, "utf8");
-          this.analyzeAndStore(norm, text, false);
+
+    if (root && admittedPath) {
+      const cfg = this.effectiveConfigForRoot(root);
+      const maxFileSize = Math.min(cfg.maxFileSize ?? DEFAULT_MAX_FILE_SIZE, HARD_MAX_FILE_SIZE);
+      const adm = admitWorkspaceDiskFile(
+        root.rootPath,
+        key,
+        root.projectConfig,
+        maxFileSize,
+        root.rawRootPath
+      );
+      if (adm.admitted) {
+        const capReason = this.checkRootResourceBudget(root, adm.canonicalPath, adm.byteLength);
+        if (!capReason) {
+          this.analyzeAndStore(adm.canonicalPath, root, adm.text, false);
           return;
         }
-      } catch {
-        // Fall through to delete
+        root.partialIndex = true;
+        if (!root.partialReasons.includes(capReason)) root.partialReasons.push(capReason);
       }
     }
-    this.docs.delete(norm);
+    this.deleteDocument(key);
   }
 
   public upsertDiskFile(filePath: string, text?: string): void {
-    const norm = normalizePath(filePath);
-    const existing = this.docs.get(norm);
+    const { key, root, admittedPath } = this.resolveKey(filePath);
+    if (!root || !admittedPath) {
+      return; // Never admit or index disk files outside authorized roots or across symlinks
+    }
+    const existing = this.docs.get(key);
     if (existing?.isOverlay) return; // Overlay takes precedence over disk changes
+
+    const cfg = this.effectiveConfigForRoot(root);
+    const maxFileSize = Math.min(cfg.maxFileSize ?? DEFAULT_MAX_FILE_SIZE, HARD_MAX_FILE_SIZE);
+
     if (text !== undefined) {
-      this.analyzeAndStore(norm, text, false);
+      const rel = path.relative(root.rootPath, key).replace(/\\/g, "/");
+      const inc = root.projectConfig.include.map((p) => compileGlob(p));
+      const exc = root.projectConfig.exclude.map((p) => compileGlob(p));
+      if (!isEligibleRelPath(rel, inc, exc)) {
+        this.deleteDocument(key);
+        return;
+      }
+      const byteLength = Buffer.byteLength(text, "utf8");
+      if (byteLength > maxFileSize) {
+        this.deleteDocument(key);
+        return;
+      }
+      const capReason = this.checkRootResourceBudget(root, key, byteLength);
+      if (capReason) {
+        root.partialIndex = true;
+        if (!root.partialReasons.includes(capReason)) root.partialReasons.push(capReason);
+        return;
+      }
+      this.analyzeAndStore(key, root, text, false);
       return;
     }
-    try {
-      const st = fs.lstatSync(norm);
-      if (st.isFile() && !st.isSymbolicLink()) {
-        this.analyzeAndStore(norm, fs.readFileSync(norm, "utf8"), false);
-      }
-    } catch {
-      this.docs.delete(norm);
+
+    const adm = admitWorkspaceDiskFile(
+      root.rootPath,
+      key,
+      root.projectConfig,
+      maxFileSize,
+      root.rawRootPath
+    );
+    if (!adm.admitted) {
+      this.deleteDocument(key);
+      return;
     }
+    const capReason = this.checkRootResourceBudget(root, adm.canonicalPath, adm.byteLength);
+    if (capReason) {
+      root.partialIndex = true;
+      if (!root.partialReasons.includes(capReason)) root.partialReasons.push(capReason);
+      return;
+    }
+    this.analyzeAndStore(adm.canonicalPath, root, adm.text, false);
   }
 
   public removeFile(filePath: string): void {
-    const norm = normalizePath(filePath);
-    const existing = this.docs.get(norm);
+    const { key } = this.resolveKey(filePath);
+    const existing = this.docs.get(key);
     if (existing && !existing.isOverlay) {
-      this.docs.delete(norm);
+      this.deleteDocument(key);
     }
   }
 
   public getDocument(filePath: string): IndexedDocument | undefined {
-    return this.docs.get(normalizePath(filePath));
+    return this.docs.get(this.resolveKey(filePath).key);
   }
 
   public getStats(): {
@@ -501,8 +849,8 @@ export class WorkspaceIndex {
   }
 
   private getScopedDocuments(filePath: string): IndexedDocument[] {
-    const norm = normalizePath(filePath);
-    const target = this.docs.get(norm);
+    const { key } = this.resolveKey(filePath);
+    const target = this.docs.get(key);
     if (!target) return [];
     if (!target.rootPath) return [target];
     const out: IndexedDocument[] = [];
@@ -515,22 +863,22 @@ export class WorkspaceIndex {
   }
 
   private getReachableFileSet(fromFile: string): Set<string> {
-    const norm = normalizePath(fromFile);
-    const scoped = this.getScopedDocuments(norm);
+    const { key } = this.resolveKey(fromFile);
+    const scoped = this.getScopedDocuments(key);
     const edgeMap = new Map<string, FloadEdge[]>();
     for (const doc of scoped) {
       edgeMap.set(doc.filePath, doc.floadEdges);
     }
-    const traversal = traverseDependencies([norm], edgeMap, HARD_MAX_DEPENDENCY_DEPTH);
+    const traversal = traverseDependencies([key], edgeMap, HARD_MAX_DEPENDENCY_DEPTH);
     return new Set(traversal.reachableFiles);
   }
 
   public getFloadEdges(filePath: string): FloadEdge[] {
-    return this.docs.get(normalizePath(filePath))?.floadEdges ?? [];
+    return this.docs.get(this.resolveKey(filePath).key)?.floadEdges ?? [];
   }
 
   public getDocumentSymbols(filePath: string): DocumentSymbolNode[] {
-    const doc = this.docs.get(normalizePath(filePath));
+    const doc = this.docs.get(this.resolveKey(filePath).key);
     if (!doc) return [];
 
     const byRegion = new Map<number, DocumentSymbolNode>();
@@ -590,7 +938,7 @@ export class WorkspaceIndex {
 
   public searchWorkspaceSymbols(query: string, rootPath?: string): WorkspaceSymbolResult[] {
     const q = query.trim().toLowerCase();
-    const targetRoot = rootPath ? normalizePath(rootPath) : undefined;
+    const targetRoot = rootPath ? this.findRegisteredRoot(rootPath)?.rootPath : undefined;
     const out: WorkspaceSymbolResult[] = [];
     for (const doc of this.docs.values()) {
       if (targetRoot && doc.rootPath !== targetRoot) continue;
@@ -624,7 +972,7 @@ export class WorkspaceIndex {
   }
 
   public findDefinitions(filePath: string, offset: number): DefinitionResult {
-    const doc = this.docs.get(normalizePath(filePath));
+    const doc = this.docs.get(this.resolveKey(filePath).key);
     if (!doc) return { candidates: [], ambiguous: false };
 
     const tok = tokenAt(doc.analysis.doc.tokens, offset);
@@ -734,7 +1082,7 @@ export class WorkspaceIndex {
     offset: number,
     includeDeclaration = true
   ): ReferencesResult {
-    const doc = this.docs.get(normalizePath(filePath));
+    const doc = this.docs.get(this.resolveKey(filePath).key);
     if (!doc) return { references: [], hasDynamicCaveat: true };
 
     const tok = tokenAt(doc.analysis.doc.tokens, offset);
@@ -791,7 +1139,7 @@ export class WorkspaceIndex {
   }
 
   public findDocumentHighlights(filePath: string, offset: number): DocumentHighlightCandidate[] {
-    const doc = this.docs.get(normalizePath(filePath));
+    const doc = this.docs.get(this.resolveKey(filePath).key);
     if (!doc) return [];
     const tok = tokenAt(doc.analysis.doc.tokens, offset);
     if (!tok || tok.kind !== "atom") return [];
@@ -812,7 +1160,7 @@ export class WorkspaceIndex {
   }
 
   public getCompletions(filePath: string, offset: number): WorkspaceCompletionCandidate[] {
-    const doc = this.docs.get(normalizePath(filePath));
+    const doc = this.docs.get(this.resolveKey(filePath).key);
     if (!doc) return [];
 
     // Compute exact replacement span preserving ., ,, #, and OBLIST prefixes
@@ -900,7 +1248,7 @@ export class WorkspaceIndex {
   }
 
   public getHover(filePath: string, offset: number): { markdown: string; start: number; end: number } | undefined {
-    const doc = this.docs.get(normalizePath(filePath));
+    const doc = this.docs.get(this.resolveKey(filePath).key);
     if (!doc) return undefined;
 
     const base = getLocalHover(doc.analysis, offset, this.registry);
@@ -953,7 +1301,7 @@ export class WorkspaceIndex {
     filePath: string,
     offset: number
   ): ReturnType<typeof getLocalSignatureHelp> {
-    const doc = this.docs.get(normalizePath(filePath));
+    const doc = this.docs.get(this.resolveKey(filePath).key);
     if (!doc) return undefined;
     const localSig = getLocalSignatureHelp(doc.analysis, offset, this.registry);
     if (localSig) return localSig;
@@ -1008,7 +1356,7 @@ export class WorkspaceIndex {
   }
 
   public getSemanticTokens(filePath: string): SemanticTokenEntry[] {
-    const doc = this.docs.get(normalizePath(filePath));
+    const doc = this.docs.get(this.resolveKey(filePath).key);
     if (!doc || doc.analysis.doc.tooLarge) return [];
 
     const entries: SemanticTokenEntry[] = [];
@@ -1075,7 +1423,7 @@ export class WorkspaceIndex {
   }
 
   public getWorkspaceDiagnostics(filePath: string): AnalysisDiagnostic[] {
-    const doc = this.docs.get(normalizePath(filePath));
+    const doc = this.docs.get(this.resolveKey(filePath).key);
     if (!doc) return [];
     const diags = [...doc.analysis.diagnostics];
 

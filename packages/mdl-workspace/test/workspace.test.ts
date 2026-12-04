@@ -3,7 +3,9 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import {
+  compileGlob,
   DEFAULT_PROJECT_CONFIG,
+  HARD_MAX_CONFIG_BYTES,
   mergeAnalysisConfig,
   traverseDependencies,
   validateProjectConfig,
@@ -214,5 +216,104 @@ describe("@mdl-tools/workspace (M3B)", () => {
     idx.addRoot(websrvDir);
     const wRes = idx.indexRoot(websrvDir);
     assert.ok(wRes.indexedFiles >= 3);
+  });
+
+  it("enforces unified filesystem admission, lifecycle caps, rescan reconciliation, reverse deps, and ReDoS-safe globs", async () => {
+    // 1. ReDoS immunity
+    const evilGlob = compileGlob("a*".repeat(25) + "b");
+    const t0 = performance.now();
+    assert.strictEqual(evilGlob("a".repeat(200)), false);
+    assert.ok(performance.now() - t0 < 20, "Glob matcher must be linear/polynomial without backtracking");
+
+    // 2. Filesystem admission on upsertDiskFile, closeOverlay, and nested mdl.project.json
+    const ws = path.join(tmpDir, "sec-ws");
+    const outsideDir = path.join(tmpDir, "outside-sec");
+    fs.mkdirSync(path.join(ws, "sub"), { recursive: true });
+    fs.mkdirSync(outsideDir, { recursive: true });
+
+    const outsideFile = path.join(outsideDir, "secret.mdl");
+    fs.writeFileSync(outsideFile, "<DEFINE SECRET-FN () 1>\n", "utf8");
+    const insideFile = path.join(ws, "main.mdl");
+    fs.writeFileSync(insideFile, '<FLOAD "my dir/helper.mdl">\n<HELPER-SPACE>\n', "utf8");
+    fs.mkdirSync(path.join(ws, "my dir"), { recursive: true });
+    const spaceFile = path.join(ws, "my dir", "helper.mdl");
+    fs.writeFileSync(spaceFile, "<DEFINE HELPER-SPACE () 42>\n", "utf8");
+    const excludedFile = path.join(ws, "ignored.txt");
+    fs.writeFileSync(excludedFile, "<DEFINE IGNORED-FN () 1>\n", "utf8");
+    const symFile = path.join(ws, "sym.mdl");
+    fs.symlinkSync(outsideFile, symFile);
+
+    const idx = new WorkspaceIndex();
+    idx.addRoot(ws, {
+      ...DEFAULT_PROJECT_CONFIG,
+      limits: { maxFiles: 3, maxFileSize: 2048 },
+    });
+    idx.indexRoot(ws);
+
+    // Modern FLOAD with spaces resolves normally
+    const edges = idx.getFloadEdges(insideFile);
+    assert.strictEqual(edges.length, 1);
+    assert.strictEqual(edges[0].status, "resolved");
+    assert.strictEqual(edges[0].targetPath, spaceFile);
+
+    // Malicious upsertDiskFile outside root, symlinked, or excluded must be rejected
+    idx.upsertDiskFile(outsideFile);
+    assert.strictEqual(idx.getDocument(outsideFile), undefined);
+    idx.upsertDiskFile(symFile);
+    assert.strictEqual(idx.getDocument(symFile), undefined);
+    idx.upsertDiskFile(excludedFile);
+    assert.strictEqual(idx.getDocument(excludedFile), undefined);
+
+    // Oversized file rejected on upsertDiskFile and closeOverlay
+    const bigFile = path.join(ws, "big.mdl");
+    fs.writeFileSync(bigFile, "; " + "x".repeat(3000) + "\n", "utf8");
+    idx.upsertDiskFile(bigFile);
+    assert.strictEqual(idx.getDocument(bigFile), undefined);
+    idx.openOverlay(bigFile, "<DEFINE TEMP-BIG () 1>\n", 1);
+    assert.ok(idx.getDocument(bigFile));
+    idx.closeOverlay(bigFile);
+    assert.strictEqual(idx.getDocument(bigFile), undefined);
+
+    // Standalone external overlay analyzes text, then disappears on closeOverlay
+    idx.openOverlay(outsideFile, "<DEFINE STANDALONE () 1>\n", 1);
+    assert.ok(idx.getDocument(outsideFile));
+    idx.closeOverlay(outsideFile);
+    assert.strictEqual(idx.getDocument(outsideFile), undefined);
+
+    // Nested mdl.project.json never becomes an authorized root
+    fs.writeFileSync(path.join(ws, "sub", "mdl.project.json"), JSON.stringify({ schemaVersion: 1 }), "utf8");
+    const nestedReload = idx.reloadRootConfig(path.join(ws, "sub"));
+    assert.strictEqual(nestedReload.reloaded, false);
+    assert.strictEqual(idx.getRoots().length, 1);
+
+    // Stale disk entry pruned on rescan
+    const tempDisk = path.join(ws, "ephemeral.mdl");
+    fs.writeFileSync(tempDisk, "<DEFINE EPHEM () 1>\n", "utf8");
+    idx.upsertDiskFile(tempDisk);
+    assert.ok(idx.getDocument(tempDisk));
+    fs.unlinkSync(tempDisk);
+    idx.indexRoot(ws);
+    assert.strictEqual(idx.getDocument(tempDisk), undefined);
+
+    // Reverse dependency tracking
+    idx.openOverlay(insideFile, '<FLOAD "my dir/helper.mdl">\n<HELPER-SPACE>\n', 2);
+    const affected = idx.getAffectedOpenFiles(spaceFile);
+    assert.ok(affected.includes(insideFile));
+
+    // Oversized mdl.project.json rejected cleanly
+    const cfgWs = path.join(tmpDir, "oversized-cfg-ws");
+    fs.mkdirSync(cfgWs, { recursive: true });
+    fs.writeFileSync(
+      path.join(cfgWs, "mdl.project.json"),
+      " ".repeat(HARD_MAX_CONFIG_BYTES + 100) + "{}",
+      "utf8"
+    );
+    idx.addRoot(cfgWs);
+    assert.ok(idx.getRootConfigErrors(cfgWs).length > 0);
+
+    // Async indexing completes cleanly
+    const asyncRes = await idx.indexRootAsync(ws);
+    assert.strictEqual(asyncRes.aborted, false);
+    assert.ok(asyncRes.indexedFiles >= 2);
   });
 });
