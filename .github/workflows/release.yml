@@ -210,6 +210,16 @@ jobs:
         run: |
           VER="${GITHUB_REF_NAME#v}"
           (cd dist && sha256sum -c SHA256SUMS)
+          PROV_SHA=$(node -e 'console.log(JSON.parse(require("node:fs").readFileSync("dist/PROVENANCE.json","utf8")).commit)')
+          TAG_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" --jq '.object.sha')
+          TAG_TYPE=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" --jq '.object.type')
+          if [ "${TAG_TYPE}" = "tag" ]; then
+            TAG_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${TAG_SHA}" --jq '.object.sha')
+          fi
+          if [ "${TAG_SHA}" != "${PROV_SHA}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} points to ${TAG_SHA}, expected ${PROV_SHA}" >&2
+            exit 1
+          fi
           if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             echo "Release ${GITHUB_REF_NAME} already exists; refusing to overwrite." >&2
             exit 1

@@ -262,7 +262,18 @@ export function readBoundedRegularFileWithinRoot(
       reason: check.ok ? "File no longer exists." : check.reason,
     };
   }
-  return readBoundedRegularFile(check.canonicalPath, maxBytes);
+  const res = readBoundedRegularFile(check.canonicalPath, maxBytes);
+  if (res.ok) {
+    try {
+      const rp = fs.realpathSync(check.canonicalPath);
+      if (!isInsideRoot(canonicalRoot, rp)) {
+        return { ok: false, code: "symlink", reason: "Canonical path escaped workspace root during read." };
+      }
+    } catch {
+      return { ok: false, code: "io-error", reason: "Failed to re-verify canonical path." };
+    }
+  }
+  return res;
 }
 
 export type DiskAdmissionResult =

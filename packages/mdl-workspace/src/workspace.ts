@@ -202,6 +202,7 @@ export class WorkspaceIndex {
   private readonly reverseFloadDeps = new Map<string, Set<string>>();
   private readonly unresolvedFloadDocs = new Set<string>();
   private reanalyzedCount = 0;
+  private nextScanGeneration = 1;
 
   constructor(registry: MdlRegistry = loadRegistry()) {
     this.registry = registry;
@@ -249,7 +250,6 @@ export class WorkspaceIndex {
       cfg = res.config;
       configErrors = res.valid ? [] : res.errors;
     }
-    const prevGen = this.roots.get(canonical)?.scanGeneration ?? 0;
     this.roots.set(canonical, {
       rootPath: canonical,
       rawRootPath,
@@ -257,7 +257,7 @@ export class WorkspaceIndex {
       configErrors,
       partialIndex: false,
       partialReasons: [],
-      scanGeneration: prevGen + 1,
+      scanGeneration: this.nextScanGeneration++,
     });
   }
 
@@ -277,7 +277,7 @@ export class WorkspaceIndex {
     const res = readProjectConfigFile(root.rootPath, DEFAULT_PROJECT_CONFIG);
     root.projectConfig = res.config;
     root.configErrors = res.valid ? [] : res.errors;
-    root.scanGeneration += 1;
+    root.scanGeneration = this.nextScanGeneration++;
     this.indexRoot(root.rootPath);
 
     const affectedOverlays: string[] = [];
@@ -530,7 +530,7 @@ export class WorkspaceIndex {
     const reasons: string[] = [];
     const seenDiskFiles = new Set<string>();
     let totalBytes = 0;
-    let totalSymbols = 0;
+    let totalSymbols = this.rootUsageStats(root.rootPath).symbols;
     let indexedFiles = 0;
     let dirEntriesVisited = 0;
 
@@ -632,7 +632,7 @@ export class WorkspaceIndex {
   ): Promise<{ indexedFiles: number; partialIndex: boolean; reasons: string[]; aborted: boolean }> {
     const { root, includeMatchers, excludeMatchers, maxFiles, maxTotalBytes, maxFileSize } =
       this.prepareRootScan(rootPath);
-    root.scanGeneration += 1;
+    root.scanGeneration = this.nextScanGeneration++;
     const expectedGen = root.scanGeneration;
     const isCancelled = () =>
       Boolean(shouldAbort?.()) || this.roots.get(root.rootPath)?.scanGeneration !== expectedGen;
@@ -640,7 +640,7 @@ export class WorkspaceIndex {
     const reasons: string[] = [];
     const seenDiskFiles = new Set<string>();
     let totalBytes = 0;
-    let totalSymbols = 0;
+    let totalSymbols = this.rootUsageStats(root.rootPath).symbols;
     let indexedFiles = 0;
     let dirEntriesVisited = 0;
     let entriesSinceYield = 0;
@@ -792,7 +792,13 @@ export class WorkspaceIndex {
         root.rawRootPath
       );
       if (adm.admitted) {
-        const capReason = this.checkRootResourceBudget(root, adm.canonicalPath, adm.byteLength);
+        const candidateAnalysis = analyzeDocument(adm.text, cfg, this.registry);
+        const capReason = this.checkRootResourceBudget(
+          root,
+          adm.canonicalPath,
+          adm.byteLength,
+          candidateAnalysis.symbols.length
+        );
         if (!capReason) {
           this.analyzeAndStore(adm.canonicalPath, root, adm.text, false);
           return;

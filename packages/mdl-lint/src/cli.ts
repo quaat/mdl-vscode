@@ -145,14 +145,26 @@ function collectFiles(
       } catch {
         parentBlocked = true;
       }
-      const cwdRoot = canonicalizeRootPath(process.cwd());
-      if (!parentBlocked && cwdRoot && isInsideRoot(cwdRoot, resolvedFile)) {
-        const chk = checkPathWithinRoot(cwdRoot, resolvedFile, process.cwd());
-        if (!chk.ok) parentBlocked = true;
+      if (!parentBlocked && !path.isAbsolute(target)) {
+        // Check every relative segment from process.cwd() (even with '..')
+        const relParts = target.replace(/\\/g, "/").split("/");
+        let cur = process.cwd();
+        for (let i = 0; i < relParts.length - 1; i++) {
+          if (!relParts[i] || relParts[i] === ".") continue;
+          cur = path.resolve(cur, relParts[i]);
+          try {
+            if (fs.lstatSync(cur).isSymbolicLink()) {
+              parentBlocked = true;
+              break;
+            }
+          } catch {
+            parentBlocked = true;
+            break;
+          }
+        }
       } else if (!parentBlocked && path.isAbsolute(target)) {
-        // Also check intermediate segments below deepest canonicalized ancestor
         let cur = parentDir;
-        for (let depth = 0; depth < 16; depth++) {
+        while (true) {
           try {
             if (fs.lstatSync(cur).isSymbolicLink()) {
               parentBlocked = true;
