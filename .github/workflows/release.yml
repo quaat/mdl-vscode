@@ -225,6 +225,7 @@ jobs:
             exit 1
           fi
           gh release create "${GITHUB_REF_NAME}" \
+            --draft \
             --verify-tag \
             --repo "${GITHUB_REPOSITORY}" \
             --title "MDL Language Support ${GITHUB_REF_NAME}" \
@@ -240,6 +241,8 @@ jobs:
             POST_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${POST_SHA}" --jq '.object.sha')
           fi
           if [ "${POST_SHA}" != "${PROV_SHA}" ]; then
-            echo "Tag ${GITHUB_REF_NAME} moved during release creation (${POST_SHA} != ${PROV_SHA})" >&2
+            echo "Tag ${GITHUB_REF_NAME} moved during release creation (${POST_SHA} != ${PROV_SHA}); deleting draft release." >&2
+            gh release delete "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --yes || true
             exit 1
           fi
+          gh release edit "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --draft=false

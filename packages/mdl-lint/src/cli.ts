@@ -106,7 +106,10 @@ function hasSymlinkParent(target: string): boolean {
     return true;
   }
   if (!path.isAbsolute(target)) {
-    const relParts = target.replace(/\\/g, "/").split("/");
+    const relParts =
+      process.platform === "win32"
+        ? target.replace(/\\/g, "/").split("/")
+        : target.split("/");
     let cur = process.cwd();
     for (let i = 0; i < relParts.length - 1; i++) {
       if (!relParts[i] || relParts[i] === ".") continue;

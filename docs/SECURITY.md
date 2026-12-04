@@ -38,10 +38,9 @@ MDL itself has read-time evaluation (`%`, `%%`), mutable read tables
      require explicit `pathMappings` in `mdl.project.json`.
    - Residual platform limitation: Node.js's public `fs` API does not expose
      POSIX `openat`/`O_DIRECTORY` for atomic directory-fd-anchored traversal, so
-     a concurrent same-millisecond ancestor-directory swap between segment
-     `lstatSync` checks and `openSync` cannot be prevented atomically at the OS
-     handle level (mitigated by post-read canonical re-verification). On Windows,
-     `O_NOFOLLOW` and `O_NONBLOCK` are not supported by `fs.openSync`;
+     a concurrent ancestor-directory swap between segment `lstatSync` checks and
+     `openSync` cannot be prevented atomically at the OS handle level (mitigated
+     by post-read canonical re-verification). On Windows, `O_NOFOLLOW` and `O_NONBLOCK` are not supported by `fs.openSync`;
      symlink/junction protection relies on per-segment `lstatSync` checks prior
      to opening.
 4. **No network access in shipped code**: Manual lookup opens the user's
