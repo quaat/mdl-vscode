@@ -18,7 +18,7 @@ import {
   DEFAULT_FORMATTER_CONFIG,
   FormatterConfig,
   formatDocument,
-  validateFormatterConfig,
+  resolveEffectiveFormatterConfig,
 } from "./index";
 
 declare const __MDL_FMT_VERSION__: string | undefined;
@@ -656,20 +656,16 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
     HARD_MAX_TOTAL_BYTES
   );
 
-  const fmtRaw: Partial<FormatterConfig> = {
-    ...DEFAULT_FORMATTER_CONFIG,
-    ...(projectConfig?.profile ? { profile: projectConfig.profile } : {}),
-    maxFileSize: effectiveMaxFileSize,
+  const cliOverrides: Partial<FormatterConfig> = {
+    ...(indentSizeOverride !== undefined ? { indentSize: indentSizeOverride } : {}),
+    ...(useTabsOverride !== undefined ? { useTabs: useTabsOverride } : {}),
+    ...(maxFileSize !== DEFAULT_MAX_FILE_SIZE ? { maxFileSize } : {}),
   };
-  if (projectConfig && "format" in projectConfig) {
-    const projFmt = (projectConfig as MdlProjectConfig & { format?: Partial<FormatterConfig> }).format;
-    if (projFmt?.indentSize !== undefined) fmtRaw.indentSize = projFmt.indentSize;
-    if (projFmt?.useTabs !== undefined) fmtRaw.useTabs = projFmt.useTabs;
-  }
-  if (indentSizeOverride !== undefined) fmtRaw.indentSize = indentSizeOverride;
-  if (useTabsOverride !== undefined) fmtRaw.useTabs = useTabsOverride;
 
-  const validatedCfg = validateFormatterConfig(fmtRaw);
+  const validatedCfg = resolveEffectiveFormatterConfig({
+    projectConfig,
+    cliOverrides,
+  });
   if (!validatedCfg.valid) {
     io.stderr(`Invalid formatter configuration: ${validatedCfg.errors.join("; ")}\n`);
     return 2;

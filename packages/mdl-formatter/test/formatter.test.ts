@@ -45,7 +45,7 @@ describe("@mdl-tools/formatter (M4)", () => {
 
   it("preserves comments byte-for-byte, multiline strings, escapes, OBLISTs, %/%%, CRLF, BOM, and final newline", () => {
     const crlfInput =
-      "\uFEFF; \"multiline\r\n    comment\"\r\n<DEFINE F (A\\!-B)\r\n\"line1\r\n   line2\"\r\n%<+ 1 2>\r\n!<1 2!>\r\n.A\\!-B>\r\n";
+      "\uFEFF; \"multiline\r\n    comment\"\r\n<DEFINE F (A\\!-B)\r\n\"line1\r\n   line2\"\r\n%%,FOO\r\n!<1 2!>\r\n.A\\!-B>\r\n";
     const res = formatDocument(crlfInput);
     assert.ok(res.status === "formatted" || res.status === "unchanged");
     assert.strictEqual(res.hasReadTimeEvaluation, true);
@@ -53,7 +53,7 @@ describe("@mdl-tools/formatter (M4)", () => {
     assert.ok(res.text.includes(';"multiline\r\n    comment"') || res.text.includes('; "multiline\r\n    comment"'));
     assert.ok(res.text.includes('"line1\r\n   line2"'));
     assert.ok(res.text.includes("A\\!-B"));
-    assert.ok(res.text.includes("%<+ 1 2>"));
+    assert.ok(res.text.includes("%%,FOO"));
     assert.ok(res.text.endsWith("\r\n"));
     assert.strictEqual(formatDocument(res.text).changed, false);
   });
@@ -194,6 +194,33 @@ describe("@mdl-tools/formatter (M4)", () => {
     assert.ok(rq.status === "formatted" || rq.status === "unchanged");
     assert.ok(performance.now() - tq < 200, "4000 nested quotes took too long");
     assert.strictEqual(validateFormatterConfig({ maxFileSize: 99_999_999 }).valid, false);
+
+    // Part A §4 safety hardening: rebound allowlisted names, indirect READ-TABLE, EVALTYPE/APPLYTYPE, OBLIST
+    assert.strictEqual(formatDocument("<DEFINE + (A B) <READCHR>>\n%<+ 1 2>\n").code, "MDL-FMT-READ-EVAL");
+    assert.strictEqual(formatDocument("<SET T ,READ-TABLE>\n<DEFINE F ()\n1>\n").code, "MDL-FMT-READER-CUSTOMIZED");
+    assert.strictEqual(formatDocument("<EVALTYPE FIX>\n<DEFINE F ()\n1>\n").code, "MDL-FMT-EVAL-CUSTOMIZED");
+    assert.strictEqual(formatDocument("<APPLYTYPE FOO>\n<DEFINE F ()\n1>\n").code, "MDL-FMT-EVAL-CUSTOMIZED");
+    assert.strictEqual(formatDocument("%<MY-OB!-LIST>\n").code, "MDL-FMT-READ-EVAL");
+    assert.strictEqual(formatDocument("<DEFINE F ()\n%<>>\n").status, "formatted");
+  });
+
+  it("resolveEffectiveFormatterConfig enforces shared CLI/LSP/project precedence", async () => {
+    const { resolveEffectiveFormatterConfig } = await import("../src/index.js");
+    const eff = resolveEffectiveFormatterConfig({
+      lspOptions: { tabSize: 8, insertSpaces: true },
+      projectConfig: {
+        profile: "mdl-racket",
+        format: { indentSize: 4, useTabs: true },
+        limits: { maxFileSize: 50000 },
+      },
+      editorSettings: { indentSize: 3 },
+      cliOverrides: { useTabs: false, maxFileSize: 99_999_999 },
+    });
+    assert.strictEqual(eff.valid, true);
+    assert.strictEqual(eff.config.indentSize, 3); // editor > project (4) > lsp (8)
+    assert.strictEqual(eff.config.useTabs, false); // cli > project (true) > lsp (false)
+    assert.strictEqual(eff.config.profile, "mdl-racket"); // from project
+    assert.strictEqual(eff.config.maxFileSize, 8_388_608); // clamped to HARD_MAX_FILE_SIZE
   });
 
   it("matches golden fixtures", async () => {

@@ -82,3 +82,62 @@ export function validateFormatterConfig(raw: unknown): {
 
   return { valid: errors.length === 0, config, errors };
 }
+
+export interface EffectiveFormatterConfigInput {
+  lspOptions?: { tabSize?: number; insertSpaces?: boolean };
+  projectConfig?: {
+    profile?: FormatterProfile;
+    format?: { indentSize?: number; useTabs?: boolean };
+    limits?: { maxFileSize?: number };
+  };
+  editorSettings?: Partial<FormatterConfig>;
+  cliOverrides?: Partial<FormatterConfig>;
+}
+
+/**
+ * Single documented formatter configuration precedence:
+ * defaults < LSP FormattingOptions < mdl.project.json < explicit editor settings < CLI overrides
+ * Always clamped to HARD_MAX_FILE_SIZE.
+ */
+export function resolveEffectiveFormatterConfig(
+  input: EffectiveFormatterConfigInput
+): { valid: boolean; config: FormatterConfig; errors: string[] } {
+  const candidate: Partial<FormatterConfig> = { ...DEFAULT_FORMATTER_CONFIG };
+
+  if (input.lspOptions) {
+    const ts = input.lspOptions.tabSize;
+    if (typeof ts === "number" && Number.isInteger(ts) && ts >= 1 && ts <= 16) {
+      candidate.indentSize = ts;
+    }
+    if (typeof input.lspOptions.insertSpaces === "boolean") {
+      candidate.useTabs = !input.lspOptions.insertSpaces;
+    }
+  }
+
+  if (input.projectConfig) {
+    if (input.projectConfig.profile !== undefined) {
+      candidate.profile = input.projectConfig.profile;
+    }
+    if (input.projectConfig.format?.indentSize !== undefined) {
+      candidate.indentSize = input.projectConfig.format.indentSize;
+    }
+    if (input.projectConfig.format?.useTabs !== undefined) {
+      candidate.useTabs = input.projectConfig.format.useTabs;
+    }
+    if (input.projectConfig.limits?.maxFileSize !== undefined) {
+      candidate.maxFileSize = Math.min(input.projectConfig.limits.maxFileSize, HARD_MAX_FILE_SIZE);
+    }
+  }
+
+  for (const layer of [input.editorSettings, input.cliOverrides]) {
+    if (!layer) continue;
+    if (layer.indentSize !== undefined) candidate.indentSize = layer.indentSize;
+    if (layer.useTabs !== undefined) candidate.useTabs = layer.useTabs;
+    if (layer.profile !== undefined) candidate.profile = layer.profile;
+    if (layer.maxFileSize !== undefined) {
+      candidate.maxFileSize = Math.min(layer.maxFileSize, HARD_MAX_FILE_SIZE);
+    }
+  }
+
+  return validateFormatterConfig(candidate);
+}

@@ -4,8 +4,10 @@ import {
   validatePartialConfig,
 } from "@mdl-tools/analysis";
 import {
+  FormatterConfig,
   formatDocument,
   formatRange,
+  resolveEffectiveFormatterConfig,
 } from "@mdl-tools/formatter";
 import { loadRegistry } from "@mdl-tools/registry";
 import {
@@ -166,8 +168,8 @@ export function startLanguageServer(): void {
   let hasWorkspaceFolderCapability = false;
   let hasConfigurationCapability = false;
   let initialFolders: string[] = [];
-  let defaultFormatSettings: { indentSize?: number; useTabs?: boolean } = {};
-  const rootFormatSettings = new Map<string, { indentSize?: number; useTabs?: boolean }>();
+  let defaultFormatSettings: Partial<FormatterConfig> = {};
+  const rootFormatSettings = new Map<string, Partial<FormatterConfig>>();
 
   function trackUri(uriStr: string): string {
     const { fsPath } = uriToKey(uriStr);
@@ -334,15 +336,19 @@ export function startLanguageServer(): void {
     } else {
       workspace.setEditorSettings(partial);
     }
+    const parsedFmt: Partial<FormatterConfig> = {};
+    if (partial.profile !== undefined) parsedFmt.profile = partial.profile;
+    if (partial.maxFileSize !== undefined) parsedFmt.maxFileSize = partial.maxFileSize;
     if (cfg.format && typeof cfg.format === "object" && !Array.isArray(cfg.format)) {
       const fmt = cfg.format as Record<string, unknown>;
-      const parsedFmt: { indentSize?: number; useTabs?: boolean } = {};
       if (typeof fmt.indentSize === "number" && Number.isInteger(fmt.indentSize) && fmt.indentSize >= 1 && fmt.indentSize <= 8) {
         parsedFmt.indentSize = fmt.indentSize;
       }
       if (typeof fmt.useTabs === "boolean") {
         parsedFmt.useTabs = fmt.useTabs;
       }
+    }
+    if (Object.keys(parsedFmt).length > 0) {
       if (rootPath) {
         rootFormatSettings.set(rootPath, parsedFmt);
       } else {
@@ -819,10 +825,10 @@ export function startLanguageServer(): void {
   function resolveFormatOptions(
     uri: string,
     lspOptions: { tabSize?: number; insertSpaces?: boolean }
-  ): { indentSize: number; useTabs: boolean; maxFileSize?: number; profile?: "historical" | "mdl-racket" } {
+  ): FormatterConfig {
     const { fsPath, isFile } = uriToKey(uri);
     const proj = isFile ? workspace.getProjectConfigForFile(fsPath) : undefined;
-    let editorFmt = defaultFormatSettings;
+    let editorFmt: Partial<FormatterConfig> = defaultFormatSettings;
     if (isFile) {
       if (proj && rootFormatSettings.has(proj.rootPath)) {
         editorFmt = rootFormatSettings.get(proj.rootPath)!;
@@ -836,20 +842,11 @@ export function startLanguageServer(): void {
         }
       }
     }
-    const tabSize =
-      typeof lspOptions.tabSize === "number" &&
-      Number.isInteger(lspOptions.tabSize) &&
-      lspOptions.tabSize >= 1 &&
-      lspOptions.tabSize <= 8
-        ? lspOptions.tabSize
-        : 2;
-    const projFmt = proj?.config.format;
-    return {
-      indentSize: editorFmt.indentSize ?? projFmt?.indentSize ?? tabSize,
-      useTabs: editorFmt.useTabs ?? projFmt?.useTabs ?? (lspOptions.insertSpaces === false),
-      maxFileSize: proj?.config.limits.maxFileSize,
-      profile: proj?.config.profile,
-    };
+    return resolveEffectiveFormatterConfig({
+      lspOptions,
+      projectConfig: proj?.config,
+      editorSettings: editorFmt,
+    }).config;
   }
 
   connection.onDocumentFormatting((params, token: CancellationToken): TextEdit[] => {

@@ -134,6 +134,28 @@ describe("MDL VS Code Extension Integration Suite", () => {
       { tabSize: 2, insertSpaces: true }
     );
     assert.strictEqual(strEdits?.length ?? 0, 0);
+
+    // Must not alter indentation inside multiline comments or after escaped line breaks
+    const commentDoc = await vscode.workspace.openTextDocument({
+      language: "mdl",
+      content: '<DEFINE BAR ()\n;<LIST\n1>\nA\\\n  B>\n',
+    });
+    const commentEdits = await vscode.commands.executeCommand<vscode.TextEdit[]>(
+      "vscode.executeFormatOnTypeProvider",
+      commentDoc.uri,
+      new vscode.Position(2, 0),
+      "\n",
+      { tabSize: 2, insertSpaces: true }
+    );
+    assert.strictEqual(commentEdits?.length ?? 0, 0);
+    const escEdits = await vscode.commands.executeCommand<vscode.TextEdit[]>(
+      "vscode.executeFormatOnTypeProvider",
+      commentDoc.uri,
+      new vscode.Position(4, 0),
+      "\n",
+      { tabSize: 2, insertSpaces: true }
+    );
+    assert.strictEqual(escEdits?.length ?? 0, 0);
   });
 
   it("provides LSP hover, completion (preserving . prefix), signature help, navigation, semantic tokens, and CLI diagnostic parity", async () => {

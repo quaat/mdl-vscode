@@ -41,18 +41,7 @@ const BODY_FORMS = new Set([
   "UNWIND",
 ]);
 const READER_CUSTOMIZATION_ATOMS = new Set(["READ-TABLE", "PARSE-TABLE"]);
-const SAFE_READ_EVAL_HEADS = new Set([
-  "+", "-", "*", "/", "MOD", "GVAL", "LVAL", "SET", "SETG", "COND",
-  "AND", "OR", "NOT", "==?", "=?", "NTH", "REST", "LENGTH", "LIST",
-  "VECTOR", "UVECTOR", "FORM", "STRING", "CHTYPE", "TYPE", "DEFINE",
-  "DEFMAC", "MANIFEST", "CONSTANT", "GDECL", "DECL", "VERSION",
-  "PUTPROP", "PUT", "GET", "GETPROP", "OR?", "AND?", "L?", "G?",
-  "0?", "1?", "BITS", "LSH", "ANDB", "ORB", "XORB", "ASCII", "PARSE-NUMBER",
-]);
-const UNSAFE_READ_EVAL_ATOMS = new Set([
-  "READ", "READCHR", "NEXTCHR", "TYI", "READSTRING", "READB",
-  "PARSE", "LPARSE", "LOAD", "FLOAD", "OPEN", "SOPEN", "INCHAN",
-]);
+const EVAL_CUSTOMIZATION_ATOMS = new Set(["EVALTYPE", "APPLYTYPE"]);
 
 function isContainerNode(node: CstNode): boolean {
   return (
@@ -105,58 +94,32 @@ function isReadEvalLayoutSafe(
   readMacroNode: CstNode,
   cache: WeakMap<CstNode, CstNode[]>
 ): boolean {
-  const inner = nonTriviaChildren(readMacroNode, cache)[0];
-  if (!inner) return false;
-  if (
-    inner.kind === "Atom" ||
-    inner.kind === "Number" ||
-    inner.kind === "String" ||
-    inner.kind === "Character"
-  ) {
-    return true;
-  }
-  if (
-    inner.kind !== "Form" &&
-    inner.kind !== "GVal" &&
-    inner.kind !== "LVal" &&
-    inner.kind !== "Quote"
-  ) {
-    return false;
-  }
-
-  const subStack: CstNode[] = [inner];
-  while (subStack.length > 0) {
-    const cur = subStack.pop()!;
+  let cur: CstNode | undefined = nonTriviaChildren(readMacroNode, cache)[0];
+  while (cur) {
+    if (
+      cur.kind === "Atom" ||
+      cur.kind === "Number" ||
+      cur.kind === "String" ||
+      cur.kind === "Character"
+    ) {
+      return true;
+    }
+    if (cur.kind === "Form") {
+      // Only %<> (empty form -> #FALSE ()) is guaranteed pure and layout-independent;
+      // any non-empty Form can call rebound/redefined/OBLIST-shadowed functions or read channels.
+      return nonTriviaChildren(cur, cache).length === 0;
+    }
     if (cur.kind === "ReadMacro") {
-      // Nested ReadMacro is checked independently by checkAbstention's main walk (prevents O(N^2) rescanning)
+      // Nested ReadMacro is checked independently by checkAbstention's main walk
+      return true;
+    }
+    if (cur.kind === "GVal" || cur.kind === "LVal" || cur.kind === "Quote") {
+      cur = nonTriviaChildren(cur, cache)[0];
       continue;
     }
-    if (cur.kind === "Typed" || cur.kind === "Segment") {
-      return false;
-    } else if (cur.kind === "Form") {
-      const fElems = nonTriviaChildren(cur, cache);
-      if (fElems.length > 0) {
-        const fHead = fElems[0];
-        if (fHead?.kind !== "Atom" || fHead.token?.kind !== "atom") {
-          return false;
-        }
-        const unqualified =
-          fHead.token.trailers.length === 0 ||
-          (fHead.token.trailers.length === 1 && fHead.token.trailers[0] === "");
-        if (!unqualified || !SAFE_READ_EVAL_HEADS.has(fHead.token.pname)) {
-          return false;
-        }
-      }
-    } else if (cur.kind === "Atom" && cur.token?.kind === "atom") {
-      if (UNSAFE_READ_EVAL_ATOMS.has(cur.token.pname)) {
-        return false;
-      }
-    }
-    for (let i = cur.children.length - 1; i >= 0; i--) {
-      subStack.push(cur.children[i]);
-    }
+    return false;
   }
-  return true;
+  return false;
 }
 
 function checkAbstention(
@@ -195,6 +158,21 @@ function checkAbstention(
         code: "MDL-FMT-SYNTAX-ERROR",
         reason: "Document contains incomplete or unclosed constructs; abstaining from formatting.",
       };
+    }
+    if (node.kind === "Atom" && node.token?.kind === "atom") {
+      const p = node.token.pname;
+      if (READER_CUSTOMIZATION_ATOMS.has(p)) {
+        return {
+          code: "MDL-FMT-READER-CUSTOMIZED",
+          reason: `Document references ${p}; abstaining from formatting.`,
+        };
+      }
+      if (EVAL_CUSTOMIZATION_ATOMS.has(p)) {
+        return {
+          code: "MDL-FMT-EVAL-CUSTOMIZED",
+          reason: `Document references ${p}; abstaining from formatting.`,
+        };
+      }
     }
     if (node.kind === "ReadMacro" && !isReadEvalLayoutSafe(node, cache)) {
       return {

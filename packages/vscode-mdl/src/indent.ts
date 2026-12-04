@@ -44,9 +44,24 @@ export function computeOnTypeIndent(
   insertSpaces: boolean
 ): IndentEdit | undefined {
   if (doc.tooLarge) return undefined;
+  if (line === 0 && (doc.tokens[0]?.kind === "langLine" || text.startsWith("\uFEFF"))) {
+    return undefined;
+  }
   const lineStartOffset = lineIndex.offsetAt(line, 0);
 
-  // Never alter whitespace inside a string, character, or escape token (O(log N) binary search)
+  // Never alter whitespace after an escaped line break
+  if (line > 0) {
+    let prevEnd = lineStartOffset;
+    if (prevEnd > 0 && text[prevEnd - 1] === "\n") prevEnd -= 1;
+    if (prevEnd > 0 && text[prevEnd - 1] === "\r") prevEnd -= 1;
+    let bs = 0;
+    while (prevEnd - 1 - bs >= 0 && text[prevEnd - 1 - bs] === "\\") {
+      bs += 1;
+    }
+    if ((bs & 1) === 1) return undefined;
+  }
+
+  // Never alter whitespace inside a string, character, atom, or Comment CST span (O(log N))
   let lo = 0;
   let hi = doc.tokens.length - 1;
   while (lo <= hi) {
@@ -62,6 +77,25 @@ export function computeOnTypeIndent(
       }
       break;
     }
+  }
+  let curNode = doc.children;
+  while (curNode.length > 0) {
+    let cLo = 0;
+    let cHi = curNode.length - 1;
+    let found = undefined;
+    while (cLo <= cHi) {
+      const mid = (cLo + cHi) >> 1;
+      const ch = curNode[mid];
+      if (lineStartOffset <= ch.start) cHi = mid - 1;
+      else if (lineStartOffset >= ch.end) cLo = mid + 1;
+      else {
+        found = ch;
+        break;
+      }
+    }
+    if (!found) break;
+    if (found.kind === "Comment") return undefined;
+    curNode = found.children;
   }
 
   const container = innermostOpenContainerAt(doc, lineStartOffset);
