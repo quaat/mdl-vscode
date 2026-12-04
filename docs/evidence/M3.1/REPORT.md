@@ -5,7 +5,10 @@
 - **Branch / PR**: `m3.1-production-stabilization` ([PR #1](https://github.com/quaat/mdl-vscode/pull/1))
 - **Code-bearing / Evidence commits**:
   - Prior code baseline `8a83964`: passed hosted CI ([run 47300766719](https://github.com/quaat/mdl-vscode/actions/runs/47300766719), [run 47300766735](https://github.com/quaat/mdl-vscode/actions/runs/47300766735), [run 47300766721](https://github.com/quaat/mdl-vscode/actions/runs/47300766721)).
-  - Doc commit `11460df` hit a macOS `suite.test.ts` bracket-matching TextMate-readiness timing flake in [run 47301098612](https://github.com/quaat/mdl-vscode/actions/runs/47301098612) (`0 !== 8` after fixed 300ms delay); fixed with deterministic bounded readiness polling in `suite.test.ts`.
+  - Code-bearing & test-fix commit `5163149`: replaced fixed 300ms delay in `suite.test.ts` with deterministic bounded readiness polling; passed all 6 hosted CI checks including two consecutive `macos-15` runs:
+    - **CI** (`ubuntu-24.04` Node 20/22, `windows-2022` Node 22, `macos-15` Node 22 — initial + rerun): `PASS` — https://github.com/quaat/mdl-vscode/actions/runs/47314411834
+    - **Differential Conformance**: `PASS` — https://github.com/quaat/mdl-vscode/actions/runs/47314411887
+    - **MDL Lint Example**: `PASS` — https://github.com/quaat/mdl-vscode/actions/runs/47314411923
 - **Target version**: `0.3.1`
 - **Upstream pinned corpora** (`sources.lock.json`):
   - `mdl_docs`: `89707367b951ea79bedc71f51ab213886e0f62ce`
