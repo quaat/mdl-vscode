@@ -1,0 +1,15 @@
+{
+  "name": "@mdl-tools/runtime",
+  "version": "0.5.0",
+  "description": "Trusted MDL-Racket runtime discovery, execution, diagnostic translation, and test runner",
+  "license": "MIT-0",
+  "main": "./out/src/index.js",
+  "types": "./out/src/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "mocha out/test/*.test.js"
+  },
+  "dependencies": {
+    "@mdl-tools/syntax": "0.5.0"
+  }
+}

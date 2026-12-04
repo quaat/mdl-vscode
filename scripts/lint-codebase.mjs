@@ -21,13 +21,14 @@ for (const field of ["dependencies", "devDependencies"]) {
 }
 
 // 3. Scan first-party src/ for forbidden APIs and raw `any` annotations
+const CHILD_PROCESS_RE = /node:child_process|["']child_process["']/;
 const FORBIDDEN_SRC_PATTERNS = [
-  /node:child_process|["']child_process["']/,
   /node:vm|["']vm["']/,
   /\bnew\s+Function\b/,
   /\beval\s*\(/,
   /node:worker_threads|["']worker_threads["']/,
   /node:https?|["']https?["']|node:net|["']net["']|node:dgram|["']dgram["']|node:tls|["']tls["']|node:dns|["']dns["']/,
+  /\bshell\s*:\s*true\b/,
 ];
 const RAW_ANY_RE = /(?::\s*any\b|\bas\s+any\b)/;
 
@@ -43,6 +44,7 @@ const tscBin = path.join(ROOT, "node_modules", ".bin", process.platform === "win
 for (const dir of pkgDirs) {
   const pkgRoot = path.join(pkgsDir, dir);
   const srcDir = path.join(pkgRoot, "src");
+  const allowChildProcess = dir === "mdl-runtime";
   if (fs.existsSync(srcDir)) {
     const stack = [srcDir];
     while (stack.length > 0) {
@@ -52,6 +54,9 @@ for (const dir of pkgDirs) {
         if (entry.isDirectory()) stack.push(full);
         else if (entry.isFile() && entry.name.endsWith(".ts")) {
           const text = fs.readFileSync(full, "utf8");
+          if (!allowChildProcess && CHILD_PROCESS_RE.test(text)) {
+            throw new Error(`Forbidden child_process API in ${path.relative(ROOT, full)}`);
+          }
           for (const re of FORBIDDEN_SRC_PATTERNS) {
             if (re.test(text)) {
               throw new Error(`Forbidden API pattern ${re} in ${path.relative(ROOT, full)}`);
@@ -73,4 +78,4 @@ for (const dir of pkgDirs) {
   });
 }
 
-console.log(`[lint-codebase] PASS: v${version}, 7 packages typechecked, zero forbidden APIs or raw 'any'`);
+console.log(`[lint-codebase] PASS: v${version}, ${pkgDirs.length} packages typechecked, zero forbidden APIs or raw 'any'`);

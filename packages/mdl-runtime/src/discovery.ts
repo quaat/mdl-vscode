@@ -1,0 +1,164 @@
+import { ProcessAdapter, ProbeResult, RuntimeConfig, RuntimeVmKind } from "./types";
+import { buildSafeSpawnEnv, defaultProcessAdapter } from "./runner";
+
+export const DEFAULT_PROBE_TIMEOUT_MS = 10_000;
+
+export function parseRacketVersion(output: string): { version: string; vmKind: RuntimeVmKind } {
+  const verMatch = /Welcome to Racket\s+v([^\s\[]+)/i.exec(output);
+  const version = verMatch ? verMatch[1] : output.trim() || "unknown";
+  let vmKind: RuntimeVmKind = "unknown";
+  if (/\[cs\]/i.test(output)) vmKind = "cs";
+  else if (/\[bc\]/i.test(output)) vmKind = "bc";
+  return { version, vmKind };
+}
+
+function runBoundedProbeCommand(
+  adapter: ProcessAdapter,
+  command: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  timeoutMs: number
+): Promise<{
+  timedOut: boolean;
+  spawnError?: NodeJS.ErrnoException;
+  exitCode: number | null;
+  stdout: string;
+  stderr: string;
+}> {
+  return new Promise((resolve) => {
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+    const handle = adapter.spawn(command, args, {
+      cwd: process.cwd(),
+      env,
+      detached: process.platform !== "win32",
+    });
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      if (handle.pid !== undefined) {
+        adapter.killProcessTree(handle.pid, "SIGKILL");
+      } else {
+        handle.kill("SIGKILL");
+      }
+      resolve({ timedOut: true, exitCode: null, stdout, stderr });
+    }, timeoutMs);
+
+    handle.onStdout((c) => {
+      if (stdout.length < 64 * 1024) stdout += c;
+    });
+    handle.onStderr((c) => {
+      if (stderr.length < 64 * 1024) stderr += c;
+    });
+    handle.onError((err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({
+        timedOut: false,
+        spawnError: err as NodeJS.ErrnoException,
+        exitCode: null,
+        stdout,
+        stderr,
+      });
+    });
+    handle.onExit((code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ timedOut: false, exitCode: code, stdout, stderr });
+    });
+  });
+}
+
+/**
+ * Bounded, non-project-dependent capability probe for Racket + MDL-Racket.
+ * Must only be invoked after explicit user action & trust verification.
+ */
+export async function probeRuntime(
+  config: RuntimeConfig = {},
+  adapter: ProcessAdapter = defaultProcessAdapter
+): Promise<ProbeResult> {
+  const racketPath = (config.racketPath ?? "").trim() || "racket";
+  const mdlRacketPath = config.mdlRacketPath?.trim() || undefined;
+  const timeoutMs = config.probeTimeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
+  const env = buildSafeSpawnEnv(config.env);
+
+  const verRes = await runBoundedProbeCommand(adapter, racketPath, ["--version"], env, timeoutMs);
+  if (verRes.timedOut) {
+    return {
+      ok: false,
+      errorCode: "PROBE_TIMEOUT",
+      message: `Racket version probe timed out after ${timeoutMs}ms.`,
+      stderr: verRes.stderr,
+    };
+  }
+  if (verRes.spawnError) {
+    const code = verRes.spawnError.code;
+    if (code === "ENOENT") {
+      return {
+        ok: false,
+        errorCode: "RACKET_NOT_FOUND",
+        message: `Racket executable not found: '${racketPath}'. Install Racket or configure mdl.runtime.racketPath.`,
+      };
+    }
+    return {
+      ok: false,
+      errorCode: "INVALID_EXECUTABLE",
+      message: `Failed to execute '${racketPath}': ${verRes.spawnError.message}`,
+    };
+  }
+  if (verRes.exitCode !== 0) {
+    return {
+      ok: false,
+      errorCode: "INVALID_EXECUTABLE",
+      message: `'${racketPath} --version' exited with code ${verRes.exitCode}.`,
+      stderr: verRes.stderr,
+    };
+  }
+
+  const { version, vmKind } = parseRacketVersion(verRes.stdout);
+  const probeArgs: string[] = [];
+  if (mdlRacketPath) {
+    probeArgs.push("-S", mdlRacketPath);
+  }
+  probeArgs.push(
+    "-e",
+    "(require mdl/lang/main mdl/loader) (displayln 'mdl-ok)"
+  );
+
+  const mdlRes = await runBoundedProbeCommand(adapter, racketPath, probeArgs, env, timeoutMs);
+  if (mdlRes.timedOut) {
+    return {
+      ok: false,
+      errorCode: "PROBE_TIMEOUT",
+      message: `MDL-Racket capability probe timed out after ${timeoutMs}ms.`,
+      stderr: mdlRes.stderr,
+    };
+  }
+  if (mdlRes.spawnError || mdlRes.exitCode !== 0 || !mdlRes.stdout.includes("mdl-ok")) {
+    return {
+      ok: false,
+      errorCode: "MDL_PACKAGE_MISSING",
+      message: mdlRacketPath
+        ? `MDL-Racket modules (mdl/lang/main, mdl/loader) could not be loaded from '${mdlRacketPath}'.`
+        : "MDL-Racket package is not installed in this Racket environment. Configure mdl.runtime.mdlRacketPath or install the mdl package.",
+      stderr: mdlRes.stderr,
+    };
+  }
+
+  return {
+    ok: true,
+    capabilities: {
+      racketPath,
+      racketVersion: version,
+      vmKind,
+      mdlRacketPath,
+      langMdlSupported: true,
+      loaderSupported: true,
+    },
+    message: `Racket v${version} (${vmKind}) with MDL-Racket ready.`,
+  };
+}
