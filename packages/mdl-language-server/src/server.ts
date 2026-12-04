@@ -5,6 +5,8 @@ import {
 } from "@mdl-tools/analysis";
 import { loadRegistry } from "@mdl-tools/registry";
 import {
+  HARD_MAX_DOCUMENT_SYMBOLS,
+  HARD_MAX_SYMBOL_DEPTH,
   SemanticTokenModifier,
   SemanticTokenType,
   WorkspaceIndex,
@@ -343,6 +345,9 @@ export function startLanguageServer(): void {
           },
           full: true,
         },
+        executeCommandProvider: {
+          commands: ["mdl.inspectCandidates"],
+        },
         workspace: hasWorkspaceFolderCapability
           ? {
               workspaceFolders: {
@@ -542,15 +547,32 @@ export function startLanguageServer(): void {
       const indexed = workspace.getDocument(key);
       if (!indexed) return [];
       const syms = workspace.getDocumentSymbols(key);
-      const mapNode = (s: ReturnType<WorkspaceIndex["getDocumentSymbols"]>[number]): DocumentSymbol => ({
-        name: s.name,
-        detail: s.detail,
-        kind: toSymbolKind(s.kind),
-        range: toLspRange(indexed.analysis, s.start, s.end),
-        selectionRange: toLspRange(indexed.analysis, s.selectionStart, s.selectionEnd),
-        children: s.children.map(mapNode),
-      });
-      return syms.map(mapNode);
+      type SrcNode = ReturnType<WorkspaceIndex["getDocumentSymbols"]>[number];
+      const out: DocumentSymbol[] = [];
+      let count = 0;
+      const stack: Array<{ src: SrcNode; target: DocumentSymbol[]; depth: number }> = [];
+      for (let i = syms.length - 1; i >= 0; i--) {
+        stack.push({ src: syms[i], target: out, depth: 0 });
+      }
+      while (stack.length > 0 && count < HARD_MAX_DOCUMENT_SYMBOLS) {
+        const { src, target, depth } = stack.pop()!;
+        const children: DocumentSymbol[] = [];
+        target.push({
+          name: src.name,
+          detail: src.detail,
+          kind: toSymbolKind(src.kind),
+          range: toLspRange(indexed.analysis, src.start, src.end),
+          selectionRange: toLspRange(indexed.analysis, src.selectionStart, src.selectionEnd),
+          children,
+        });
+        count += 1;
+        if (depth < HARD_MAX_SYMBOL_DEPTH) {
+          for (let i = src.children.length - 1; i >= 0; i--) {
+            stack.push({ src: src.children[i], target: children, depth: depth + 1 });
+          }
+        }
+      }
+      return out;
     } catch {
       return [];
     }
@@ -668,6 +690,41 @@ export function startLanguageServer(): void {
       // Return empty semantic tokens on error
     }
     return builder.build();
+  });
+
+  connection.onExecuteCommand((params, token: CancellationToken) => {
+    if (token.isCancellationRequested) return null;
+    if (params.command === "mdl.inspectCandidates") {
+      const arg = (params.arguments?.[0] ?? {}) as {
+        uri?: string;
+        position?: { line: number; character: number };
+        includeDeclaration?: boolean;
+      };
+      if (!arg.uri || !arg.position) return null;
+      const doc = documents.get(arg.uri);
+      if (!doc) return null;
+      const key = trackUri(doc.uri);
+      const offset = doc.offsetAt(arg.position);
+      const definitions = workspace.findDefinitions(key, offset);
+      const references = workspace.findReferences(key, offset, arg.includeDeclaration ?? true);
+      return {
+        definitions: {
+          ...definitions,
+          candidates: definitions.candidates.map((c) => ({
+            ...c,
+            uri: resolveUriForFsPath(c.filePath, doc.uri),
+          })),
+        },
+        references: {
+          ...references,
+          references: references.references.map((r) => ({
+            ...r,
+            uri: resolveUriForFsPath(r.filePath, doc.uri),
+          })),
+        },
+      };
+    }
+    return null;
   });
 
   documents.listen(connection);

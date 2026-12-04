@@ -28,10 +28,14 @@ function classifyNumber(raw: string): NumberSubkind | undefined {
   return undefined;
 }
 
-function splitPnameAndTrailers(processed: string): { pname: string; trailers: string[] } {
+function splitPnameAndTrailers(processed: string): {
+  pname: string;
+  trailers: string[];
+  trailerProcessedIdx: number;
+} {
   const idx = processed.indexOf("!-");
-  if (idx <= 0) {
-    return { pname: processed, trailers: [] };
+  if (idx < 0) {
+    return { pname: processed, trailers: [], trailerProcessedIdx: -1 };
   }
   const pname = processed.slice(0, idx);
   const trailers: string[] = [];
@@ -45,7 +49,26 @@ function splitPnameAndTrailers(processed: string): { pname: string; trailers: st
     trailers.push(processed.slice(cursor, nextIdx));
     cursor = nextIdx + 2;
   }
-  return { pname, trailers };
+  return { pname, trailers, trailerProcessedIdx: idx };
+}
+
+function findSourceOffsetForProcessedIndex(
+  text: string,
+  startPos: number,
+  endPos: number,
+  targetProcessedIdx: number
+): number {
+  let pIdx = 0;
+  let pos = startPos;
+  while (pos < endPos && pIdx < targetProcessedIdx) {
+    if (text[pos] === "\\" && pos + 1 < endPos) {
+      pos += 2;
+    } else {
+      pos += 1;
+    }
+    pIdx += 1;
+  }
+  return pos;
 }
 
 function readAtomRun(
@@ -277,7 +300,7 @@ export function lex(text: string, opts: LexOptions = {}): LexResult {
       continue;
     }
 
-    if (ch === "!") {
+    if (ch === "!" && text[pos + 1] !== "-") {
       const start = pos;
       const next = pos + 1 < len ? text[pos + 1] : "";
       if (next === "\\" || next === '"') {
@@ -397,7 +420,13 @@ export function lex(text: string, opts: LexOptions = {}): LexResult {
       }
     }
 
-    const { pname, trailers } = splitPnameAndTrailers(processed);
+    const { pname, trailers, trailerProcessedIdx } = splitPnameAndTrailers(processed);
+    const trailerStartOffset =
+      trailerProcessedIdx < 0
+        ? undefined
+        : !escaped
+        ? start + trailerProcessedIdx
+        : findSourceOffsetForProcessedIndex(text, start, pos, trailerProcessedIdx);
     tokens.push({
       kind: "atom",
       start,
@@ -407,6 +436,7 @@ export function lex(text: string, opts: LexOptions = {}): LexResult {
       unterminatedEscape,
       pname,
       trailers,
+      trailerStartOffset,
     });
   }
 

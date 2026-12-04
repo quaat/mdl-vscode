@@ -352,4 +352,80 @@ describe("@mdl-tools/workspace (M3B)", () => {
     assert.ok(d2.some((d: { code: string }) => d.code === "MDL-WSP-003"));
     assert.strictEqual(d2.some((d: { code: string }) => d.code === "MDL-CMP-002"), false);
   });
+
+  it("enforces local/global isolation, non-readonly mutable globals, mid-token/trailer/case-sensitive completions, and ambiguous hover", () => {
+    const ws = path.join(tmpDir, "sem-nav-ws");
+    fs.mkdirSync(ws, { recursive: true });
+    const f1 = path.join(ws, "a.mdl");
+    const f2 = path.join(ws, "b.mdl");
+    const f1Src = [
+      "<GDECL (GVAR) FIX>",
+      "<MANIFEST CONSTV>",
+      "<SETG GVAR 10>",
+      "<SETG CONSTV 20>",
+      "<DEFINE F () .GVAR ,GVAR ,CONSTV>",
+      "<DEFINE DUPFN (X) .X>",
+    ].join("\n");
+    const f2Src = "<DEFINE DUPFN (Y) .Y>\n<DEFINE lowerFn () 1>\n<DEFINE LOWERFN () 2>\n";
+    fs.writeFileSync(f1, f1Src, "utf8");
+    fs.writeFileSync(f2, f2Src, "utf8");
+
+    const idx = new WorkspaceIndex();
+    idx.addRoot(ws);
+    idx.indexRoot(ws);
+
+    // 1. .GVAR (local-ref) must NEVER fall through to global GVAR
+    const localGvarOffset = f1Src.indexOf(".GVAR") + 2;
+    const localDefs = idx.findDefinitions(f1, localGvarOffset);
+    assert.strictEqual(localDefs.candidates.length, 0);
+
+    // ,GVAR (global-ref) resolves to GVAR global declarations/assignments
+    const globalGvarOffset = f1Src.indexOf(",GVAR") + 2;
+    const globalDefs = idx.findDefinitions(f1, globalGvarOffset);
+    assert.ok(globalDefs.candidates.length >= 1);
+    assert.ok(globalDefs.candidates.every((c: { kind: string }) => c.kind === "global"));
+
+    // 2. Semantic tokens: mutable GVAR is NOT readonly, MANIFEST CONSTV IS readonly, GDECL GVAR is variable (not function)
+    const sem = idx.getSemanticTokens(f1);
+    const gdeclGvarLine = 0;
+    const gdeclTok = sem.find((t: { line: number; tokenType: string }) => t.line === gdeclGvarLine && t.tokenType === "variable");
+    assert.ok(gdeclTok, "GDECL global must be classified as variable");
+    assert.strictEqual(gdeclTok!.modifiers.includes("readonly"), false);
+
+    const manifestTok = sem.find((t: { line: number; tokenType: string }) => t.line === 1 && t.tokenType === "variable");
+    assert.ok(manifestTok?.modifiers.includes("readonly"), "MANIFEST constant must be readonly");
+
+    const fLineToks = sem.filter((t: { line: number; tokenType: string }) => t.line === 4 && t.tokenType === "variable");
+    // .GVAR, ,GVAR (mutable -> no readonly), ,CONSTV (manifest -> readonly)
+    assert.strictEqual(fLineToks.length, 3);
+    assert.strictEqual(fLineToks[1].modifiers.includes("readonly"), false);
+    assert.strictEqual(fLineToks[2].modifiers.includes("readonly"), true);
+
+    // 3. Mid-token completion replaces full pname; trailer completion returns []; case-sensitive ranks first
+    const compFile = path.join(ws, "comp.mdl");
+    const cleanCompSrc = "<DEFINE TEST-COMP () <DEFINE> <FOO!-OBL> <low>>";
+    idx.openOverlay(compFile, cleanCompSrc, 1);
+
+    const midComps = idx.getCompletions(compFile, cleanCompSrc.indexOf("<DEFINE>") + 3);
+    const defItem = midComps.find((c: { label: string }) => c.label === "DEFINE");
+    assert.ok(defItem);
+    const defStart = cleanCompSrc.indexOf("<DEFINE>") + 1;
+    assert.strictEqual(defItem!.replaceStart, defStart);
+    assert.strictEqual(defItem!.replaceEnd, defStart + "DEFINE".length);
+
+    const trailerComps = idx.getCompletions(compFile, cleanCompSrc.indexOf("OBL") + 2);
+    assert.strictEqual(trailerComps.length, 0);
+
+    const caseComps = idx.getCompletions(compFile, cleanCompSrc.indexOf("<low>") + 4);
+    const lowIdx = caseComps.findIndex((c: { label: string }) => c.label === "lowerFn");
+    const upperIdx = caseComps.findIndex((c: { label: string }) => c.label === "LOWERFN");
+    assert.ok(lowIdx !== -1 && upperIdx !== -1 && lowIdx < upperIdx);
+
+    // 4. Ambiguous hover shows ambiguity notice & multiple signatures
+    const ambigFile = path.join(ws, "ambig.mdl");
+    const ambigSrc = "<DUPFN 1>\n";
+    idx.openOverlay(ambigFile, ambigSrc, 1);
+    const hover = idx.getHover(ambigFile, 2);
+    assert.ok(hover?.markdown.includes("Ambiguous definitions (2)"));
+  });
 });

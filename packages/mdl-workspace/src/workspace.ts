@@ -22,7 +22,12 @@ import {
   admitWorkspaceDiskFile,
   canonicalizeRootPath,
   checkPathWithinRoot,
+  HARD_MAX_DEFINITIONS,
   HARD_MAX_DIR_ENTRIES,
+  HARD_MAX_DOCUMENT_SYMBOLS,
+  HARD_MAX_REFERENCES,
+  HARD_MAX_SEMANTIC_TOKENS,
+  HARD_MAX_SYMBOL_DEPTH,
   HARD_MAX_TRAVERSAL_DEPTH,
   isEligibleRelPath,
   isInsideRoot,
@@ -933,7 +938,27 @@ export class WorkspaceIndex {
       }
     }
 
-    return topLevel.sort((a, b) => a.start - b.start);
+    topLevel.sort((a, b) => a.start - b.start);
+
+    // Enforce HARD_MAX_DOCUMENT_SYMBOLS and HARD_MAX_SYMBOL_DEPTH iteratively
+    const out: DocumentSymbolNode[] = [];
+    let count = 0;
+    const stack: Array<{ src: DocumentSymbolNode; target: DocumentSymbolNode[]; depth: number }> = [];
+    for (let i = topLevel.length - 1; i >= 0; i--) {
+      stack.push({ src: topLevel[i], target: out, depth: 0 });
+    }
+    while (stack.length > 0 && count < HARD_MAX_DOCUMENT_SYMBOLS) {
+      const { src, target, depth } = stack.pop()!;
+      const children: DocumentSymbolNode[] = [];
+      target.push({ ...src, children });
+      count += 1;
+      if (depth < HARD_MAX_SYMBOL_DEPTH) {
+        for (let i = src.children.length - 1; i >= 0; i--) {
+          stack.push({ src: src.children[i], target: children, depth: depth + 1 });
+        }
+      }
+    }
+    return out;
   }
 
   public searchWorkspaceSymbols(query: string, rootPath?: string): WorkspaceSymbolResult[] {
@@ -963,8 +988,17 @@ export class WorkspaceIndex {
   }
 
   private occurrenceAt(doc: IndexedDocument, offset: number): AtomOccurrence | undefined {
-    for (const occ of doc.analysis.documentIndex.occurrences) {
-      if (offset >= occ.start && offset <= occ.end) {
+    const occs = doc.analysis.documentIndex.occurrences;
+    let lo = 0;
+    let hi = occs.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const occ = occs[mid];
+      if (offset < occ.start) {
+        hi = mid - 1;
+      } else if (offset > occ.end) {
+        lo = mid + 1;
+      } else {
         return occ;
       }
     }
@@ -983,55 +1017,63 @@ export class WorkspaceIndex {
     const targetKey = atomIdentityKey(tok);
     const occ = this.occurrenceAt(doc, offset);
 
-    // 1. Local binding check inside current or enclosing BindingRegion
-    if (occ && (occ.role === "local-ref" || occ.role === "param") && occ.regionId !== undefined) {
-      const regionMap = new Map<number, BindingRegion>();
-      for (const r of doc.analysis.documentIndex.bindingRegions) {
-        regionMap.set(r.id, r);
-      }
+    // 1. Explicit local binding (.X, <SET X ...>, param) NEVER falls through to globals/functions
+    if (
+      occ &&
+      (occ.role === "local-ref" || occ.role === "assignment-local" || occ.role === "param")
+    ) {
       const localCands: DefinitionCandidate[] = [];
-      let curId: number | undefined = occ.regionId;
-      while (curId !== undefined) {
-        const reg = regionMap.get(curId);
-        if (!reg) break;
-        for (const p of reg.params) {
-          if (atomIdentityKey(p) === targetKey) {
-            localCands.push({
-              filePath: doc.filePath,
-              start: p.start,
-              end: p.end,
-              kind: "local",
-              name: p.pname,
-              rawSpelling: p.rawSpelling,
-              certainty: "likely",
-              reason: `Parameter in enclosing ${reg.kind} binding region`,
-            });
+      if (occ.regionId !== undefined) {
+        const regionMap = new Map<number, BindingRegion>();
+        for (const r of doc.analysis.documentIndex.bindingRegions) {
+          regionMap.set(r.id, r);
+        }
+        let curId: number | undefined = occ.regionId;
+        while (curId !== undefined) {
+          const reg = regionMap.get(curId);
+          if (!reg) break;
+          for (const p of reg.params) {
+            if (atomIdentityKey(p) === targetKey) {
+              localCands.push({
+                filePath: doc.filePath,
+                start: p.start,
+                end: p.end,
+                kind: "local",
+                name: p.pname,
+                rawSpelling: p.rawSpelling,
+                certainty: "likely",
+                reason: `Parameter in enclosing ${reg.kind} binding region`,
+              });
+            }
+          }
+          curId = reg.parentId;
+        }
+        for (const sym of doc.analysis.symbols) {
+          if (sym.kind === "local" && sym.regionId === occ.regionId && atomIdentityKey(sym) === targetKey) {
+            if (!localCands.some((c) => c.start === sym.start && c.end === sym.end)) {
+              localCands.push({
+                filePath: doc.filePath,
+                start: sym.start,
+                end: sym.end,
+                kind: "local",
+                name: sym.pname,
+                rawSpelling: sym.rawSpelling,
+                certainty: "likely",
+                reason: "Local SET/activation binding in region",
+              });
+            }
           }
         }
-        curId = reg.parentId;
       }
-      for (const sym of doc.analysis.symbols) {
-        if (sym.kind === "local" && sym.regionId === occ.regionId && atomIdentityKey(sym) === targetKey) {
-          if (!localCands.some((c) => c.start === sym.start && c.end === sym.end)) {
-            localCands.push({
-              filePath: doc.filePath,
-              start: sym.start,
-              end: sym.end,
-              kind: "local",
-              name: sym.pname,
-              rawSpelling: sym.rawSpelling,
-              certainty: "likely",
-              reason: "Local SET/activation binding in region",
-            });
-          }
-        }
-      }
-      if (localCands.length > 0) {
-        return {
-          candidates: localCands,
-          ambiguous: localCands.length > 1,
-        };
-      }
+      const capped = localCands.slice(0, HARD_MAX_DEFINITIONS);
+      return {
+        candidates: capped,
+        ambiguous: capped.length > 1,
+        note:
+          capped.length === 0
+            ? "No static local binding found in enclosing region; MDL dynamic binding may resolve at runtime."
+            : undefined,
+      };
     }
 
     // 2. Global / Function / Macro / Type candidates across scoped workspace files
@@ -1067,11 +1109,12 @@ export class WorkspaceIndex {
       return a.filePath.localeCompare(b.filePath) || a.start - b.start;
     });
 
+    const capped = candidates.slice(0, HARD_MAX_DEFINITIONS);
     return {
-      candidates,
-      ambiguous: candidates.length > 1,
+      candidates: capped,
+      ambiguous: capped.length > 1,
       note:
-        candidates.length > 1
+        capped.length > 1
           ? "Multiple plausible definitions found; MDL dynamic binding prevents selecting a single definitive target."
           : undefined,
     };
@@ -1093,7 +1136,10 @@ export class WorkspaceIndex {
     const targetPname = tok.pname;
     const targetKey = atomIdentityKey(tok);
     const sourceOcc = this.occurrenceAt(doc, offset);
-    const isLocalTarget = sourceOcc?.role === "param" || sourceOcc?.role === "local-ref";
+    const isLocalTarget =
+      sourceOcc?.role === "param" ||
+      sourceOcc?.role === "local-ref" ||
+      sourceOcc?.role === "assignment-local";
     const scoped = this.getScopedDocuments(doc.filePath);
     const references: ReferenceCandidate[] = [];
 
@@ -1104,11 +1150,15 @@ export class WorkspaceIndex {
           occ.role === "definition" || occ.role === "param" || occ.role === "declaration";
         if (!includeDeclaration && isDecl) continue;
 
+        const occIsLocal =
+          occ.role === "param" || occ.role === "local-ref" || occ.role === "assignment-local";
         let matchKind: "exact-binding" | "apparent-name" = "apparent-name";
         let certainty: "proven" | "likely" | "unknown" = "unknown";
 
-        if (isLocalTarget && sourceOcc?.regionId !== undefined) {
+        if (isLocalTarget) {
           if (
+            sourceOcc?.regionId !== undefined &&
+            occIsLocal &&
             d.filePath === doc.filePath &&
             occ.regionId === sourceOcc.regionId &&
             occ.identityKey === targetKey
@@ -1116,7 +1166,7 @@ export class WorkspaceIndex {
             matchKind = "exact-binding";
             certainty = "likely";
           }
-        } else if (occ.identityKey === targetKey) {
+        } else if (!occIsLocal && occ.identityKey === targetKey) {
           matchKind = "exact-binding";
           certainty = "likely";
         }
@@ -1129,6 +1179,9 @@ export class WorkspaceIndex {
           role: occ.role,
           certainty,
         });
+        if (references.length >= HARD_MAX_REFERENCES) {
+          return { references, hasDynamicCaveat: true };
+        }
       }
     }
 
@@ -1163,7 +1216,7 @@ export class WorkspaceIndex {
     const doc = this.docs.get(this.resolveKey(filePath).key);
     if (!doc) return [];
 
-    // Compute exact replacement span preserving ., ,, #, and OBLIST prefixes
+    // Compute exact replacement span preserving ., ,, #, and OBLIST trailers using lexer metadata
     const tok = tokenAt(doc.analysis.doc.tokens, Math.max(0, offset - 1));
     let replaceStart = offset;
     let replaceEnd = offset;
@@ -1171,20 +1224,22 @@ export class WorkspaceIndex {
     let prefixChar: string | undefined;
 
     if (tok && tok.kind === "atom" && offset >= tok.start && offset <= tok.end) {
-      // Only replace the pname portion before any !- trailer
-      const trailerIdx = tok.text.indexOf("!-");
-      const pnameEnd = trailerIdx >= 0 ? tok.start + trailerIdx : tok.end;
+      if (tok.trailerStartOffset !== undefined && offset > tok.trailerStartOffset) {
+        // Inside OBLIST trailer (e.g. FOO!-OB|L): do not corrupt pname before !-
+        return [];
+      }
+      const pnameEnd = tok.trailerStartOffset ?? tok.end;
       replaceStart = tok.start;
-      replaceEnd = Math.min(pnameEnd, offset);
-      typedPrefix = doc.text.slice(replaceStart, replaceEnd);
+      replaceEnd = pnameEnd;
+      typedPrefix = doc.text.slice(replaceStart, Math.min(pnameEnd, offset));
       if (tok.start > 0) {
         const prev = tokenAt(doc.analysis.doc.tokens, tok.start - 1);
         if (prev && prev.kind === "prefix") prefixChar = prev.prefix;
       }
     } else if (tok && tok.kind === "hashType") {
       replaceStart = tok.start + 1; // Preserve '#'
-      replaceEnd = offset;
-      typedPrefix = doc.text.slice(replaceStart, replaceEnd);
+      replaceEnd = tok.end;
+      typedPrefix = doc.text.slice(replaceStart, Math.min(tok.end, offset));
       prefixChar = "#";
     } else if (tok && tok.kind === "prefix") {
       prefixChar = tok.prefix;
@@ -1192,8 +1247,14 @@ export class WorkspaceIndex {
 
     const base = getLocalCompletions(doc.analysis, offset, this.registry);
     const byLabel = new Map<string, WorkspaceCompletionCandidate>();
+    const typedUpper = typedPrefix.toUpperCase();
     for (const c of base) {
-      const score = typedPrefix && c.label.startsWith(typedPrefix) ? 10 : 50;
+      let score = 50;
+      if (typedPrefix) {
+        if (c.label.startsWith(typedPrefix)) score = 5;
+        else if (c.label.toUpperCase().startsWith(typedUpper)) score = 80;
+        else score = 90;
+      }
       byLabel.set(`${c.kind}:${c.label}`, {
         ...c,
         replaceStart,
@@ -1212,7 +1273,9 @@ export class WorkspaceIndex {
         for (const sym of d.analysis.symbols) {
           if (sym.kind === "local") continue;
           if (prefixChar === "#" && sym.kind !== "type") continue;
-          if (typedPrefix && !sym.pname.toUpperCase().startsWith(typedPrefix.toUpperCase())) continue;
+          const exactMatch = !typedPrefix || sym.pname.startsWith(typedPrefix);
+          const ciMatch = !exactMatch && sym.pname.toUpperCase().startsWith(typedUpper);
+          if (!exactMatch && !ciMatch) continue;
           const key = `${sym.kind}:${sym.pname}`;
           if (byLabel.has(key)) continue;
           byLabel.set(key, {
@@ -1221,7 +1284,7 @@ export class WorkspaceIndex {
             detail: `${isReach ? "FLOAD" : "Workspace"} ${sym.kind} (${path.basename(d.filePath)})`,
             replaceStart,
             replaceEnd,
-            sortScore: isReach ? 15 : 40,
+            sortScore: exactMatch ? (isReach ? 15 : 35) : 80,
           });
         }
       }
@@ -1268,10 +1331,18 @@ export class WorkspaceIndex {
           }
         }
       }
-      if (matchedSyms.length > 0) {
-        const first = matchedSyms[0];
-        const sig = this.formatUserSignature(first.sym);
+      if (matchedSyms.length === 1) {
+        const sig = this.formatUserSignature(matchedSyms[0].sym);
         workspaceLines.push(`\`\`\`mdl\n${sig}\n\`\`\``);
+      } else if (matchedSyms.length > 1) {
+        workspaceLines.push(
+          `**Ambiguous definitions (${matchedSyms.length})**: MDL dynamic binding prevents selecting a single definitive signature:`
+        );
+        for (const m of matchedSyms.slice(0, 3)) {
+          workspaceLines.push(
+            `\`\`\`mdl\n${this.formatUserSignature(m.sym)}\n\`\`\` (${escapeMarkdown(path.basename(m.file))})`
+          );
+        }
       }
       for (const c of defs.candidates.slice(0, 5)) {
         const line = (this.docs.get(c.filePath)?.analysis.lineIndex.positionAt(c.start).line ?? 0) + 1;
@@ -1380,11 +1451,19 @@ export class WorkspaceIndex {
       entries.push({ line: pos.line, startChar: pos.character, length, tokenType, modifiers });
     };
 
-    const userDefinedNames = new Set(
-      doc.analysis.symbols.map((s) => atomIdentityKey(s))
-    );
+    const userDefinedNames = new Set<string>();
+    const manifestKeys = new Set<string>();
+    const symBySpan = new Map<string, SymbolDef>();
+    for (const s of doc.analysis.symbols) {
+      userDefinedNames.add(atomIdentityKey(s));
+      symBySpan.set(`${s.start}:${s.end}`, s);
+      if (s.isManifest) {
+        manifestKeys.add(atomIdentityKey(s));
+      }
+    }
 
     for (const occ of doc.analysis.documentIndex.occurrences) {
+      if (entries.length >= HARD_MAX_SEMANTIC_TOKENS) break;
       if (occ.role === "type-ref") {
         const typeName = occ.pname;
         const isBuiltin = Boolean(getType(typeName, this.registry));
@@ -1394,17 +1473,34 @@ export class WorkspaceIndex {
           occ.evalContext === "decl-syntax" ? "declaration" : "type",
           isBuiltin ? ["defaultLibrary"] : []
         );
-      } else if (occ.role === "definition") {
-        const sym = doc.analysis.symbols.find((s) => s.start === occ.start && s.end === occ.end);
+      } else if (occ.role === "definition" || occ.role === "declaration") {
+        const sym = symBySpan.get(`${occ.start}:${occ.end}`);
         const tt: SemanticTokenType =
-          sym?.kind === "macro" ? "macro" : sym?.kind === "type" ? "type" : "function";
-        pushToken(occ.start, occ.end, tt, ["definition"]);
+          sym?.kind === "macro"
+            ? "macro"
+            : sym?.kind === "type"
+            ? "type"
+            : sym?.kind === "global"
+            ? "variable"
+            : "function";
+        const mods: SemanticTokenModifier[] =
+          occ.role === "declaration"
+            ? sym?.isManifest
+              ? ["declaration", "readonly"]
+              : ["declaration"]
+            : ["definition"];
+        pushToken(occ.start, occ.end, tt, mods);
       } else if (occ.role === "param") {
         pushToken(occ.start, occ.end, "parameter", ["declaration"]);
       } else if (occ.role === "local-ref" || occ.role === "assignment-local") {
         pushToken(occ.start, occ.end, "variable", []);
       } else if (occ.role === "global-ref" || occ.role === "assignment-global") {
-        pushToken(occ.start, occ.end, "variable", ["readonly"]);
+        pushToken(
+          occ.start,
+          occ.end,
+          "variable",
+          manifestKeys.has(occ.identityKey) ? ["readonly"] : []
+        );
       } else if (occ.role === "invocation") {
         const unqualified = occ.trailers.length === 0 || (occ.trailers.length === 1 && occ.trailers[0] === "");
         const subr = unqualified ? getSubroutine(occ.pname, this.registry) : undefined;
