@@ -32,11 +32,17 @@ export const FORBIDDEN_PROJECT_ENV_KEYS = new Set([
   "PATHEXT",
   "LD_PRELOAD",
   "LD_LIBRARY_PATH",
+  "LD_AUDIT",
   "DYLD_INSERT_LIBRARIES",
   "DYLD_LIBRARY_PATH",
+  "DYLD_FRAMEWORK_PATH",
   "PLTCOLLECTS",
   "PLTADDONDIR",
   "PLTUSERHOME",
+  "PLTCONFIGDIR",
+  "PLTCOMPILEDROOTS",
+  "PLT_EXTENSION_LIB_PATHS",
+  "PLTPLANETDIR",
   "RACKET_EXE",
 ]);
 
@@ -311,9 +317,9 @@ export function validateProjectConfig(raw: unknown): {
         if (
           !Array.isArray(ex.args) ||
           ex.args.length > 128 ||
-          !ex.args.every((a) => typeof a === "string" && a.length <= 4096)
+          !ex.args.every((a) => typeof a === "string" && a.length <= 4096 && !a.includes("\0"))
         ) {
-          errors.push("'execution.args' must be an array of at most 128 strings (<= 4096 chars each).");
+          errors.push("'execution.args' must be an array of at most 128 strings (<= 4096 chars, no NUL bytes).");
         } else {
           exCfg.args = [...ex.args];
         }
@@ -329,13 +335,17 @@ export function validateProjectConfig(raw: unknown): {
               errors.push(`Invalid execution.env key: '${k}'.`);
               continue;
             }
+            if (k.length === 0 || k.includes("=") || k.includes("\0")) {
+              errors.push(`Invalid execution.env key '${k}' (empty, '=', or NUL byte).`);
+              continue;
+            }
             if (FORBIDDEN_PROJECT_ENV_KEYS.has(k.toUpperCase())) {
               errors.push(`Forbidden execution.env key '${k}' (loader/executable hijacking risk).`);
               continue;
             }
             const v = rawEnv[k];
-            if (typeof v !== "string" || v.length > 4096) {
-              errors.push(`'execution.env.${k}' must be a string (<= 4096 chars).`);
+            if (typeof v !== "string" || v.length > 4096 || v.includes("\0")) {
+              errors.push(`'execution.env.${k}' must be a string (<= 4096 chars, no NUL bytes).`);
               continue;
             }
             envMap[k] = v;

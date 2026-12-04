@@ -524,10 +524,21 @@ describe("@mdl-tools/workspace (M3B)", () => {
     assert.strictEqual(badExe.valid, false);
 
     const badEnv = validateProjectConfig({
-      execution: { env: { LD_PRELOAD: "/tmp/evil.so", PLTCOLLECTS: "/tmp/evil" } },
+      execution: {
+        env: {
+          LD_PRELOAD: "/tmp/evil.so",
+          PLTCOLLECTS: "/tmp/evil",
+          PLTCONFIGDIR: "/tmp/evil-cfg",
+          "BAD=KEY": "1",
+        },
+        args: ["bad\0arg"],
+      },
     });
     assert.strictEqual(badEnv.valid, false);
     assert.ok(badEnv.errors.some((e) => e.includes("LD_PRELOAD")));
     assert.ok(badEnv.errors.some((e) => e.includes("PLTCOLLECTS")));
+    assert.ok(badEnv.errors.some((e) => e.includes("PLTCONFIGDIR")));
+    assert.ok(badEnv.errors.some((e) => e.includes("BAD=KEY")));
+    assert.ok(badEnv.errors.some((e) => e.includes("args")));
   });
 });

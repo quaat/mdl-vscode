@@ -22,6 +22,8 @@ for (const field of ["dependencies", "devDependencies"]) {
 
 // 3. Scan first-party src/ for forbidden APIs and raw `any` annotations
 const CHILD_PROCESS_RE = /node:child_process|["']child_process["']/;
+const RUNTIME_IMPORT_RE = /@mdl-tools\/runtime/;
+const EXEC_SYNC_RE = /(?<!\.)\bexec(?:Sync)?\s*\(/;
 const FORBIDDEN_SRC_PATTERNS = [
   /node:vm|["']vm["']/,
   /\bnew\s+Function\b/,
@@ -30,6 +32,15 @@ const FORBIDDEN_SRC_PATTERNS = [
   /node:https?|["']https?["']|node:net|["']net["']|node:dgram|["']dgram["']|node:tls|["']tls["']|node:dns|["']dns["']/,
   /\bshell\s*:\s*true\b/,
 ];
+const STATIC_ONLY_PKGS = new Set([
+  "mdl-syntax",
+  "mdl-registry",
+  "mdl-analysis",
+  "mdl-workspace",
+  "mdl-formatter",
+  "mdl-lint",
+  "mdl-language-server",
+]);
 const RAW_ANY_RE = /(?::\s*any\b|\bas\s+any\b)/;
 
 const pkgsDir = path.join(ROOT, "packages");
@@ -45,6 +56,7 @@ for (const dir of pkgDirs) {
   const pkgRoot = path.join(pkgsDir, dir);
   const srcDir = path.join(pkgRoot, "src");
   const allowChildProcess = dir === "mdl-runtime";
+  const staticOnly = STATIC_ONLY_PKGS.has(dir);
   if (fs.existsSync(srcDir)) {
     const stack = [srcDir];
     while (stack.length > 0) {
@@ -56,6 +68,12 @@ for (const dir of pkgDirs) {
           const text = fs.readFileSync(full, "utf8");
           if (!allowChildProcess && CHILD_PROCESS_RE.test(text)) {
             throw new Error(`Forbidden child_process API in ${path.relative(ROOT, full)}`);
+          }
+          if (allowChildProcess && EXEC_SYNC_RE.test(text)) {
+            throw new Error(`Forbidden shell exec/execSync in ${path.relative(ROOT, full)}`);
+          }
+          if (staticOnly && RUNTIME_IMPORT_RE.test(text)) {
+            throw new Error(`Static package must not import @mdl-tools/runtime: ${path.relative(ROOT, full)}`);
           }
           for (const re of FORBIDDEN_SRC_PATTERNS) {
             if (re.test(text)) {

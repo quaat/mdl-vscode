@@ -40,6 +40,7 @@ async function main() {
     entryFile: path.join(ROOT, "examples/01-hello-world/src/main.mdl"),
     workingDirectory: path.join(ROOT, "examples/01-hello-world"),
     mode: "lang-mdl",
+    timeoutMs: 30_000,
     runtime,
   });
   s1.endStdin();
@@ -52,6 +53,7 @@ async function main() {
     entryFile: path.join(ROOT, "examples/02-factorial/src/main.mdl"),
     workingDirectory: path.join(ROOT, "examples/02-factorial"),
     mode: "lang-mdl",
+    timeoutMs: 30_000,
     runtime,
   });
   s2.endStdin();
@@ -64,6 +66,7 @@ async function main() {
     entryFile: path.join(ROOT, "examples/03-multifile-fload/src/main.mud"),
     workingDirectory: path.join(ROOT, "examples/03-multifile-fload"),
     mode: "fload-loader",
+    timeoutMs: 30_000,
     runtime,
   });
   s3.endStdin();
@@ -76,6 +79,7 @@ async function main() {
     entryFile: path.join(ROOT, "examples/04-failing-diagnostics/src/reader_error.mdl"),
     workingDirectory: path.join(ROOT, "examples/04-failing-diagnostics"),
     mode: "lang-mdl",
+    timeoutMs: 30_000,
     runtime,
   });
   s4a.endStdin();
@@ -88,6 +92,7 @@ async function main() {
     entryFile: path.join(ROOT, "examples/04-failing-diagnostics/src/runtime_error.mdl"),
     workingDirectory: path.join(ROOT, "examples/04-failing-diagnostics"),
     mode: "lang-mdl",
+    timeoutMs: 30_000,
     runtime,
   });
   s4b.endStdin();
@@ -119,21 +124,28 @@ async function main() {
 
   // 6. Real-world corpus workload check: mdl_websrv/src/hello_check.mdl
   const websrvHello = path.join(ROOT, ".cache", "corpora", "mdl_websrv", "src", "hello_check.mdl");
+  let websrvChecked = false;
   if (fs.existsSync(websrvHello)) {
     const sWeb = runner.start({
       entryFile: websrvHello,
       workingDirectory: path.dirname(websrvHello),
       mode: "lang-mdl",
+      timeoutMs: 30_000,
       runtime,
     });
     sWeb.endStdin();
     const rWeb = await sWeb.done;
     assert.strictEqual(rWeb.status, "success", rWeb.stderr);
     assert.strictEqual(rWeb.stdout.trim(), "hello from MDL");
+    websrvChecked = true;
     console.log("[verify-examples] mdl_websrv/src/hello_check.mdl PASS");
+  } else if (strict) {
+    throw new Error(`[verify-examples] Missing mdl_websrv fixture: ${websrvHello}`);
   }
 
-  console.log("[verify-examples] PASS: all 5 examples + mdl_websrv check verified");
+  console.log(
+    `[verify-examples] PASS: all 5 examples verified${websrvChecked ? " + mdl_websrv check" : ""}`
+  );
 }
 
 main().catch((err) => {

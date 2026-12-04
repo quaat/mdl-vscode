@@ -153,14 +153,35 @@ describe("@mdl-tools/runtime (M5)", () => {
     assert.strictEqual(args[9], ";whoami");
 
     const env = buildSafeSpawnEnv(
-      { SAFE_VAR: "ok", LD_PRELOAD: "/tmp/evil.so", PLTCOLLECTS: "/tmp/evil" },
-      { APP_ENV: "1", DYLD_INSERT_LIBRARIES: "/tmp/evil.dylib" }
+      {
+        SAFE_VAR: "ok",
+        LD_PRELOAD: "/tmp/evil.so",
+        PLTCOLLECTS: "/tmp/evil",
+        PLTCONFIGDIR: "/tmp/evil-cfg",
+        "BAD=KEY": "1",
+      },
+      { APP_ENV: "1", PATH: "/tmp/evil-bin", DYLD_INSERT_LIBRARIES: "/tmp/evil.dylib" }
     );
     assert.strictEqual(env.SAFE_VAR, "ok");
     assert.strictEqual(env.APP_ENV, "1");
     assert.notStrictEqual(env.LD_PRELOAD, "/tmp/evil.so");
     assert.notStrictEqual(env.PLTCOLLECTS, "/tmp/evil");
+    assert.notStrictEqual(env.PLTCONFIGDIR, "/tmp/evil-cfg");
+    assert.notStrictEqual(env.PATH, "/tmp/evil-bin");
+    assert.strictEqual(env["BAD=KEY"], undefined);
     assert.notStrictEqual(env.DYLD_INSERT_LIBRARIES, "/tmp/evil.dylib");
+
+    const runner = new MdlRuntimeRunner();
+    assert.throws(
+      () =>
+        runner.start({
+          entryFile: "/tmp/a.mdl",
+          workingDirectory: "/tmp",
+          mode: "lang-mdl",
+          runtime: { racketPath: "./relative-racket" },
+        }),
+      /absolute/i
+    );
   });
 
   it("parses loader JSON, reader errors, and runtime errors without fabricating positions", () => {
@@ -308,6 +329,23 @@ describe("@mdl-tools/runtime (M5)", () => {
       assert.strictEqual(r3.status, "runtime-failure");
       assert.ok(r3.diagnostics.length >= 1);
       assert.strictEqual(r3.diagnostics[0].hasPosition, false);
+
+      // 4. Failing fload-loader emits structured __MDL_DIAG__ diagnostic
+      const badFload = path.join(tmp, "bad_fload.mud");
+      fs.writeFileSync(badFload, '<FLOAD "missing_file.mud">\n', "utf8");
+      const s4 = runner.start({
+        entryFile: badFload,
+        workingDirectory: tmp,
+        mode: "fload-loader",
+        runtime: { mdlRacketPath: mdlRacketDir },
+      });
+      s4.endStdin();
+      const r4 = await s4.done;
+      assert.strictEqual(r4.status, "runtime-failure");
+      assert.ok(r4.diagnostics.length >= 1, `Expected structured fload-loader diagnostic, got stderr: ${r4.stderr}`);
+      assert.strictEqual(r4.diagnostics[0].filePath, "missing_file.mud");
+      assert.strictEqual(r4.diagnostics[0].hasPosition, false);
+      assert.ok(r4.diagnostics[0].loadChain?.includes("bad_fload.mud"));
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

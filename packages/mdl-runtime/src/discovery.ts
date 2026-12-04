@@ -1,5 +1,6 @@
+import * as path from "node:path";
 import { ProcessAdapter, ProbeResult, RuntimeConfig, RuntimeVmKind } from "./types";
-import { buildSafeSpawnEnv, defaultProcessAdapter } from "./runner";
+import { buildSafeSpawnEnv, defaultProcessAdapter, resolveTrustedExecutable } from "./runner";
 
 export const DEFAULT_PROBE_TIMEOUT_MS = 10_000;
 
@@ -81,8 +82,24 @@ export async function probeRuntime(
   config: RuntimeConfig = {},
   adapter: ProcessAdapter = defaultProcessAdapter
 ): Promise<ProbeResult> {
-  const racketPath = (config.racketPath ?? "").trim() || "racket";
+  let racketPath: string;
+  try {
+    racketPath = resolveTrustedExecutable(config.racketPath);
+  } catch (err) {
+    return {
+      ok: false,
+      errorCode: "INVALID_EXECUTABLE",
+      message: err instanceof Error ? err.message : String(err),
+    };
+  }
   const mdlRacketPath = config.mdlRacketPath?.trim() || undefined;
+  if (mdlRacketPath && (mdlRacketPath.includes("\0") || !path.isAbsolute(mdlRacketPath))) {
+    return {
+      ok: false,
+      errorCode: "INVALID_EXECUTABLE",
+      message: `Configured mdl.runtime.mdlRacketPath must be an absolute path: '${mdlRacketPath}'`,
+    };
+  }
   const timeoutMs = config.probeTimeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
   const env = buildSafeSpawnEnv(config.env);
 

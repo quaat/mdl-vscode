@@ -54,9 +54,10 @@ MDL itself has read-time evaluation (`%`, `%%`), mutable read tables
    `https:`) via VS Code's `vscode.env.openExternal`, using an offline bundled
    index (`data/manual-index.json`).
 5. **Workspace Trust & Virtual Workspaces**:
-   - `capabilities.untrustedWorkspaces: { supported: true }` (Restricted Mode is
-     fully supported because no MDL code or workspace-configured programs are
-     ever executed).
+   - `capabilities.untrustedWorkspaces: { supported: "limited" }` (Restricted
+     Mode supports static syntax, diagnostics, hover, navigation, commenting,
+     and formatting, while execution, runtime probing, tasks, and tests are
+     strictly disabled).
    - `capabilities.virtualWorkspaces: { supported: "limited" }`: single-file
      syntax, diagnostics, hover, and editing work on virtual documents;
      workspace-wide disk indexing and `FLOAD` resolution require local

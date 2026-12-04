@@ -1,5 +1,5 @@
 import { CstNode, LineIndex, parse } from "@mdl-tools/syntax";
-import { MdlRuntimeRunner } from "./runner";
+import { MdlRuntimeRunner, RunningSession } from "./runner";
 import {
   ExecutionMode,
   RuntimeConfig,
@@ -9,6 +9,7 @@ import {
 } from "./types";
 
 export const DEFAULT_TEST_TIMEOUT_MS = 30_000;
+export const MAX_STATIC_DISCOVERED_TESTS = 500;
 
 function nonTrivia(node: CstNode): CstNode[] {
   return node.children.filter((c) => c.kind !== "Comment" && c.kind !== "LangLine");
@@ -33,6 +34,7 @@ export function discoverTestsStatic(source: string, filePath: string): TestCaseI
   const results: TestCaseInfo[] = [];
 
   for (const top of nonTrivia(doc)) {
+    if (results.length >= MAX_STATIC_DISCOVERED_TESTS) break;
     if (top.kind !== "Form") continue;
     const elems = nonTrivia(top);
     if (elems.length < 2) continue;
@@ -107,6 +109,7 @@ export interface RunTestsRequest {
   runtime?: RuntimeConfig;
   env?: Record<string, string>;
   timeoutMs?: number;
+  onSession?: (session: RunningSession) => void;
 }
 
 export async function runMdlTests(
@@ -121,6 +124,7 @@ export async function runMdlTests(
     env: req.env,
     timeoutMs: req.timeoutMs ?? DEFAULT_TEST_TIMEOUT_MS,
   });
+  req.onSession?.(session);
   session.endStdin();
   const outcome = await session.done;
   const cases = parseTestMarkers(outcome.stdout);
