@@ -234,3 +234,12 @@ jobs:
             "dist/mdl-tools-language-server-${VER}.tgz" \
             "dist/SHA256SUMS" \
             "dist/PROVENANCE.json"
+          POST_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" --jq '.object.sha')
+          POST_TYPE=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" --jq '.object.type')
+          if [ "${POST_TYPE}" = "tag" ]; then
+            POST_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${POST_SHA}" --jq '.object.sha')
+          fi
+          if [ "${POST_SHA}" != "${PROV_SHA}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} moved during release creation (${POST_SHA} != ${PROV_SHA})" >&2
+            exit 1
+          fi

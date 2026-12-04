@@ -36,9 +36,14 @@ MDL itself has read-time evaluation (`%`, `%%`), mutable read tables
    - Static `FLOAD` targets block `..` traversal, absolute paths, network URIs
      (`external-blocked`), and symlinks/junctions. Unmapped ITS historical paths
      require explicit `pathMappings` in `mdl.project.json`.
-   - Residual platform limitation: on Windows, `O_NOFOLLOW` is not supported by
-     Node's `fs.openSync`; symlink/junction protection relies on per-segment
-     `lstatSync` checks prior to opening.
+   - Residual platform limitation: Node.js's public `fs` API does not expose
+     POSIX `openat`/`O_DIRECTORY` for atomic directory-fd-anchored traversal, so
+     a concurrent same-millisecond ancestor-directory swap between segment
+     `lstatSync` checks and `openSync` cannot be prevented atomically at the OS
+     handle level (mitigated by post-read canonical re-verification). On Windows,
+     `O_NOFOLLOW` and `O_NONBLOCK` are not supported by `fs.openSync`;
+     symlink/junction protection relies on per-segment `lstatSync` checks prior
+     to opening.
 4. **No network access in shipped code**: Manual lookup opens the user's
    configured documentation URL (`mdl.manual.baseUrl`, validated as `http:` or
    `https:`) via VS Code's `vscode.env.openExternal`, using an offline bundled

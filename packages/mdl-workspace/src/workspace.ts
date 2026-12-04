@@ -608,14 +608,15 @@ export class WorkspaceIndex {
           }
           const cfgEff = this.effectiveConfigForRoot(root);
           const candidateAnalysis = analyzeDocument(readRes.text, cfgEff, this.registry);
-          if (totalSymbols + candidateAnalysis.symbols.length > HARD_MAX_INDEX_SYMBOLS) {
+          const liveGlobalSymbols = this.rootUsageStats(root.rootPath, full).symbols;
+          if (liveGlobalSymbols + candidateAnalysis.symbols.length > HARD_MAX_INDEX_SYMBOLS) {
             reasons.push(`Total symbol cap (${HARD_MAX_INDEX_SYMBOLS}) reached.`);
             break;
           }
           const doc = this.analyzeAndStore(full, root, readRes.text, false);
           indexedFiles += 1;
           totalBytes += doc.byteLength;
-          totalSymbols += doc.analysis.symbols.length;
+          totalSymbols = liveGlobalSymbols + doc.analysis.symbols.length;
         }
       }
     }
@@ -741,14 +742,15 @@ export class WorkspaceIndex {
           }
           const cfgEff = this.effectiveConfigForRoot(root);
           const candidateAnalysis = analyzeDocument(readRes.text, cfgEff, this.registry);
-          if (totalSymbols + candidateAnalysis.symbols.length > HARD_MAX_INDEX_SYMBOLS) {
+          const liveGlobalSymbols = this.rootUsageStats(root.rootPath, full).symbols;
+          if (liveGlobalSymbols + candidateAnalysis.symbols.length > HARD_MAX_INDEX_SYMBOLS) {
             reasons.push(`Total symbol cap (${HARD_MAX_INDEX_SYMBOLS}) reached.`);
             break;
           }
           const doc = this.analyzeAndStore(full, root, readRes.text, false);
           indexedFiles += 1;
           totalBytes += doc.byteLength;
-          totalSymbols += doc.analysis.symbols.length;
+          totalSymbols = liveGlobalSymbols + doc.analysis.symbols.length;
           entriesSinceYield += 8;
         }
       }
@@ -767,13 +769,60 @@ export class WorkspaceIndex {
     const { key, root, admittedPath } = this.resolveKey(filePath);
     // Standalone or symlink-blocked documents analyze supplied text without authorizing disk access
     const effectiveRoot = admittedPath ? root : undefined;
-    return this.analyzeAndStore(key, effectiveRoot, text, true, version).analysis;
+    const cfg = this.effectiveConfigForRoot(effectiveRoot);
+    const analysis = analyzeDocument(text, cfg, this.registry);
+    const existingSymbols = this.rootUsageStats(effectiveRoot?.rootPath ?? "", key).symbols;
+    if (existingSymbols + analysis.symbols.length > HARD_MAX_INDEX_SYMBOLS) {
+      const remaining = Math.max(0, HARD_MAX_INDEX_SYMBOLS - existingSymbols);
+      analysis.symbols.splice(remaining);
+      analysis.diagnostics.push({
+        code: "MDL-LIM-001",
+        message: `Global symbol cap (${HARD_MAX_INDEX_SYMBOLS}) reached; overlay symbol index truncated.`,
+        start: 0,
+        end: 0,
+        severity: "warning",
+        certainty: "proven",
+      });
+    }
+    return this.storeAnalyzedOverlay(key, effectiveRoot, text, analysis, version).analysis;
   }
 
   public updateOverlay(filePath: string, text: string, version: number): AnalysisResult {
-    const { key, root, admittedPath } = this.resolveKey(filePath);
-    const effectiveRoot = admittedPath ? root : undefined;
-    return this.analyzeAndStore(key, effectiveRoot, text, true, version).analysis;
+    return this.openOverlay(filePath, text, version);
+  }
+
+  private storeAnalyzedOverlay(
+    key: string,
+    root: RootEntry | undefined,
+    text: string,
+    analysis: AnalysisResult,
+    version?: number
+  ): IndexedDocument {
+    this.reanalyzedCount += 1;
+    const floadEdges: FloadEdge[] = root
+      ? analysis.documentIndex.floadCalls.map((call) =>
+          resolveFloadEdge(
+            key,
+            call,
+            root.rootPath,
+            root.projectConfig.sourceRoots,
+            root.projectConfig.pathMappings
+          )
+        )
+      : [];
+    const doc: IndexedDocument = {
+      filePath: key,
+      rootPath: root?.rootPath,
+      text: analysis.doc.tooLarge ? "" : text,
+      byteLength: analysis.doc.tooLarge ? 0 : Buffer.byteLength(text, "utf8"),
+      version,
+      isOverlay: true,
+      analysis,
+      floadEdges,
+    };
+    this.docs.set(key, doc);
+    this.updateReverseDeps(doc);
+    return doc;
   }
 
   public closeOverlay(filePath: string): void {

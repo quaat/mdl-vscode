@@ -95,6 +95,44 @@ const THRESHOLD_RANK: Record<FailThreshold, number> = {
   none: 99,
 };
 
+function hasSymlinkParent(target: string): boolean {
+  const resolved = path.resolve(target);
+  const parentDir = path.dirname(resolved);
+  try {
+    if (fs.lstatSync(resolved).isSymbolicLink() || fs.lstatSync(parentDir).isSymbolicLink()) {
+      return true;
+    }
+  } catch {
+    return true;
+  }
+  if (!path.isAbsolute(target)) {
+    const relParts = target.replace(/\\/g, "/").split("/");
+    let cur = process.cwd();
+    for (let i = 0; i < relParts.length - 1; i++) {
+      if (!relParts[i] || relParts[i] === ".") continue;
+      cur = path.resolve(cur, relParts[i]);
+      try {
+        if (fs.lstatSync(cur).isSymbolicLink()) return true;
+      } catch {
+        return true;
+      }
+    }
+  } else {
+    let cur = parentDir;
+    while (true) {
+      try {
+        if (fs.lstatSync(cur).isSymbolicLink()) return true;
+      } catch {
+        return true;
+      }
+      const next = path.dirname(cur);
+      if (next === cur) break;
+      cur = next;
+    }
+  }
+  return false;
+}
+
 function collectFiles(
   targets: string[],
   includeGlobs: string[],
@@ -135,59 +173,20 @@ function collectFiles(
       continue;
     }
     if (st.isFile()) {
-      const resolvedFile = path.resolve(target);
-      const parentDir = path.dirname(resolvedFile);
-      let parentBlocked = false;
-      try {
-        if (fs.lstatSync(parentDir).isSymbolicLink()) {
-          parentBlocked = true;
-        }
-      } catch {
-        parentBlocked = true;
-      }
-      if (!parentBlocked && !path.isAbsolute(target)) {
-        // Check every relative segment from process.cwd() (even with '..')
-        const relParts = target.replace(/\\/g, "/").split("/");
-        let cur = process.cwd();
-        for (let i = 0; i < relParts.length - 1; i++) {
-          if (!relParts[i] || relParts[i] === ".") continue;
-          cur = path.resolve(cur, relParts[i]);
-          try {
-            if (fs.lstatSync(cur).isSymbolicLink()) {
-              parentBlocked = true;
-              break;
-            }
-          } catch {
-            parentBlocked = true;
-            break;
-          }
-        }
-      } else if (!parentBlocked && path.isAbsolute(target)) {
-        let cur = parentDir;
-        while (true) {
-          try {
-            if (fs.lstatSync(cur).isSymbolicLink()) {
-              parentBlocked = true;
-              break;
-            }
-          } catch {
-            break;
-          }
-          const next = path.dirname(cur);
-          if (next === cur) break;
-          cur = next;
-        }
-      }
-      if (parentBlocked) {
+      if (hasSymlinkParent(target)) {
         skippedSymlinks += 1;
         continue;
       }
       if (matchesFilters(target, true)) {
-        files.add(resolvedFile);
+        files.add(path.resolve(target));
       }
       continue;
     }
     if (st.isDirectory()) {
+      if (hasSymlinkParent(target)) {
+        skippedSymlinks += 1;
+        continue;
+      }
       const canonicalDirRoot = canonicalizeRootPath(target);
       if (!canonicalDirRoot) {
         errors.push(`Directory could not be canonicalized: ${target}`);
@@ -490,6 +489,13 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
   };
 
   if (effectiveConfigPath) {
+    if (hasSymlinkParent(effectiveConfigPath)) {
+      return {
+        exitCode: 2,
+        stdout: "",
+        stderr: `Unsafe config path (symlink/junction blocked): '${effectiveConfigPath}'\n`,
+      };
+    }
     const cfgRead = readBoundedRegularFile(path.resolve(effectiveConfigPath), HARD_MAX_CONFIG_BYTES);
     if (!cfgRead.ok) {
       return {

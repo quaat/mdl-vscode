@@ -311,7 +311,7 @@ export function admitWorkspaceDiskFile(
     return { admitted: false, code: "excluded", reason: "Path excluded by project include/exclude rules." };
   }
 
-  const readRes = readBoundedRegularFile(pathCheck.canonicalPath, maxFileSize);
+  const readRes = readBoundedRegularFileWithinRoot(canonicalRoot, pathCheck.relPath, maxFileSize);
   if (!readRes.ok) {
     return { admitted: false, code: readRes.code, reason: readRes.reason };
   }
@@ -355,7 +355,7 @@ export function readProjectConfigFile(
     };
   }
 
-  const readRes = readBoundedRegularFile(check.canonicalPath, HARD_MAX_CONFIG_BYTES);
+  const readRes = readBoundedRegularFileWithinRoot(canonicalRoot, "mdl.project.json", HARD_MAX_CONFIG_BYTES);
   if (!readRes.ok) {
     return {
       exists: true,
