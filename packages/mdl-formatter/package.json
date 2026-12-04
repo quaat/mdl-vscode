@@ -6,7 +6,11 @@
   "description": "Conservative, non-evaluating formatter and mdl-fmt CLI for historical MDL and MDL-Racket",
   "main": "out/src/index.js",
   "types": "out/src/index.d.ts",
+  "bin": {
+    "mdl-fmt": "./dist/cli.js"
+  },
   "files": [
+    "dist/",
     "out/src/",
     "LICENSE",
     "README.md"
@@ -14,8 +18,11 @@
   "dependencies": {
     "@mdl-tools/syntax": "0.3.1"
   },
+  "devDependencies": {
+    "@mdl-tools/workspace": "0.3.1"
+  },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node build.mjs",
     "test": "mocha out/test/*.test.js"
   }
 }
