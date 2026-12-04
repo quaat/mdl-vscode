@@ -1,9 +1,9 @@
 # Milestone M5 Evidence Report (`0.5.0` — Integrated MDL-Racket Developer Experience)
 
-- **Gate Result**: `PASS` (all local gates green; pending PR #3 hosted CI confirmation; PR merges and release tags/publication require explicit maintainer approval)
+- **Gate Result**: `PASS` (all local and hosted CI checks green; PR merges and release tags/publication require explicit maintainer approval)
 - **Branch**: `m5-runtime-integration`
 - **Base Branch**: `m4-conservative-formatter` (`1ce8fef`)
-- **Code-Bearing Commit**: `59655ab`
+- **Code-Bearing Commit**: `564353f` (implementation `59655ab` + Windows CI test fix `564353f`)
 - **Target Version**: `0.5.0`
 
 ## Upstream Provenance (`sources.lock.json`)
@@ -37,6 +37,13 @@ efaee5882e3680bed329dde31ac01c9df1540acb33ca4758abf5a1c44790b55e  mdl-language-0
 51a3600bb293da4e8fefb4cd8a8c26a7636ddd2465f7c23d58b9ca902f9fa0f6  mdl-tools-language-server-0.5.0.tgz
 44bfd80768c52e631863488bd0ed34a97e0e411c0b38033d2b3b32a65b9e36d6  mdl-tools-formatter-0.5.0.tgz
 ```
+
+## Hosted CI Verification (PR #3)
+
+- **PR #3**: <https://github.com/quaat/mdl-vscode/pull/3> (`m5-runtime-integration` -> `m4-conservative-formatter`, code-bearing commit `564353f`)
+- **CI (Ubuntu 24.04 Node 20/22 + Packaged VSIX Runtime & Restricted Mode, Windows Server 2022 Node 22, macOS 15 Node 22)**: `PASS` — <https://github.com/quaat/mdl-vscode/actions/runs/47359256637>
+- **Differential Conformance (Racket `8.10-bc`, `MDL_CI_STRICT=1`, `MDL_FORMATTER_REQUIRE_RACKET=1`, 108 corpus + 312 manual blocks)**: `PASS` — <https://github.com/quaat/mdl-vscode/actions/runs/47359256492>
+- **MDL Lint Example**: `PASS` — <https://github.com/quaat/mdl-vscode/actions/runs/47359256605>
 
 ## Sub-Reports & Guides
 
