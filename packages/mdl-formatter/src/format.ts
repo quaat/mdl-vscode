@@ -127,6 +127,10 @@ function isReadEvalLayoutSafe(
   const subStack: CstNode[] = [inner];
   while (subStack.length > 0) {
     const cur = subStack.pop()!;
+    if (cur.kind === "ReadMacro") {
+      // Nested ReadMacro is checked independently by checkAbstention's main walk (prevents O(N^2) rescanning)
+      continue;
+    }
     if (cur.kind === "Typed" || cur.kind === "Segment") {
       return false;
     } else if (cur.kind === "Form") {
