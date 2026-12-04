@@ -13,7 +13,7 @@ import {
 const REPO_ROOT = path.resolve(__dirname, "..", "..", "..", "..");
 
 describe("@mdl-tools/workspace (M3B)", () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-ws-test-"));
+  const tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mdl-ws-test-")));
 
   after(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true });

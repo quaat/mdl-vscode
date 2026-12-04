@@ -97,10 +97,16 @@ class LspTestClient {
       this.proc.once("exit", (code) => resolve(code));
     });
   }
+
+  public dispose(): void {
+    if (!this.proc.killed) {
+      this.proc.kill();
+    }
+  }
 }
 
 describe("@mdl-tools/language-server stdio LSP protocol (M3A / M3C / M3D)", () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-lsp-test-"));
+  const tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mdl-lsp-test-")));
   const serverPath = path.resolve(__dirname, "..", "..", "dist", "server.js");
 
   after(() => {
@@ -116,6 +122,7 @@ describe("@mdl-tools/language-server stdio LSP protocol (M3A / M3C / M3D)", () =
     fs.writeFileSync(mainFile, mainContent, "utf8");
 
     const client = new LspTestClient(serverPath);
+    try {
     const rootUri = URI.file(tmpDir).toString();
     const init = await client.request<{ capabilities: Record<string, unknown> }>("initialize", {
       processId: process.pid,
@@ -263,5 +270,8 @@ describe("@mdl-tools/language-server stdio LSP protocol (M3A / M3C / M3D)", () =
     client.notify("exit", null);
     const exitCode = await client.waitForExit();
     assert.strictEqual(exitCode, 0);
+    } finally {
+      client.dispose();
+    }
   });
 });
