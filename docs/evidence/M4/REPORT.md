@@ -1,6 +1,6 @@
 # Milestone M4 Evidence Report (`0.4.0` — Conservative MDL Formatter)
 
-- **Gate Result**: `PASS` (pending PR #2 hosted CI confirmation on final commit; release tag/publication require explicit maintainer approval)
+- **Gate Result**: `PASS` (all local and hosted CI checks green; PR merge, release tag, and Marketplace/npm publication require explicit maintainer approval)
 - **Branch**: `m4-conservative-formatter`
 - **Base Commit (M3.1)**: `7ca4ceb` (PR #1, merged cleanly into `m4-conservative-formatter`)
 - **Code-Bearing Commit**: `ee378cc`
@@ -54,8 +54,10 @@
 
 ## Hosted CI Verification (PR #2)
 
-- **PR #2**: <https://github.com/quaat/mdl-vscode/pull/2> (`m4-conservative-formatter` -> `m3.1-production-stabilization`)
-- *(Pending final push of Part A consolidation commits)*
+- **PR #2**: <https://github.com/quaat/mdl-vscode/pull/2> (`m4-conservative-formatter` -> `m3.1-production-stabilization`, code-bearing commit `ee378cc`, evidence commit `4d000ad`)
+- **CI (Ubuntu 24.04 Node 20/22 + Packaged VSIX Runtime & Restricted Mode, Windows Server 2022 Node 22, macOS 15 Node 22)**: `PASS` — <https://github.com/quaat/mdl-vscode/actions/runs/47318839140>
+- **Differential Conformance (Racket `8.10-bc`, `MDL_CI_STRICT=1`, `MDL_FORMATTER_REQUIRE_RACKET=1`, 108 corpus files + 312 manual blocks)**: `PASS` — <https://github.com/quaat/mdl-vscode/actions/runs/47318838951>
+- **MDL Lint Example**: `PASS` — <https://github.com/quaat/mdl-vscode/actions/runs/47318839454>
 
 ## Sub-Reports
 
