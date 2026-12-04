@@ -1,0 +1,44 @@
+# M3.1 Production Stabilization Report (`0.3.1`)
+
+- **Status**: `PASS` (pending hosted PR CI confirmation below)
+- **Baseline commit**: `a3e2d23f1d4642f5e88cfc650b81c9ec60e89b60` (`main`)
+- **Branch**: `m3.1-production-stabilization`
+- **Target version**: `0.3.1`
+- **Upstream pinned corpora** (`sources.lock.json`):
+  - `mdl_docs`: `55bb606139c255e0d419bb3f9aa93572ef989677`
+  - `mdl_racket`: `f17e7b9a3458443a8cbfcb00e36e822cd0da6c41`
+  - `mdlzork`: `c685f4b7e6d44432a36bb076253c1557795958a1`
+  - `mdl_websrv`: `ab48b8c04e325d05a47439a81f377355b4e4c703`
+
+## Summary of Changes
+
+1. **Filesystem security & resource admission (`fsPolicy.ts`, `glob.ts`, `fload.ts`, `workspace.ts`, `cli.ts`)**:
+   - Unified filesystem admission policy enforcing canonical containment within authorized roots, per-segment `fs.lstatSync` symlink/junction checks *before* `realpathSync`, `O_NOFOLLOW | O_NONBLOCK` + `fstatSync`, pre-allocation size checks, bounded chunked reads, fatal UTF-8 decoding, and post-read canonical containment re-verification.
+   - Linear-time DP non-backtracking glob matcher (`glob.ts`) shared across `@mdl-tools/workspace` and `@mdl-tools/lint`.
+   - Consistent lifecycle resource caps (`maxFiles`, `maxTotalBytes`, `HARD_MAX_INDEX_SYMBOLS`, `HARD_MAX_CONFIG_BYTES`, `HARD_MAX_DIR_ENTRIES`), rescan stale-entry pruning, monotonic `scanGeneration` cancellation for `indexRootAsync`, reverse `FLOAD` dependency tracking, and modern `FLOAD` paths with spaces.
+2. **Shared configuration & CLI/LSP parity**:
+   - Added `MDL-WSP-001/002/003` to `KNOWN_RULE_IDS` and `validatePartialConfig` in `@mdl-tools/analysis`.
+   - Contributed `packages/vscode-mdl/schemas/mdl.project.schema.json`.
+   - Added explicit-only `middleware.workspace.configuration` in `extension.ts` + per-root config pulls & `MDL-WSP-003` diagnostics in `server.ts`.
+   - Added `mdl.project.json` auto-discovery, `--no-project`, and unified admission/glob filtering to `mdl-lint`.
+3. **Semantic & navigation correctness**:
+   - Added `trailerStartOffset` on `AtomToken`, fixed `GDECL`/`MANIFEST` declarations (`isManifest`), enforced local vs global isolation in `findDefinitions`/`findReferences`, fixed mutable globals not being marked `readonly`, fixed mid-token/trailer/case-sensitive completions and ambiguous hover signatures, added `mdl.inspectCandidates` LSP command, and made `DocumentSymbol` iterative & bounded.
+4. **Performance, VS Code & release pipeline**:
+   - Debounced LSP `didChangeContent` with on-demand flush, coalesced `onDidChangeWatchedFiles`, `onShutdown` cleanup, `virtualWorkspaces: "limited"`, watcher disposal, OutputChannel + startup error notification.
+   - Added `.github/workflows/release.yml`, `scripts/lint-codebase.mjs`, `scripts/verify-release-version.mjs`, `scripts/verify-package-contents.mjs`, `scripts/test-release-guards.mjs`, and `docs/INSTALL.md`.
+
+## Verification Gates
+
+| Gate | Command | Result | Notes |
+| --- | --- | --- | --- |
+| Clean build | `npm run build` | `PASS` | All 7 packages + TextMate grammar |
+| Codebase lint & typecheck | `npm run lint:codebase` | `PASS` | `v0.3.1`, 7 packages `tsc --noEmit`, zero forbidden APIs or raw `any` |
+| Strict unit/corpus/grammar tests | `MDL_CI_STRICT=1 npm test` | `PASS` | 70 workspace unit tests + grammar freshness + 108/108 corpus balanced |
+| Differential conformance | `MDL_CI_STRICT=1 npm run test:differential` | `PASS` | `0 MISMATCH` (108 corpus + 312 reader-valid manual blocks; Racket `v9.3 [cs]`) |
+| Historical corpus false positives | `MDL_CI_STRICT=1 node scripts/measure-false-positives.mjs` | `PASS` | 108 valid corpus files: `totalErrors=0`, `totalWarnings=6` (`MDL-DYN-002`) |
+| VS Code integration (`1.90.2` + `1.96.4` + Restricted Mode) | `npm run test:integration` | `PASS` | `7/7 passing` on both `1.90.2` and `1.96.4` + Restricted Mode `isTrusted=false` |
+| Benchmarks (8 workloads) | `node --expose-gc scripts/bench-m3.1.mjs` | `PASS` | See [PERFORMANCE.md](PERFORMANCE.md) |
+| Release guards & package allowlists | `node scripts/test-release-guards.mjs && node scripts/verify-package-contents.mjs` | `PASS` | VSIX (13 entries), lint tgz (4), lsp tgz (4) |
+| Artifact smoke tests | `smoke-vsix.mjs`, `smoke-lint-pkg.mjs`, `smoke-lsp-pkg.mjs` | `PASS` | All 3 `0.3.1` artifacts verified in isolated dirs |
+| Dependency audit | `npm audit --omit=dev` | `PASS` | `0 vulnerabilities` |
+| Independent adversarial review | `codex exec --sandbox read-only` (`gpt-6.2-sol`) | `PASS` (all code/security Highs resolved) | See [INDEPENDENT-REVIEW.md](INDEPENDENT-REVIEW.md) |

@@ -45,4 +45,10 @@ Unresolved atom names are **never** reported as errors due to dynamic binding.
 | `MDL-DYN-002` | `warning` / `info` | `likely` / `proven` | Dynamic `READ-TABLE` / `PARSE-TABLE` customization or `LINK` aliasing |
 | `MDL-WSP-001` | `info` | `proven` | Workspace index is partial (file, byte, or symbol limit reached) |
 | `MDL-WSP-002` | `info` / `warning` | `proven` | Static `FLOAD` target is `missing`, `historical-unmapped` (`info`), or `external-blocked` (`warning`) |
+| `MDL-WSP-003` | `warning` | `proven` | Invalid `mdl.project.json` configuration (using fallback defaults) |
 | `MDL-STY-001` | `off` (opt-in `info`) | `proven` | `DEFINE` function without an explicit `#DECL` declaration |
+
+## Workspace-Only Diagnostics vs CLI (`mdl-lint`)
+
+- `MDL-WSP-001` and `MDL-WSP-002` are emitted by `@mdl-tools/workspace` and `mdl-language-server` during workspace indexing and cross-file `FLOAD` dependency resolution.
+- `mdl-lint` executes single-file/directory static analysis via `@mdl-tools/analysis` and reports `MDL-SYN-*`, `MDL-LIM-001`, `MDL-SEM-*`, `MDL-CMP-*`, `MDL-DYN-*`, and `MDL-STY-001`. When `mdl-lint` encounters an invalid `mdl.project.json` (the CLI equivalent of `MDL-WSP-003`), it fails closed with exit code `2` and an actionable error message on `stderr`.
