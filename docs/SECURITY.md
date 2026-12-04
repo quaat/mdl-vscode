@@ -11,11 +11,13 @@ MDL itself has read-time evaluation (`%`, `%%`), mutable read tables
 ## Security Guarantees
 
 1. **Zero evaluation**: `packages/mdl-syntax`, `packages/mdl-registry`,
-   `packages/mdl-analysis`, `packages/mdl-workspace`, `packages/mdl-lint`,
-   `packages/mdl-language-server`, and `packages/vscode-mdl` never evaluate MDL
-   source code during highlighting, parsing, indexing, `FLOAD` resolution,
-   folding, commenting, indentation, or manual lookup. `%`, `%%`, `READ-TABLE`,
-   `PARSE-TABLE`, `DEFMAC`, and `EXPAND` are treated strictly as static syntax.
+   `packages/mdl-analysis`, `packages/mdl-workspace`, `packages/mdl-formatter`,
+   `packages/mdl-lint`, `packages/mdl-language-server`, and `packages/vscode-mdl`
+   never evaluate MDL source code during highlighting, parsing, indexing,
+   formatting, `FLOAD` resolution, folding, commenting, indentation, or manual
+   lookup. `%`, `%%`, `READ-TABLE`, `PARSE-TABLE`, `DEFMAC`, and `EXPAND` are
+   treated strictly as static syntax (and `mdl-formatter` abstains on
+   reader-table customization or layout-sensitive read-time evaluation).
 2. **No dangerous Node/host APIs or workspace-configured execution**: First-party
    source trees (`packages/*/src/`) never import or use `child_process`, `vm`,
    `eval`, `new Function`, `worker_threads`, or network modules (`http`, `https`,
