@@ -1,8 +1,12 @@
 # M3.1 Production Stabilization Report (`0.3.1`)
 
-- **Status**: `PASS` (pending hosted PR CI confirmation below)
+- **Status**: `PASS`
 - **Baseline commit**: `a3e2d23f1d4642f5e88cfc650b81c9ec60e89b60` (`main`)
-- **Branch**: `m3.1-production-stabilization`
+- **Branch / PR**: `m3.1-production-stabilization` ([PR #1](https://github.com/quaat/mdl-vscode/pull/1))
+- **Hosted CI (`8a83964`)**:
+  - **CI** (`ubuntu-24.04` Node 20/22, `windows-2022` Node 22, `macos-15` Node 22): `PASS` — https://github.com/quaat/mdl-vscode/actions/runs/47300766719
+  - **Differential Conformance**: `PASS` — https://github.com/quaat/mdl-vscode/actions/runs/47300766735
+  - **MDL Lint Example**: `PASS` — https://github.com/quaat/mdl-vscode/actions/runs/47300766721
 - **Target version**: `0.3.1`
 - **Upstream pinned corpora** (`sources.lock.json`):
   - `mdl_docs`: `55bb606139c255e0d419bb3f9aa93572ef989677`
