@@ -1,0 +1,211 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-tag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout tagged revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install pinned dependencies
+        run: npm ci
+
+      - name: Verify strict semver tag and synchronized versions
+        run: node scripts/verify-release-version.mjs --tag "${GITHUB_REF_NAME}"
+
+      - name: Run codebase lint and typecheck
+        run: npm run lint:codebase
+
+      - name: Run release guard tests
+        run: node scripts/test-release-guards.mjs
+
+  test-matrix:
+    needs: validate-tag
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            node: 22
+          - os: ubuntu-24.04
+            node: 20
+          - os: windows-2022
+            node: 22
+          - os: macos-15
+            node: 22
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      MDL_CI_STRICT: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch pinned corpora
+        run: npm run fetch-corpora
+
+      - name: Clean build
+        run: npm run build
+
+      - name: Run unit, grammar, and corpus tests
+        run: npm test
+
+      - name: Run strict corpus false-positive gate
+        run: node scripts/measure-false-positives.mjs
+
+      - name: Run VS Code integration tests (Linux, 1.90.2 + 1.96.4)
+        if: runner.os == 'Linux' && matrix.node == 22
+        run: |
+          xvfb-run -a npm run test:integration
+          xvfb-run -a env VSCODE_TEST_VERSION=1.96.4 npm run test:integration
+
+      - name: Run VS Code integration tests (Linux, Node 20)
+        if: runner.os == 'Linux' && matrix.node == 20
+        run: xvfb-run -a npm run test:integration
+
+      - name: Run VS Code integration tests (Windows/macOS)
+        if: runner.os != 'Linux'
+        run: npm run test:integration
+
+  differential:
+    needs: validate-tag
+    runs-on: ubuntu-24.04
+    container:
+      image: racket/racket:8.10-bc@sha256:8c527e0cca4650a6bdd73f3f73fe203ede6317c82f3f3f33bc861cec981e8b2d
+    timeout-minutes: 15
+    env:
+      MDL_CI_STRICT: "1"
+
+    steps:
+      - name: Install Git and CA certificates
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates
+
+      - name: Trust container workspace
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch pinned corpora
+        run: npm run fetch-corpora
+
+      - name: Build
+        run: npm run build
+
+      - name: Run differential conformance
+        run: npm run test:differential
+
+  package-and-verify:
+    needs: [test-matrix, differential]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and package artifacts
+        run: |
+          npm run build
+          npm run package
+          node scripts/smoke-lint-pkg.mjs
+          node scripts/smoke-lsp-pkg.mjs
+
+      - name: Verify package contents allowlists
+        run: node scripts/verify-package-contents.mjs
+
+      - name: Generate SHA256SUMS and provenance
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          cd dist
+          sha256sum "mdl-language-${VER}.vsix" "mdl-tools-lint-${VER}.tgz" "mdl-tools-language-server-${VER}.tgz" > SHA256SUMS
+          cd ..
+          node -e '
+            const fs = require("node:fs");
+            const lock = JSON.parse(fs.readFileSync("sources.lock.json", "utf8"));
+            fs.writeFileSync("dist/PROVENANCE.json", JSON.stringify({
+              tag: process.env.GITHUB_REF_NAME,
+              commit: process.env.GITHUB_SHA,
+              node: process.version,
+              sourcesLock: lock,
+              generatedAt: new Date().toISOString()
+            }, null, 2) + "\n");
+          '
+
+      - name: Upload versioned release artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mdl-release-${{ github.ref_name }}
+          path: dist/*
+          retention-days: 30
+
+  publish-release:
+    needs: package-and-verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified release artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: mdl-release-${{ github.ref_name }}
+          path: dist
+
+      - name: Refuse to overwrite existing release and create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo "Release ${GITHUB_REF_NAME} already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          gh release create "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "MDL Language Support ${GITHUB_REF_NAME}" \
+            --generate-notes \
+            dist/*
