@@ -14,6 +14,7 @@
   ],
   "devDependencies": {
     "@mdl-tools/analysis": "0.3.1",
+    "@mdl-tools/formatter": "0.3.1",
     "@mdl-tools/registry": "0.3.1",
     "@mdl-tools/syntax": "0.3.1",
     "@mdl-tools/workspace": "0.3.1",

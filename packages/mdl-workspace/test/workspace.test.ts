@@ -27,8 +27,16 @@ describe("@mdl-tools/workspace (M3B)", () => {
       profile: "mdl-racket",
       pathMappings: { "PRIM NBIN": "src/prim.mud" },
       rules: { "MDL-SEM-004": "info" },
+      format: { indentSize: 4, useTabs: true },
     });
     assert.strictEqual(ok.valid, true);
+    assert.deepStrictEqual(ok.config.format, { indentSize: 4, useTabs: true });
+
+    const badFormat = validateProjectConfig({
+      schemaVersion: 1,
+      format: { indentSize: 99, extra: true },
+    });
+    assert.strictEqual(badFormat.valid, false);
 
     const bad = validateProjectConfig({
       schemaVersion: 2,

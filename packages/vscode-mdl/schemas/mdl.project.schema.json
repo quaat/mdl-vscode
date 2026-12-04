@@ -107,6 +107,25 @@
         }
       },
       "description": "Resource budget limits (hard security limits always apply)."
+    },
+    "format": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "indentSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "default": 2,
+          "description": "Spaces per indentation level for mdl-fmt and editor formatting."
+        },
+        "useTabs": {
+          "type": "boolean",
+          "default": false,
+          "description": "Indent using tabs instead of spaces."
+        }
+      },
+      "description": "Conservative formatter options."
     }
   },
   "definitions": {

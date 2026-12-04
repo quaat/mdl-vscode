@@ -278,6 +278,44 @@ describe("@mdl-tools/language-server stdio LSP protocol (M3A / M3C / M3D)", () =
     assert.ok((v4Diag.params as { diagnostics: Array<{ code: string }> }).diagnostics.some((d) => d.code === "MDL-LIM-001"));
 
     // Clean shutdown + exit
+    // Formatting and range formatting (M4)
+    const fmtUri = URI.file(path.join(tmpDir, "fmt.mdl")).toString();
+    client.notify("textDocument/didOpen", {
+      textDocument: {
+        uri: fmtUri,
+        languageId: "mdl",
+        version: 1,
+        text: "<DEFINE F (X)\r\n<COND (<0? .X>\r\n1)\r\n(T\r\n2)>>\r\n",
+      },
+    });
+    const fmtEdits = (await client.request("textDocument/formatting", {
+      textDocument: { uri: fmtUri },
+      options: { tabSize: 2, insertSpaces: true },
+    })) as Array<{ range: { start: { line: number; character: number }; end: { line: number; character: number } }; newText: string }>;
+    assert.ok(Array.isArray(fmtEdits) && fmtEdits.length > 0);
+    assert.strictEqual(fmtEdits.find((e) => e.range.start.line === 1)?.newText, "  ");
+    assert.strictEqual(fmtEdits.find((e) => e.range.start.line === 2)?.newText, "         ");
+
+    // Range formatting respects tab options when mdl.format.* is not overriding
+    const rangeEdits = (await client.request("textDocument/rangeFormatting", {
+      textDocument: { uri: fmtUri },
+      range: { start: { line: 4, character: 0 }, end: { line: 4, character: 4 } },
+      options: { tabSize: 2, insertSpaces: false },
+    })) as Array<{ range: { start: { line: number; character: number }; end: { line: number; character: number } }; newText: string }>;
+    assert.ok(Array.isArray(rangeEdits) && rangeEdits.length === 1);
+    assert.strictEqual(rangeEdits[0].range.start.line, 4);
+
+    // Formatting abstains cleanly (returns []) on syntax errors
+    const badFmtUri = URI.file(path.join(tmpDir, "badfmt.mdl")).toString();
+    client.notify("textDocument/didOpen", {
+      textDocument: { uri: badFmtUri, languageId: "mdl", version: 1, text: "<DEFINE BROKEN (X)\n" },
+    });
+    const badEdits = (await client.request("textDocument/formatting", {
+      textDocument: { uri: badFmtUri },
+      options: { tabSize: 2, insertSpaces: true },
+    })) as unknown[];
+    assert.deepStrictEqual(badEdits, []);
+
     await client.request("shutdown", null);
     client.notify("exit", null);
     const exitCode = await client.waitForExit();

@@ -163,6 +163,18 @@
             "MDL-STY-001": "off"
           },
           "description": "Per-rule style diagnostic severity overrides."
+        },
+        "mdl.format.indentSize": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "default": 2,
+          "description": "Spaces per indentation level for conservative MDL formatting."
+        },
+        "mdl.format.useTabs": {
+          "type": "boolean",
+          "default": false,
+          "description": "Indent using tabs instead of spaces when formatting MDL."
         }
       }
     },
