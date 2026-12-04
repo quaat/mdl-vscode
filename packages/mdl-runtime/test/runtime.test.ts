@@ -239,7 +239,8 @@ describe("@mdl-tools/runtime (M5)", () => {
   });
 
   it("executes real MDL-Racket programs when racket and pinned mdl_racket are available", async function () {
-    const mdlRacketDir = path.resolve(__dirname, "../../../.cache/corpora/mdl_racket");
+    this.timeout(30_000);
+    const mdlRacketDir = path.resolve(__dirname, "../../../../.cache/corpora/mdl_racket");
     if (!fs.existsSync(mdlRacketDir)) {
       this.skip();
       return;

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "profile": "mdl-racket",
+  "sourceRoots": ["src"],
+  "entryPoints": ["src/main.mud"],
+  "execution": {
+    "entryPoint": "src/main.mud",
+    "workingDirectory": "."
+  }
+}

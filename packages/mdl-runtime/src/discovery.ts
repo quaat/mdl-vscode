@@ -126,7 +126,7 @@ export async function probeRuntime(
   }
   probeArgs.push(
     "-e",
-    "(require mdl/lang/main mdl/loader) (displayln 'mdl-ok)"
+    "(require (only-in mdl/lang/main) mdl/loader) (displayln 'mdl-ok)"
   );
 
   const mdlRes = await runBoundedProbeCommand(adapter, racketPath, probeArgs, env, timeoutMs);

@@ -49,6 +49,11 @@ export async function run(): Promise<void> {
   const cmds = await vscode.commands.getCommands(true);
   assert.ok(cmds.includes("mdl.openManual"));
   assert.ok(cmds.includes("mdl.toggleObjectComment"));
+  assert.ok(cmds.includes("mdl.checkRuntime"));
+  assert.ok(cmds.includes("mdl.runCurrentFile"));
+  assert.ok(cmds.includes("mdl.runProject"));
+  assert.ok(cmds.includes("mdl.stopExecution"));
+  assert.ok(cmds.includes("mdl.createProject"));
 
   const folder = vscode.workspace.workspaceFolders?.[0];
   assert.ok(folder, "Expected workspace folder");

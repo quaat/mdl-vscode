@@ -14,6 +14,7 @@ import { MdlFoldingRangeProvider } from "./folding";
 import { MdlOnTypeFormattingProvider } from "./indent";
 import { registerLangDetection } from "./langDetect";
 import { registerManualCommands } from "./manual";
+import { disposeRuntimeFeatures, registerRuntimeFeatures } from "./runtimeController";
 
 const MDL_SELECTOR: vscode.DocumentSelector = { language: "mdl" };
 
@@ -165,6 +166,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     },
   });
 
+  registerRuntimeFeatures(context);
+
   try {
     await client.start();
   } catch (err) {
@@ -174,6 +177,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 }
 
 export async function deactivate(): Promise<void> {
+  disposeRuntimeFeatures();
   if (client) {
     await client.stop();
     client = undefined;

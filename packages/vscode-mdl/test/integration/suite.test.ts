@@ -39,6 +39,11 @@ describe("MDL VS Code Extension Integration Suite", () => {
     assert.ok(cmds.includes("mdl.toggleObjectComment"));
     assert.ok(cmds.includes("mdl.openManual"));
     assert.ok(cmds.includes("mdl.lookUpInManual"));
+    assert.ok(cmds.includes("mdl.checkRuntime"));
+    assert.ok(cmds.includes("mdl.runCurrentFile"));
+    assert.ok(cmds.includes("mdl.runProject"));
+    assert.ok(cmds.includes("mdl.stopExecution"));
+    assert.ok(cmds.includes("mdl.createProject"));
   });
 
   it("provides folding ranges for containers, strings, and comments", async () => {

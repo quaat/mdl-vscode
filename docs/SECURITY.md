@@ -19,13 +19,17 @@ MDL itself has read-time evaluation (`%`, `%%`), mutable read tables
    treated strictly as static syntax (and `mdl-formatter` abstains on
    reader-table customization or layout-sensitive read-time evaluation).
 2. **No dangerous Node/host APIs or workspace-configured execution**: First-party
-   source trees (`packages/*/src/`) never import or use `child_process`, `vm`,
+   source trees in static packages (`mdl-syntax`, `mdl-registry`, `mdl-analysis`,
+   `mdl-workspace`, `mdl-formatter`, `mdl-lint`, `mdl-language-server`) and
+   non-runtime `vscode-mdl` modules never import or use `child_process`, `vm`,
    `eval`, `new Function`, `worker_threads`, or network modules (`http`, `https`,
-   `net`, `dgram`, `tls`, `dns`). The VS Code client (`packages/vscode-mdl`)
-   launches **only** its own bundled `dist/server.js` via
-   `vscode-languageclient` and never executes workspace-configured programs.
-   Automated security tests scan first-party sources and bundled
-   `dist/extension.js` + `dist/server.js`.
+   `net`, `dgram`, `tls`, `dns`). Only `@mdl-tools/runtime` (`packages/mdl-runtime/src/`)
+   is permitted to spawn user-authorized `racket` processes (`shell: false`),
+   and `shell: true` is forbidden across all packages (`scripts/lint-codebase.mjs`).
+   Execution and runtime probing require `vscode.workspace.isTrusted`, local
+   `file:` URIs, explicit user initiation, and user/machine-scoped executable
+   settings (`mdl.runtime.racketPath`, `mdl.runtime.mdlRacketPath`). Workspace
+   Trust is an authorization boundary, not an OS sandbox.
 3. **Unified filesystem admission & `FLOAD` containment (`fsPolicy.ts`)**:
    - All disk reads in `@mdl-tools/workspace` and `@mdl-tools/lint` pass through
      a unified admission policy: canonical containment within authorized

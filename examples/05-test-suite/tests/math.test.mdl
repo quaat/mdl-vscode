@@ -1,0 +1,24 @@
+#lang mdl
+
+<DEFINE TEST-ADD ()
+  <COND (<==? <+ 2 3> 5>
+         <PRINC "MDL-TEST-PASS TEST-ADD">
+         <CRLF>
+         T)
+        (T
+         <PRINC "MDL-TEST-FAIL TEST-ADD: expected 5">
+         <CRLF>
+         #FALSE ())>>
+
+<DEFINE TEST-MUL ()
+  <COND (<==? <* 6 7> 42>
+         <PRINC "MDL-TEST-PASS TEST-MUL">
+         <CRLF>
+         T)
+        (T
+         <PRINC "MDL-TEST-FAIL TEST-MUL: expected 42">
+         <CRLF>
+         #FALSE ())>>
+
+<TEST-ADD>
+<TEST-MUL>

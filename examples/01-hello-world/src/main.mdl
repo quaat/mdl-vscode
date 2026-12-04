@@ -1,0 +1,10 @@
+#lang mdl
+
+<DEFINE GREET (WHO)
+  #DECL ((WHO) STRING)
+  <PRINC "Hello, ">
+  <PRINC .WHO>
+  <PRINC "!">
+  <CRLF>>
+
+<GREET "MDL-Racket">

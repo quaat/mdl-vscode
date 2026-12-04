@@ -1,0 +1,10 @@
+#lang mdl
+
+<DEFINE FACT (N)
+  #DECL ((N) FIX)
+  <COND (<L? .N 2> 1)
+        (T <* .N <FACT <- .N 1>>>)>>
+
+<PRINC "5! = ">
+<PRIN1 <FACT 5>>
+<CRLF>

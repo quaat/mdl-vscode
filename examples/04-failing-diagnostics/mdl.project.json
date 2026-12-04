@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "profile": "mdl-racket",
+  "sourceRoots": ["src"],
+  "entryPoints": ["src/runtime_error.mdl"],
+  "execution": {
+    "entryPoint": "src/runtime_error.mdl",
+    "workingDirectory": "."
+  }
+}

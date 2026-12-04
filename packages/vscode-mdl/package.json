@@ -22,11 +22,16 @@
   ],
   "capabilities": {
     "untrustedWorkspaces": {
-      "supported": true
+      "supported": "limited",
+      "description": "Syntax, diagnostics, hover, navigation, and formatting work in Restricted Mode; running MDL programs, probing runtimes, and running MDL tests require a trusted workspace.",
+      "restrictedConfigurations": [
+        "mdl.runtime.racketPath",
+        "mdl.runtime.mdlRacketPath"
+      ]
     },
     "virtualWorkspaces": {
       "supported": "limited",
-      "description": "Single-file syntax, diagnostics, hover, and editing work in virtual workspaces; workspace-wide indexing and FLOAD resolution require local filesystem roots."
+      "description": "Single-file syntax, diagnostics, hover, and editing work in virtual workspaces; workspace-wide indexing, FLOAD resolution, and runtime execution require local filesystem roots."
     }
   },
   "scripts": {
@@ -37,7 +42,9 @@
   "dependencies": {
     "@mdl-tools/analysis": "0.5.0",
     "@mdl-tools/registry": "0.5.0",
+    "@mdl-tools/runtime": "0.5.0",
     "@mdl-tools/syntax": "0.5.0",
+    "@mdl-tools/workspace": "0.5.0",
     "vscode-languageclient": "9.0.1",
     "vscode-uri": "3.0.8"
   },
@@ -95,6 +102,58 @@
         "command": "mdl.lookUpInManual",
         "title": "Look Up Symbol in MDL Manual",
         "category": "MDL"
+      },
+      {
+        "command": "mdl.checkRuntime",
+        "title": "Check Runtime Installation",
+        "category": "MDL"
+      },
+      {
+        "command": "mdl.runCurrentFile",
+        "title": "Run Current File",
+        "category": "MDL",
+        "icon": "$(play)"
+      },
+      {
+        "command": "mdl.runProject",
+        "title": "Run Project",
+        "category": "MDL"
+      },
+      {
+        "command": "mdl.stopExecution",
+        "title": "Stop Execution",
+        "category": "MDL"
+      },
+      {
+        "command": "mdl.createProject",
+        "title": "Create Project",
+        "category": "MDL"
+      }
+    ],
+    "taskDefinitions": [
+      {
+        "type": "mdl",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "Workspace-relative MDL/MUD file to execute."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "lang-mdl",
+              "fload-loader"
+            ],
+            "description": "Execution mode (#lang mdl or historical FLOAD loader)."
+          },
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Program arguments."
+          }
+        }
       }
     ],
     "keybindings": [
@@ -106,6 +165,13 @@
       }
     ],
     "menus": {
+      "editor/title": [
+        {
+          "command": "mdl.runCurrentFile",
+          "when": "editorLangId == mdl",
+          "group": "navigation"
+        }
+      ],
       "editor/context": [
         {
           "command": "mdl.lookUpInManual",
@@ -175,6 +241,25 @@
           "type": "boolean",
           "default": false,
           "description": "Indent using tabs instead of spaces when formatting MDL."
+        },
+        "mdl.runtime.racketPath": {
+          "type": "string",
+          "scope": "machine",
+          "default": "racket",
+          "description": "Path or command name for the Racket executable (user/machine-scoped only)."
+        },
+        "mdl.runtime.mdlRacketPath": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Optional path to a local MDL-Racket checkout passed via -S (user/machine-scoped only)."
+        },
+        "mdl.runtime.testTimeoutMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 600000,
+          "default": 30000,
+          "description": "Timeout in milliseconds for non-interactive MDL test runs."
         }
       }
     },
