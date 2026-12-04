@@ -96,11 +96,19 @@ describe("MDL VS Code Extension Integration Suite", () => {
       content: "(A !\\( B)\n",
     });
     const editor = await vscode.window.showTextDocument(doc);
-    await new Promise((r) => setTimeout(r, 300));
-    editor.selection = new vscode.Selection(0, 0, 0, 0);
-    await vscode.commands.executeCommand("editor.action.jumpToBracket");
+    for (let i = 0; i < 50; i++) {
+      editor.selection = new vscode.Selection(0, 0, 0, 0);
+      await vscode.commands.executeCommand("editor.action.jumpToBracket");
+      if (editor.selection.active.character !== 0) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
     assert.strictEqual(editor.selection.active.line, 0);
     assert.strictEqual(editor.selection.active.character, 8);
+
+    // Also verify jumping back from the closing ')' skips '!\('
+    await vscode.commands.executeCommand("editor.action.jumpToBracket");
+    assert.strictEqual(editor.selection.active.line, 0);
+    assert.strictEqual(editor.selection.active.character, 0);
   });
 
   it("formats on-type indentation and preserves multi-line string contents", async () => {
