@@ -1,9 +1,11 @@
 import {
   CstNode,
+  DEFAULT_MAX_FILE_SIZE,
   DocumentNode,
   LineIndex,
   parse,
   Token,
+  toRacketAst,
 } from "@mdl-tools/syntax";
 import {
   DEFAULT_FORMATTER_CONFIG,
@@ -38,6 +40,18 @@ const BODY_FORMS = new Set([
   "UNWIND",
 ]);
 const READER_CUSTOMIZATION_ATOMS = new Set(["READ-TABLE", "PARSE-TABLE"]);
+const SAFE_READ_EVAL_HEADS = new Set([
+  "+", "-", "*", "/", "MOD", "GVAL", "LVAL", "SET", "SETG", "COND",
+  "AND", "OR", "NOT", "==?", "=?", "NTH", "REST", "LENGTH", "LIST",
+  "VECTOR", "UVECTOR", "FORM", "STRING", "CHTYPE", "TYPE", "DEFINE",
+  "DEFMAC", "MANIFEST", "CONSTANT", "GDECL", "DECL", "VERSION",
+  "PUTPROP", "PUT", "GET", "GETPROP", "OR?", "AND?", "L?", "G?",
+  "0?", "1?", "BITS", "LSH", "ANDB", "ORB", "XORB", "ASCII", "PARSE-NUMBER",
+]);
+const UNSAFE_READ_EVAL_ATOMS = new Set([
+  "READ", "READCHR", "NEXTCHR", "TYI", "READSTRING", "READB",
+  "PARSE", "LPARSE", "LOAD", "FLOAD", "OPEN", "SOPEN", "INCHAN",
+]);
 
 function isContainerNode(node: CstNode): boolean {
   return (
@@ -50,11 +64,89 @@ function isContainerNode(node: CstNode): boolean {
   );
 }
 
-function nonTriviaChildren(node: CstNode): CstNode[] {
-  return node.children.filter((c) => c.kind !== "Comment" && c.kind !== "LangLine");
+function nonTriviaChildren(
+  node: CstNode,
+  cache?: WeakMap<CstNode, CstNode[]>
+): CstNode[] {
+  if (cache) {
+    const hit = cache.get(node);
+    if (hit) return hit;
+  }
+  const filtered = node.children.filter((c) => c.kind !== "Comment" && c.kind !== "LangLine");
+  if (cache) cache.set(node, filtered);
+  return filtered;
 }
 
-function checkAbstention(doc: DocumentNode): { code: string; reason: string } | undefined {
+function bindingListCustomizesReader(
+  listNode: CstNode,
+  cache: WeakMap<CstNode, CstNode[]>
+): string | undefined {
+  for (const item of nonTriviaChildren(listNode, cache)) {
+    if (item.kind === "Atom" && item.token?.kind === "atom") {
+      if (READER_CUSTOMIZATION_ATOMS.has(item.token.pname)) {
+        return item.token.pname;
+      }
+    } else if (item.kind === "List") {
+      const first = nonTriviaChildren(item, cache)[0];
+      if (
+        first?.kind === "Atom" &&
+        first.token?.kind === "atom" &&
+        READER_CUSTOMIZATION_ATOMS.has(first.token.pname)
+      ) {
+        return first.token.pname;
+      }
+    }
+  }
+  return undefined;
+}
+
+function isReadEvalLayoutSafe(
+  readMacroNode: CstNode,
+  cache: WeakMap<CstNode, CstNode[]>
+): boolean {
+  const inner = nonTriviaChildren(readMacroNode, cache)[0];
+  if (!inner) return false;
+  if (
+    inner.kind === "Atom" ||
+    inner.kind === "LVal" ||
+    inner.kind === "GVal" ||
+    inner.kind === "Quote" ||
+    inner.kind === "Number" ||
+    inner.kind === "String" ||
+    inner.kind === "Character" ||
+    inner.kind === "Typed"
+  ) {
+    return true;
+  }
+  if (inner.kind !== "Form") return false;
+  const elems = nonTriviaChildren(inner, cache);
+  if (elems.length === 0) return true; // %<> evaluates to #FALSE ()
+  const head = elems[0];
+  if (head?.kind !== "Atom" || head.token?.kind !== "atom") return false;
+  const hName = head.token.pname;
+  if (!SAFE_READ_EVAL_HEADS.has(hName)) return false;
+
+  const subStack: CstNode[] = [inner];
+  while (subStack.length > 0) {
+    const cur = subStack.pop()!;
+    if (cur.kind === "Atom" && cur.token?.kind === "atom") {
+      if (UNSAFE_READ_EVAL_ATOMS.has(cur.token.pname)) {
+        return false;
+      }
+    }
+    for (let i = cur.children.length - 1; i >= 0; i--) {
+      subStack.push(cur.children[i]);
+    }
+  }
+  return true;
+}
+
+function checkAbstention(
+  doc: DocumentNode,
+  cfg: FormatterConfig,
+  text: string,
+  cache: WeakMap<CstNode, CstNode[]>
+): { code: string; reason: string } | undefined {
   if (doc.tooLarge) {
     return {
       code: "MDL-FMT-TOO-LARGE",
@@ -67,6 +159,15 @@ function checkAbstention(doc: DocumentNode): { code: string; reason: string } | 
       reason: "Document contains syntax errors; abstaining from formatting.",
     };
   }
+  if (cfg.profile === "mdl-racket") {
+    const ast = toRacketAst(doc, text);
+    if (!ast.ok || ast.divergenceSites.length > 0) {
+      return {
+        code: "MDL-FMT-RACKET-UNSUPPORTED",
+        reason: "Document is not accepted by the mdl-racket reader projection; abstaining.",
+      };
+    }
+  }
 
   const stack: CstNode[] = [doc];
   while (stack.length > 0) {
@@ -77,8 +178,14 @@ function checkAbstention(doc: DocumentNode): { code: string; reason: string } | 
         reason: "Document contains incomplete or unclosed constructs; abstaining from formatting.",
       };
     }
+    if (node.kind === "ReadMacro" && !isReadEvalLayoutSafe(node, cache)) {
+      return {
+        code: "MDL-FMT-READ-EVAL",
+        reason: "Document contains read-time evaluation that may depend on source whitespace; abstaining from formatting.",
+      };
+    }
     if (node.kind === "Form") {
-      const elems = nonTriviaChildren(node);
+      const elems = nonTriviaChildren(node, cache);
       if (elems.length >= 2) {
         const head = elems[0];
         if (head.kind === "Atom" && head.token?.kind === "atom") {
@@ -99,11 +206,20 @@ function checkAbstention(doc: DocumentNode): { code: string; reason: string } | 
                   reason: `Document customizes ${target.token.pname}; abstaining from formatting.`,
                 };
               }
+            }
+            if ((hName === "BIND" || hName === "PROG" || hName === "REPEAT") && elems[1].kind === "List") {
+              const customized = bindingListCustomizesReader(elems[1], cache);
+              if (customized) {
+                return {
+                  code: "MDL-FMT-READER-CUSTOMIZED",
+                  reason: `Document binds ${customized}; abstaining from formatting.`,
+                };
+              }
             } else if (
               hName === "PUT" &&
               (elems[1].kind === "LVal" || elems[1].kind === "GVal")
             ) {
-              const inner = nonTriviaChildren(elems[1])[0];
+              const inner = nonTriviaChildren(elems[1], cache)[0];
               if (
                 inner?.kind === "Atom" &&
                 inner.token?.kind === "atom" &&
@@ -264,17 +380,37 @@ function isOffsetInWhitespaceToken(doc: DocumentNode, offset: number): boolean {
   return false;
 }
 
+function endsWithOddBackslashes(text: string, endOffset: number): boolean {
+  let count = 0;
+  let i = endOffset - 1;
+  while (i >= 0 && text[i] === "\\") {
+    count += 1;
+    i -= 1;
+  }
+  return (count & 1) === 1;
+}
+
+function indentLength(targetCol: number, indentSize: number, useTabs: boolean): number {
+  if (targetCol <= 0) return 0;
+  if (!useTabs) return targetCol;
+  return Math.floor(targetCol / indentSize) + (targetCol % indentSize);
+}
+
 function computeLineEdits(
   text: string,
   doc: DocumentNode,
   cfg: FormatterConfig,
+  cache: WeakMap<CstNode, CstNode[]>,
   range?: { startOffset: number; endOffset: number }
-): FormatTextEdit[] {
+): { edits: FormatTextEdit[]; tooLarge?: boolean } {
   const lineIndex = new LineIndex(text);
   const lineCount = lineIndex.lineCount;
   const lineIndentCols = new Int32Array(lineCount);
   const lineWsEndOffset = new Int32Array(lineCount);
   const edits: FormatTextEdit[] = [];
+  const maxOutputBytes = cfg.maxFileSize ?? DEFAULT_MAX_FILE_SIZE;
+  let estimatedOutputBytes = text.length;
+  let prevContentEnd = -1;
 
   for (let line = 0; line < lineCount; line++) {
     const rawLineStart = lineIndex.offsetAt(line, 0);
@@ -302,11 +438,14 @@ function computeLineEdits(
     })();
     lineIndentCols[line] = existingCol;
 
-    // Never touch #lang mdl line or lines whose start is inside protected tokens/comments
+    const prevEndedWithEscape = prevContentEnd >= 0 && endsWithOddBackslashes(text, prevContentEnd);
+    prevContentEnd = contentEnd;
+
+    // Never touch #lang mdl line, lines preceded by an escaped line break, or lines inside protected tokens/comments
     if (line === 0 && doc.tokens[0]?.kind === "langLine") {
       continue;
     }
-    if (isStrictlyInsideProtectedSpan(doc, lineStart)) {
+    if (prevEndedWithEscape || isStrictlyInsideProtectedSpan(doc, lineStart)) {
       continue;
     }
 
@@ -333,7 +472,7 @@ function computeLineEdits(
         if (container.close && wsEnd === container.close.start) {
           targetCol = openCol;
         } else {
-          const elems = nonTriviaChildren(container);
+          const elems = nonTriviaChildren(container, cache);
           const head = elems[0];
           const headAtom =
             head?.kind === "Atom" && head.token?.kind === "atom" ? head.token : undefined;
@@ -386,11 +525,17 @@ function computeLineEdits(
 
     if (inRange) {
       lineIndentCols[line] = targetCol;
+      const newIndentLen = isBlankLine ? 0 : indentLength(targetCol, cfg.indentSize, cfg.useTabs);
+      const oldIndentLen = wsEnd - lineStart;
+      if (estimatedOutputBytes + newIndentLen - oldIndentLen > maxOutputBytes) {
+        return { edits: [], tooLarge: true };
+      }
       const newIndent = isBlankLine
         ? ""
         : formatIndentString(targetCol, cfg.indentSize, cfg.useTabs);
       if (text.slice(lineStart, wsEnd) !== newIndent) {
         edits.push({ start: lineStart, end: wsEnd, newText: newIndent });
+        estimatedOutputBytes += newIndentLen - oldIndentLen;
       }
 
       // Trim trailing spaces/tabs only when the characters belong to a whitespace token
@@ -405,12 +550,13 @@ function computeLineEdits(
         }
         if (trimStart < contentEnd) {
           edits.push({ start: trimStart, end: contentEnd, newText: "" });
+          estimatedOutputBytes -= contentEnd - trimStart;
         }
       }
     }
   }
 
-  return edits;
+  return { edits };
 }
 
 function runFormat(
@@ -424,7 +570,8 @@ function runFormat(
     : { ...DEFAULT_FORMATTER_CONFIG };
 
   const doc = parse(text, cfg.maxFileSize ? { maxFileSize: cfg.maxFileSize } : {});
-  const abstention = checkAbstention(doc);
+  const cache = new WeakMap<CstNode, CstNode[]>();
+  const abstention = checkAbstention(doc, cfg, text, cache);
   if (abstention) {
     return {
       status: "abstained",
@@ -437,7 +584,19 @@ function runFormat(
     };
   }
 
-  const edits = computeLineEdits(text, doc, cfg, range);
+  const editRes = computeLineEdits(text, doc, cfg, cache, range);
+  if (editRes.tooLarge) {
+    return {
+      status: "abstained",
+      changed: false,
+      text,
+      edits: [],
+      code: "MDL-FMT-TOO-LARGE",
+      reason: "Formatted output would exceed maxFileSize.",
+      hasReadTimeEvaluation: doc.hasReadTimeEvaluation,
+    };
+  }
+  const edits = editRes.edits;
   if (edits.length === 0) {
     return {
       status: "unchanged",
@@ -464,8 +623,9 @@ function runFormat(
 
   // Verify idempotence on the formatted result before returning edits
   const secondDoc = parse(formattedText, cfg.maxFileSize ? { maxFileSize: cfg.maxFileSize } : {});
-  const secondEdits = computeLineEdits(formattedText, secondDoc, cfg, range);
-  if (secondEdits.length > 0 && !range) {
+  const secondCache = new WeakMap<CstNode, CstNode[]>();
+  const secondEdits = computeLineEdits(formattedText, secondDoc, cfg, secondCache, range);
+  if ((secondEdits.tooLarge || secondEdits.edits.length > 0) && !range) {
     return {
       status: "validation-failed",
       changed: false,

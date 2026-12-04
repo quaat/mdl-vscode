@@ -11,4 +11,4 @@ mdl-fmt --diff src/main.mdl
 mdl-fmt --stdin < input.mdl
 ```
 
-Exit codes: `0` clean/written, `1` formatting differences (`--check`/`--diff`), `2` CLI/config/I/O error, `3` unsafe/abstained under `--strict`.
+Exit codes: `0` clean/written, `1` formatting needed (`--check`) or abstained/skipped (`--strict`), `2` CLI/config error, `3` I/O or internal error.

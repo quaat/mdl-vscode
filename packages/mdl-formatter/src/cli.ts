@@ -92,6 +92,7 @@ function collectFiles(
   includeGlobs: string[],
   excludeGlobs: string[],
   maxFiles: number,
+  projectDir?: string,
   matchSuffix = true
 ): { files: string[]; errors: string[]; skippedSymlinks: number; capHit: boolean } {
   const includeMatchers = includeGlobs.map((g) => compileGlob(g, { matchSuffix }));
@@ -100,6 +101,18 @@ function collectFiles(
   const errors: string[] = [];
   let skippedSymlinks = 0;
   let capHit = false;
+  let visitedEntries = 0;
+  const maxEntries = maxFiles * 10;
+
+  const toFilterPath = (absPath: string, fallbackRel: string): string => {
+    if (projectDir) {
+      const rel = path.relative(projectDir, absPath).replace(/\\/g, "/");
+      if (!rel.startsWith("..") && !path.isAbsolute(rel)) {
+        return rel;
+      }
+    }
+    return fallbackRel.replace(/\\/g, "/");
+  };
 
   const matchesFilters = (relPath: string, isExplicitFile: boolean): boolean => {
     const norm = relPath.replace(/\\/g, "/");
@@ -131,8 +144,10 @@ function collectFiles(
         skippedSymlinks += 1;
         continue;
       }
-      if (matchesFilters(target, true)) {
-        files.add(path.resolve(target));
+      const canonicalFile = canonicalizeRootPath(path.dirname(target));
+      const absFile = canonicalFile ? path.join(canonicalFile, path.basename(target)) : path.resolve(target);
+      if (matchesFilters(toFilterPath(absFile, target), true)) {
+        files.add(absFile);
       }
       continue;
     }
@@ -175,12 +190,14 @@ function collectFiles(
         }
         entries.sort((a, b) => a.name.localeCompare(b.name));
         for (const entry of entries) {
-          if (files.size >= maxFiles) {
+          visitedEntries += 1;
+          if (files.size >= maxFiles || visitedEntries > maxEntries) {
             capHit = true;
             return;
           }
           const full = path.join(checkedDir.canonicalPath, entry.name);
           const rel = relBase ? `${relBase}/${entry.name}` : entry.name;
+          const filterRel = toFilterPath(full, rel);
           if (entry.isSymbolicLink()) {
             skippedSymlinks += 1;
             continue;
@@ -189,9 +206,9 @@ function collectFiles(
             if (entry.name === ".git" || entry.name === "node_modules" || entry.name === ".cache") {
               continue;
             }
-            if (excludeMatchers.some((m) => m(rel))) continue;
+            if (excludeMatchers.some((m) => m(filterRel))) continue;
             walk(full, rel, depth + 1);
-          } else if (entry.isFile() && matchesFilters(rel, false)) {
+          } else if (entry.isFile() && matchesFilters(filterRel, false)) {
             const checkedFile = checkPathWithinRoot(canonicalDirRoot, full);
             if (!checkedFile.ok) {
               if (checkedFile.reason === "symlink" || checkedFile.reason === "escape") {
@@ -276,18 +293,101 @@ function loadProjectConfigFile(configPath: string): {
   return { ok: true, config: validated.config, projectDir: canonicalRoot };
 }
 
-function writeFileAtomic(targetPath: string, content: string, mode: number): void {
+interface FileIdentity {
+  dev: number;
+  ino: number;
+  size: number;
+  mtimeMs: number;
+  mode: number;
+}
+
+function readFileBoundedNoFollow(
+  filePath: string,
+  maxBytes: number
+):
+  | { ok: true; buf: Buffer; identity: FileIdentity }
+  | { ok: false; code: "symlink" | "too-large" | "io-error"; error: string } {
+  if (hasSymlinkParent(filePath)) {
+    return { ok: false, code: "symlink", error: `Skipping symlink path: ${filePath}` };
+  }
+  const noFollow = typeof fs.constants.O_NOFOLLOW === "number" ? fs.constants.O_NOFOLLOW : 0;
+  let fd: number;
+  try {
+    fd = fs.openSync(filePath, fs.constants.O_RDONLY | noFollow);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "ELOOP") {
+      return { ok: false, code: "symlink", error: `Skipping symlink: ${filePath}` };
+    }
+    return {
+      ok: false,
+      code: "io-error",
+      error: `Cannot open ${filePath}: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+  try {
+    const st = fs.fstatSync(fd);
+    if (!st.isFile()) {
+      return { ok: false, code: "io-error", error: `Not a regular file: ${filePath}` };
+    }
+    if (st.size > maxBytes) {
+      return { ok: false, code: "too-large", error: `Skipping oversized file (${st.size} bytes): ${filePath}` };
+    }
+    const buf = Buffer.allocUnsafe(st.size);
+    let offset = 0;
+    while (offset < st.size) {
+      const n = fs.readSync(fd, buf, offset, st.size - offset, null);
+      if (n === 0) break;
+      offset += n;
+    }
+    const extra = Buffer.allocUnsafe(1);
+    if (fs.readSync(fd, extra, 0, 1, null) > 0) {
+      return { ok: false, code: "io-error", error: `File grew during read: ${filePath}` };
+    }
+    return {
+      ok: true,
+      buf: offset === st.size ? buf : buf.subarray(0, offset),
+      identity: {
+        dev: st.dev,
+        ino: st.ino,
+        size: st.size,
+        mtimeMs: st.mtimeMs,
+        mode: st.mode & 0o777,
+      },
+    };
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function writeFileAtomic(targetPath: string, content: string, expected: FileIdentity): void {
+  if (hasSymlinkParent(targetPath)) {
+    throw new Error(`Refusing atomic write through symlink path: ${targetPath}`);
+  }
+  const cur = fs.lstatSync(targetPath);
+  if (cur.isSymbolicLink() || !cur.isFile()) {
+    throw new Error(`Target is no longer a regular file: ${targetPath}`);
+  }
+  if (
+    cur.dev !== expected.dev ||
+    cur.ino !== expected.ino ||
+    cur.size !== expected.size ||
+    cur.mtimeMs !== expected.mtimeMs
+  ) {
+    throw new Error(`Concurrent modification detected before write: ${targetPath}`);
+  }
+
   const dir = path.dirname(targetPath);
   const rand = crypto.randomBytes(6).toString("hex");
   const tmpPath = path.join(dir, `.mdl-fmt.${process.pid}.${rand}.tmp`);
   try {
-    const fd = fs.openSync(tmpPath, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL, mode);
+    const fd = fs.openSync(tmpPath, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL, expected.mode);
     try {
       fs.writeFileSync(fd, content, "utf8");
+      fs.fchmodSync(fd, expected.mode);
     } finally {
       fs.closeSync(fd);
     }
-    fs.chmodSync(tmpPath, mode);
     fs.renameSync(tmpPath, targetPath);
   } catch (err) {
     try {
@@ -339,7 +439,7 @@ export function formatUnifiedDiff(filePath: string, before: string, after: strin
 }
 
 function decodeUtf8Strict(buf: Buffer): { ok: true; text: string } | { ok: false; error: string } {
-  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
   try {
     return { ok: true, text: decoder.decode(buf) };
   } catch {
@@ -365,7 +465,7 @@ function usage(): string {
     "  --indent-size <n>     Spaces per indentation level (1..8, default 2)",
     "  --use-tabs            Indent with tabs instead of spaces",
     "  --no-tabs             Indent with spaces (default)",
-    "  --max-file-size <n>   Maximum file size in bytes (default 2097152)",
+    "  --max-file-size <n>   Maximum file size in bytes (1024..67108864, default 4194304)",
     "  --project <path>      Explicit mdl.project.json path",
     "  --no-project          Disable mdl.project.json auto-discovery",
     "  --strict              Treat abstained or unreadable files as exit 1",
@@ -503,8 +603,8 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
         return 2;
       }
       maxFileSize = Number(next);
-      if (maxFileSize < 1 || maxFileSize > HARD_MAX_FILE_SIZE) {
-        io.stderr(`--max-file-size must be between 1 and ${HARD_MAX_FILE_SIZE}\n`);
+      if (maxFileSize < 1024 || maxFileSize > HARD_MAX_FILE_SIZE) {
+        io.stderr(`--max-file-size must be between 1024 and ${HARD_MAX_FILE_SIZE}\n`);
         return 2;
       }
       continue;
@@ -526,6 +626,7 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
   }
 
   let projectConfig: MdlProjectConfig | undefined;
+  let projectDir: string | undefined;
   if (!noProject) {
     const resolvedConfigPath = projectPath ?? findNearestProjectConfig(process.cwd());
     if (resolvedConfigPath) {
@@ -535,15 +636,29 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
         return 2;
       }
       projectConfig = loaded.config;
+      projectDir = loaded.projectDir;
     } else if (projectPath) {
       io.stderr(`Project config not found: ${projectPath}\n`);
       return 2;
     }
   }
 
+  const effectiveMaxFileSize = Math.min(
+    maxFileSize,
+    projectConfig?.limits.maxFileSize ?? HARD_MAX_FILE_SIZE
+  );
+  const effectiveMaxFiles = Math.min(
+    projectConfig?.limits.maxFiles ?? DEFAULT_MAX_FILES,
+    HARD_MAX_FILES
+  );
+  const effectiveMaxTotalBytes = Math.min(
+    projectConfig?.limits.maxTotalBytes ?? DEFAULT_MAX_TOTAL_BYTES,
+    HARD_MAX_TOTAL_BYTES
+  );
+
   const fmtRaw: Partial<FormatterConfig> = {
     ...DEFAULT_FORMATTER_CONFIG,
-    maxFileSize,
+    maxFileSize: effectiveMaxFileSize,
   };
   if (projectConfig && "format" in projectConfig) {
     const projFmt = (projectConfig as MdlProjectConfig & { format?: Partial<FormatterConfig> }).format;
@@ -600,12 +715,12 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
 
   const includeGlobs = projectConfig?.include ?? [];
   const excludeGlobs = projectConfig?.exclude ?? [];
-  const collected = collectFiles(targets, includeGlobs, excludeGlobs, Math.min(DEFAULT_MAX_FILES, HARD_MAX_FILES));
+  const collected = collectFiles(targets, includeGlobs, excludeGlobs, effectiveMaxFiles, projectDir);
   for (const err of collected.errors) {
     io.stderr(err + "\n");
   }
   if (collected.capHit) {
-    io.stderr(`Warning: file limit (${DEFAULT_MAX_FILES}) reached\n`);
+    io.stderr(`Warning: file limit (${effectiveMaxFiles}) reached\n`);
   }
   if (collected.files.length === 0) {
     if (collected.errors.length > 0) return 3;
@@ -620,42 +735,28 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
   let ioErrorCount = collected.errors.length > 0 ? 1 : 0;
 
   for (const filePath of collected.files) {
-    if (hasSymlinkParent(filePath)) {
-      if (!quiet) io.stderr(`Skipping symlink path: ${filePath}\n`);
+    const readRes = readFileBoundedNoFollow(filePath, effectiveMaxFileSize);
+    if (!readRes.ok) {
+      if (readRes.code === "symlink") {
+        collected.skippedSymlinks += 1;
+        if (!quiet) io.stderr(`${readRes.error}\n`);
+      } else if (readRes.code === "too-large") {
+        abstainedCount += 1;
+        if (!quiet) io.stderr(`${readRes.error}\n`);
+      } else {
+        io.stderr(`${readRes.error}\n`);
+        ioErrorCount += 1;
+      }
       continue;
     }
-    let st: fs.Stats;
-    try {
-      st = fs.lstatSync(filePath);
-    } catch {
-      io.stderr(`Cannot stat ${filePath}\n`);
-      ioErrorCount += 1;
-      continue;
-    }
-    if (!st.isFile() || st.isSymbolicLink()) {
-      continue;
-    }
-    if (st.size > maxFileSize) {
-      if (!quiet) io.stderr(`Skipping oversized file (${st.size} bytes): ${filePath}\n`);
-      abstainedCount += 1;
-      continue;
-    }
-    totalBytes += st.size;
-    if (totalBytes > Math.min(DEFAULT_MAX_TOTAL_BYTES, HARD_MAX_TOTAL_BYTES)) {
+    totalBytes += readRes.identity.size;
+    if (totalBytes > effectiveMaxTotalBytes) {
       io.stderr("Total byte budget exceeded\n");
       ioErrorCount += 1;
       break;
     }
 
-    let rawBuf: Buffer;
-    try {
-      rawBuf = fs.readFileSync(filePath);
-    } catch (err) {
-      io.stderr(`Cannot read ${filePath}: ${err instanceof Error ? err.message : String(err)}\n`);
-      ioErrorCount += 1;
-      continue;
-    }
-    const decoded = decodeUtf8Strict(rawBuf);
+    const decoded = decodeUtf8Strict(readRes.buf);
     if (!decoded.ok) {
       io.stderr(`${filePath}: ${decoded.error}\n`);
       ioErrorCount += 1;
@@ -677,7 +778,7 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
         io.stdout(formatUnifiedDiff(path.relative(process.cwd(), filePath) || filePath, decoded.text, res.text));
       } else if (modeWrite) {
         try {
-          writeFileAtomic(filePath, res.text, st.mode & 0o777);
+          writeFileAtomic(filePath, res.text, readRes.identity);
           writtenCount += 1;
           if (!quiet) io.stdout(`formatted ${filePath}\n`);
         } catch (err) {
@@ -691,7 +792,7 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
   }
 
   if (ioErrorCount > 0) return 3;
-  if (strict && abstainedCount > 0) return 1;
+  if (strict && (abstainedCount > 0 || collected.skippedSymlinks > 0 || collected.capHit)) return 1;
   if (modeCheck && needsFormatCount > 0) return 1;
   if (!quiet && modeWrite) {
     io.stderr(`mdl-fmt: checked ${collected.files.length} file(s), formatted ${writtenCount}, abstained ${abstainedCount}\n`);

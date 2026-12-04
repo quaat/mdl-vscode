@@ -122,6 +122,41 @@ describe("@mdl-tools/formatter (M4)", () => {
     assert.strictEqual(formatDocument(res.text).changed, false);
   });
 
+  it("Codex M4 regressions: escaped-newline \\uFEFF, READCHR/BIND abstention, output cap, wide form, and mdl-racket profile", () => {
+    // High #1: escaped newline followed by whitespace + U+FEFF must not merge atoms
+    const bomAtom = "A\\\n  \uFEFFB\n";
+    const rBom = formatDocument(bomAtom);
+    assert.strictEqual(rBom.text, bomAtom);
+
+    // High #2: READCHR in %<...> and BIND ((READ-TABLE ...)) must abstain
+    const rReadChr = formatDocument("<SETG X %<READCHR .INCHAN>  \n>");
+    assert.strictEqual(rReadChr.status, "abstained");
+    assert.strictEqual(rReadChr.code, "MDL-FMT-READ-EVAL");
+
+    const rBind = formatDocument("<BIND ((READ-TABLE .TABLE))\n<READ>>\n");
+    assert.strictEqual(rBind.status, "abstained");
+    assert.strictEqual(rBind.code, "MDL-FMT-READER-CUSTOMIZED");
+
+    // High #3: deep expansion exceeding maxFileSize abstains early
+    const deepExpand = "<\n".repeat(1000) + "A\n" + ">".repeat(1000);
+    const rDeep = formatDocument(deepExpand, { maxFileSize: 64 * 1024 });
+    assert.strictEqual(rDeep.status, "abstained");
+    assert.strictEqual(rDeep.code, "MDL-FMT-TOO-LARGE");
+
+    // High #3: wide 8000-child form finishes fast
+    const wide = "<LIST\n" + "  1\n".repeat(4000) + ">\n";
+    const t0 = performance.now();
+    const rWide = formatDocument(wide);
+    const elapsedMs = performance.now() - t0;
+    assert.ok(rWide.status === "unchanged" || rWide.status === "formatted");
+    assert.ok(elapsedMs < 500, `Wide form took too long: ${elapsedMs}ms`);
+
+    // Medium #2: mdl-racket profile abstains on reader-rejected syntax like ..X
+    const rRacket = formatDocument("  ..X\n", { profile: "mdl-racket" });
+    assert.strictEqual(rRacket.status, "abstained");
+    assert.strictEqual(rRacket.code, "MDL-FMT-RACKET-UNSUPPORTED");
+  });
+
   it("matches golden fixtures", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");

@@ -348,6 +348,10 @@ export function startLanguageServer(): void {
       } else {
         defaultFormatSettings = parsedFmt;
       }
+    } else if (rootPath) {
+      rootFormatSettings.delete(rootPath);
+    } else {
+      defaultFormatSettings = {};
     }
   }
 
@@ -460,6 +464,7 @@ export function startLanguageServer(): void {
           const { fsPath, isFile } = uriToKey(rem.uri);
           if (isFile) {
             workspace.removeRoot(fsPath);
+            rootFormatSettings.delete(fsPath);
             connection.sendDiagnostics({
               uri: URI.file(path.join(fsPath, "mdl.project.json")).toString(),
               diagnostics: [],
@@ -814,14 +819,20 @@ export function startLanguageServer(): void {
   function resolveFormatOptions(
     uri: string,
     lspOptions: { tabSize?: number; insertSpaces?: boolean }
-  ): { indentSize: number; useTabs: boolean } {
+  ): { indentSize: number; useTabs: boolean; maxFileSize?: number; profile?: "historical" | "mdl-racket" } {
     const { fsPath, isFile } = uriToKey(uri);
-    let fmtCfg = defaultFormatSettings;
+    const proj = isFile ? workspace.getProjectConfigForFile(fsPath) : undefined;
+    let editorFmt = defaultFormatSettings;
     if (isFile) {
-      for (const [root, rootFmt] of rootFormatSettings.entries()) {
-        if (fsPath === root || fsPath.startsWith(root + path.sep)) {
-          fmtCfg = rootFmt;
-          break;
+      if (proj && rootFormatSettings.has(proj.rootPath)) {
+        editorFmt = rootFormatSettings.get(proj.rootPath)!;
+      } else {
+        let bestLen = -1;
+        for (const [root, rootFmt] of rootFormatSettings.entries()) {
+          if ((fsPath === root || fsPath.startsWith(root + path.sep)) && root.length > bestLen) {
+            bestLen = root.length;
+            editorFmt = rootFmt;
+          }
         }
       }
     }
@@ -832,9 +843,12 @@ export function startLanguageServer(): void {
       lspOptions.tabSize <= 8
         ? lspOptions.tabSize
         : 2;
+    const projFmt = proj?.config.format;
     return {
-      indentSize: fmtCfg.indentSize ?? tabSize,
-      useTabs: fmtCfg.useTabs ?? (lspOptions.insertSpaces === false),
+      indentSize: editorFmt.indentSize ?? projFmt?.indentSize ?? tabSize,
+      useTabs: editorFmt.useTabs ?? projFmt?.useTabs ?? (lspOptions.insertSpaces === false),
+      maxFileSize: proj?.config.limits.maxFileSize,
+      profile: proj?.config.profile,
     };
   }
 

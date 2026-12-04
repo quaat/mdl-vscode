@@ -1,4 +1,4 @@
-; Golden fixture: read-time evaluation %<...> inside form abstains
+;"Golden fixture: read-time evaluation %<READCHR ...> inside form abstains"
 <DEFINE  FOO ()
-  %<+ 1 2>
+  %<READCHR .INCHAN>
 <+ 3 4>>

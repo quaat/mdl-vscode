@@ -135,6 +135,8 @@ jobs:
         run: npm run test:differential
 
       - name: Run formatter corpus conformance and Racket AST preservation
+        env:
+          MDL_FORMATTER_REQUIRE_RACKET: "1"
         run: node scripts/verify-formatter-corpus.mjs
 
   package-and-verify:
@@ -238,6 +240,7 @@ jobs:
             "dist/mdl-language-${VER}.vsix" \
             "dist/mdl-tools-lint-${VER}.tgz" \
             "dist/mdl-tools-language-server-${VER}.tgz" \
+            "dist/mdl-tools-formatter-${VER}.tgz" \
             "dist/SHA256SUMS" \
             "dist/PROVENANCE.json"
           POST_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" --jq '.object.sha')

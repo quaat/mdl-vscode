@@ -156,12 +156,11 @@ export function verifyPackageContents({ rootDir = DEFAULT_ROOT, version } = {}) 
   checkAllowlist(
     "mdl-tools-formatter",
     fmtEntries,
-    ["package/package.json", "package/dist/cli.js", "package/dist/index.js", "package/out/src/index.d.ts"],
+    ["package/package.json", "package/dist/cli.js", "package/dist/index.js"],
     [
       /^package\/package\.json$/,
       /^package\/dist\/cli\.js$/,
       /^package\/dist\/index\.js$/,
-      /^package\/out\/src\/[^/]+\.d\.ts$/,
       /^package\/README\.md$/,
       /^package\/LICENSE$/,
     ]

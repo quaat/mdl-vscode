@@ -1,4 +1,4 @@
-; Golden fixture: DEFINE + COND + comments + inline whitespace
+;"Golden fixture: DEFINE + COND + comments + inline whitespace"
 <DEFINE   FACT  (N "AUX" ACC)
   #DECL ((N ACC) FIX)
   <SET ACC 1>

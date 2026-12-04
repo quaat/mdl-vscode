@@ -127,10 +127,39 @@ describe("mdl-fmt CLI (M4)", () => {
       }
 
       const c1 = captureIo();
-      const code = await runCli(["--project", path.join(tmpDir, "mdl.project.json"), "--write", tmpDir], c1.io);
+      const code = await runCli(["--project", path.join(tmpDir, "mdl.project.json"), "--write", path.join(tmpDir, "src")], c1.io);
       assert.strictEqual(code, 0);
       assert.strictEqual(fs.readFileSync(goodFile, "utf8"), "<DEFINE G ()\n  1>\n");
       assert.strictEqual(fs.readFileSync(ignoredFile, "utf8"), "<DEFINE I ()\n1>\n");
+
+      // --strict fails when a symlink is skipped
+      const cStrict = captureIo();
+      const strictCode = await runCli(["--project", path.join(tmpDir, "mdl.project.json"), "--check", "--strict", tmpDir], cStrict.io);
+      if (fs.existsSync(linkPath)) {
+        assert.strictEqual(strictCode, 1);
+      }
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves UTF-8 BOM byte-for-byte in --stdin and --write", async () => {
+    const bomInput = "\uFEFF<DEFINE BOM ()\r\n1>\r\n";
+    const cStdin = captureIo(bomInput);
+    assert.strictEqual(await runCli(["--stdin", "--no-project"], cStdin.io), 0);
+    assert.strictEqual(cStdin.getStdout(), "\uFEFF<DEFINE BOM ()\r\n  1>\r\n");
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-fmt-bom-"));
+    try {
+      const f = path.join(tmpDir, "bom.mdl");
+      fs.writeFileSync(f, Buffer.from(bomInput, "utf8"));
+      const cWrite = captureIo();
+      assert.strictEqual(await runCli(["--no-project", "--write", f], cWrite.io), 0);
+      const outBytes = fs.readFileSync(f);
+      assert.strictEqual(outBytes[0], 0xef);
+      assert.strictEqual(outBytes[1], 0xbb);
+      assert.strictEqual(outBytes[2], 0xbf);
+      assert.strictEqual(outBytes.toString("utf8"), "\uFEFF<DEFINE BOM ()\r\n  1>\r\n");
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
