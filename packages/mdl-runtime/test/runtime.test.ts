@@ -122,7 +122,7 @@ describe("@mdl-tools/runtime (M5)", () => {
         emit.exit(0, null);
       }
     });
-    const rOk = await probeRuntime({ mdlRacketPath: "/opt/mdl-racket" }, okMock.adapter);
+    const rOk = await probeRuntime({ mdlRacketPath: path.resolve("/opt/mdl-racket") }, okMock.adapter);
     assert.strictEqual(rOk.ok, true);
     assert.strictEqual(rOk.capabilities?.racketVersion, "9.3");
     assert.strictEqual(rOk.capabilities?.vmKind, "cs");
@@ -131,18 +131,20 @@ describe("@mdl-tools/runtime (M5)", () => {
   });
 
   it("builds safe argv arrays without shell interpolation and strips dangerous env vars", () => {
-    const trickyDir = "/tmp/dir with $(touch pwn); 'quotes'";
+    const trickyDir = path.join(os.tmpdir(), "dir with $(touch pwn); 'quotes'");
     const trickyEntry = path.join(trickyDir, "main.mud");
+    const racketExe = path.resolve("/usr/bin/racket");
+    const mdlRacketAbs = path.resolve("/opt/mdl");
     const { command, args } = buildExecutionCommand({
       entryFile: trickyEntry,
       workingDirectory: trickyDir,
       mode: "fload-loader",
       args: ["arg with spaces", "$(rm -rf /)", ";whoami"],
-      runtime: { racketPath: "/usr/bin/racket", mdlRacketPath: "/opt/mdl" },
+      runtime: { racketPath: racketExe, mdlRacketPath: mdlRacketAbs },
     });
-    assert.strictEqual(command, "/usr/bin/racket");
+    assert.strictEqual(command, racketExe);
     assert.strictEqual(args[0], "-S");
-    assert.strictEqual(args[1], "/opt/mdl");
+    assert.strictEqual(args[1], mdlRacketAbs);
     assert.strictEqual(args[2], "-e");
     assert.strictEqual(args[3].includes("touch pwn"), false);
     assert.strictEqual(args[4], "--");
