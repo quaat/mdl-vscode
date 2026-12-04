@@ -6,7 +6,7 @@ import { analyzeDocument, DEFAULT_ANALYSIS_CONFIG } from "@mdl-tools/analysis";
 import { LintReport, runCli } from "../src/cli";
 
 describe("@mdl-tools/lint CLI and Editor Parity (M2D / M2.1)", () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-lint-test-"));
+  const tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mdl-lint-test-")));
 
   after(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -123,6 +123,9 @@ function hasSymlinkParent(target: string): boolean {
   } else {
     let cur = parentDir;
     while (true) {
+      if (process.platform === "darwin" && (cur === "/var" || cur === "/tmp" || cur === "/etc")) {
+        break;
+      }
       try {
         if (fs.lstatSync(cur).isSymbolicLink()) return true;
       } catch {
