@@ -1428,8 +1428,26 @@ export class WorkspaceIndex {
     const diags = [...doc.analysis.diagnostics];
 
     const root = doc.rootPath ? this.roots.get(doc.rootPath) : undefined;
+    const cfg = this.effectiveConfigForRoot(root);
+    const pushWspDiag = (d: AnalysisDiagnostic) => {
+      const override = cfg.rules?.[d.code];
+      if (override === "off") return;
+      diags.push(override ? { ...d, severity: override } : d);
+    };
+
+    if (root && root.configErrors.length > 0) {
+      pushWspDiag({
+        code: "MDL-WSP-003",
+        message: `Invalid mdl.project.json (${root.configErrors[0]}); using fallback defaults.`,
+        start: 0,
+        end: 0,
+        severity: "warning",
+        certainty: "proven",
+      });
+    }
+
     if (root?.partialIndex) {
-      diags.push({
+      pushWspDiag({
         code: "MDL-WSP-001",
         message: `Workspace index is partial (${root.partialReasons[0] ?? "limit reached"}); cross-file results may be incomplete.`,
         start: 0,
@@ -1441,7 +1459,7 @@ export class WorkspaceIndex {
 
     for (const edge of doc.floadEdges) {
       if (edge.status === "missing" || edge.status === "external-blocked" || edge.status === "historical-unmapped") {
-        diags.push({
+        pushWspDiag({
           code: "MDL-WSP-002",
           message: `FLOAD dependency '${edge.requestedSpec ?? "<dynamic>"}' is ${edge.status}${edge.reason ? `: ${edge.reason}` : ""}`,
           start: edge.start,

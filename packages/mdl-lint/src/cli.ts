@@ -16,6 +16,15 @@ import {
   HARD_MAX_DIAGNOSTICS,
   HARD_MAX_FILE_SIZE,
 } from "@mdl-tools/syntax";
+import {
+  compileGlob,
+  DEFAULT_PROJECT_CONFIG,
+  HARD_MAX_CONFIG_BYTES,
+  MdlProjectConfig,
+  mergeAnalysisConfig,
+  readBoundedRegularFile,
+  validateProjectConfig,
+} from "@mdl-tools/workspace";
 
 declare const __MDL_LINT_VERSION__: string | undefined;
 
@@ -83,27 +92,15 @@ const THRESHOLD_RANK: Record<FailThreshold, number> = {
   none: 99,
 };
 
-function globToRegex(glob: string): RegExp {
-  const escaped = glob
-    .replace(/\\/g, "/")
-    .replace(/[.+^${}()|[\]]/g, "\\$&")
-    .replace(/\*\*\//g, "\u0001")
-    .replace(/\*\*/g, "\u0000")
-    .replace(/\*/g, "[^/]*")
-    .replace(/\?/g, "[^/]")
-    .replace(/\u0001/g, "(?:.*/)?")
-    .replace(/\u0000/g, ".*");
-  return new RegExp(`(?:^|/)${escaped}$`);
-}
-
 function collectFiles(
   targets: string[],
   includeGlobs: string[],
   excludeGlobs: string[],
-  maxFiles: number
+  maxFiles: number,
+  matchSuffix = true
 ): { files: string[]; errors: string[]; skippedSymlinks: number; capHit: boolean } {
-  const includeRes = includeGlobs.map(globToRegex);
-  const excludeRes = excludeGlobs.map(globToRegex);
+  const includeMatchers = includeGlobs.map((g) => compileGlob(g, { matchSuffix }));
+  const excludeMatchers = excludeGlobs.map((g) => compileGlob(g, { matchSuffix }));
   const files = new Set<string>();
   const errors: string[] = [];
   let skippedSymlinks = 0;
@@ -111,8 +108,8 @@ function collectFiles(
 
   const matchesFilters = (relPath: string, isExplicitFile: boolean): boolean => {
     const norm = relPath.replace(/\\/g, "/");
-    if (excludeRes.some((r) => r.test(norm))) return false;
-    if (includeRes.length > 0) return includeRes.some((r) => r.test(norm));
+    if (excludeMatchers.some((m) => m(norm))) return false;
+    if (includeMatchers.length > 0) return includeMatchers.some((m) => m(norm));
     if (isExplicitFile) return true;
     const lower = norm.toLowerCase();
     return lower.endsWith(".mdl") || lower.endsWith(".mud");
@@ -258,18 +255,59 @@ function parsePositiveInt(raw: string, flag: string): number | undefined {
   return n;
 }
 
+function findNearestProjectConfig(targets: string[]): string | undefined {
+  if (targets.length === 0) return undefined;
+  let startDir: string;
+  try {
+    const resolved = path.resolve(targets[0]);
+    const st = fs.lstatSync(resolved);
+    startDir = st.isDirectory() ? resolved : path.dirname(resolved);
+  } catch {
+    return undefined;
+  }
+  let cur = startDir;
+  while (true) {
+    const candidate = path.join(cur, "mdl.project.json");
+    try {
+      const st = fs.lstatSync(candidate);
+      if (st.isFile() && !st.isSymbolicLink()) {
+        return candidate;
+      }
+    } catch {
+      // Continue walking up
+    }
+    const parent = path.dirname(cur);
+    if (parent === cur) return undefined;
+    cur = parent;
+  }
+}
+
+function isProjectConfigObject(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  const obj = raw as Record<string, unknown>;
+  return (
+    Object.prototype.hasOwnProperty.call(obj, "schemaVersion") ||
+    Object.prototype.hasOwnProperty.call(obj, "sourceRoots") ||
+    Object.prototype.hasOwnProperty.call(obj, "include") ||
+    Object.prototype.hasOwnProperty.call(obj, "exclude") ||
+    Object.prototype.hasOwnProperty.call(obj, "limits") ||
+    Object.prototype.hasOwnProperty.call(obj, "pathMappings")
+  );
+}
+
 export function runCli(argv: string[]): { exitCode: number; stdout: string; stderr: string } {
   const version = getPackageVersion();
   let format: OutputFormat = "text";
   let failOn: FailThreshold = "error";
   let configPath: string | undefined;
+  let noProject = false;
   let profileOverride: AnalysisProfile | undefined;
   let strict = false;
   let quiet = false;
   let allowEmpty = false;
   let maxFileSizeArg: number | undefined;
-  let maxFiles = DEFAULT_MAX_FILES;
-  let maxTotalBytes = DEFAULT_MAX_TOTAL_BYTES;
+  let maxFilesArg: number | undefined;
+  let maxTotalBytesArg: number | undefined;
   let maxDiagnostics = HARD_MAX_DIAGNOSTICS;
 
   const ruleOverrides: Record<string, RuleSeverity> = {};
@@ -286,7 +324,8 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
           "Usage: mdl-lint [options] <file|dir>...\n" +
           "Options:\n" +
           "  --profile <historical|mdl-racket>   Analysis profile\n" +
-          "  --config <path>                     JSON config file\n" +
+          "  --config <path>                     JSON config file (mdl.project.json or AnalysisConfig)\n" +
+          "  --no-project                        Disable auto-discovery of mdl.project.json\n" +
           "  --rule <ID>=<off|info|warning|error> Override rule severity\n" +
           "  --include <glob>                    Include glob\n" +
           "  --exclude <glob>                    Exclude glob\n" +
@@ -311,6 +350,8 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
       quiet = true;
     } else if (arg === "--allow-empty") {
       allowEmpty = true;
+    } else if (arg === "--no-project") {
+      noProject = true;
     } else if (arg === "--format" && i + 1 < argv.length) {
       const v = argv[++i];
       if (v !== "text" && v !== "json" && v !== "sarif") {
@@ -361,13 +402,13 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
       if (n === undefined) {
         return { exitCode: 2, stdout: "", stderr: "Invalid --max-files: expected positive integer\n" };
       }
-      maxFiles = Math.min(n, HARD_MAX_FILES);
+      maxFilesArg = Math.min(n, HARD_MAX_FILES);
     } else if (arg === "--max-total-bytes" && i + 1 < argv.length) {
       const n = parsePositiveInt(argv[++i], "--max-total-bytes");
       if (n === undefined) {
         return { exitCode: 2, stdout: "", stderr: "Invalid --max-total-bytes: expected positive integer\n" };
       }
-      maxTotalBytes = Math.min(n, HARD_MAX_TOTAL_BYTES);
+      maxTotalBytesArg = Math.min(n, HARD_MAX_TOTAL_BYTES);
     } else if (arg === "--max-diagnostics" && i + 1 < argv.length) {
       const n = parsePositiveInt(argv[++i], "--max-diagnostics");
       if (n === undefined) {
@@ -385,42 +426,94 @@ export function runCli(argv: string[]): { exitCode: number; stdout: string; stde
     return { exitCode: 2, stdout: "", stderr: "No input files or directories specified.\n" };
   }
 
+  const effectiveConfigPath = configPath ?? (noProject ? undefined : findNearestProjectConfig(targets));
+  let projectConfig: MdlProjectConfig | undefined;
   let config: AnalysisConfig = {
     profile: DEFAULT_ANALYSIS_CONFIG.profile,
     rules: { ...DEFAULT_ANALYSIS_CONFIG.rules },
     styleRules: { ...DEFAULT_ANALYSIS_CONFIG.styleRules },
   };
 
-  if (configPath) {
+  if (effectiveConfigPath) {
+    const cfgRead = readBoundedRegularFile(path.resolve(effectiveConfigPath), HARD_MAX_CONFIG_BYTES);
+    if (!cfgRead.ok) {
+      return {
+        exitCode: 2,
+        stdout: "",
+        stderr: `Failed to read config '${effectiveConfigPath}': ${cfgRead.reason}\n`,
+      };
+    }
     let rawJson: unknown;
     try {
-      rawJson = JSON.parse(fs.readFileSync(configPath, "utf8"));
+      rawJson = JSON.parse(cfgRead.text);
     } catch (err) {
       return {
         exitCode: 2,
         stdout: "",
-        stderr: `Failed to read JSON config '${configPath}': ${(err as Error).message}\n`,
+        stderr: `Failed to parse JSON config '${effectiveConfigPath}': ${(err as Error).message}\n`,
       };
     }
-    const validated = validateConfig(rawJson);
-    if (!validated.valid) {
-      return {
-        exitCode: 2,
-        stdout: "",
-        stderr: `Invalid config '${configPath}': ${validated.errors.join("; ")}\n`,
-      };
+
+    if (isProjectConfigObject(rawJson) || path.basename(effectiveConfigPath) === "mdl.project.json") {
+      const validated = validateProjectConfig(rawJson);
+      if (!validated.valid) {
+        return {
+          exitCode: 2,
+          stdout: "",
+          stderr: `Invalid project config '${effectiveConfigPath}': ${validated.errors.join("; ")}\n`,
+        };
+      }
+      projectConfig = validated.config;
+    } else {
+      const validated = validateConfig(rawJson);
+      if (!validated.valid) {
+        return {
+          exitCode: 2,
+          stdout: "",
+          stderr: `Invalid config '${effectiveConfigPath}': ${validated.errors.join("; ")}\n`,
+        };
+      }
+      config = validated.config;
     }
-    config = validated.config;
   }
 
-  if (profileOverride) config.profile = profileOverride;
-  if (maxFileSizeArg !== undefined) config.maxFileSize = maxFileSizeArg;
-  for (const [id, sev] of Object.entries(ruleOverrides)) {
-    if (id.startsWith("MDL-STY-")) config.styleRules[id] = sev;
-    else config.rules[id] = sev;
+  const cliOverrides: Partial<AnalysisConfig> = {};
+  if (profileOverride) cliOverrides.profile = profileOverride;
+  if (maxFileSizeArg !== undefined) cliOverrides.maxFileSize = maxFileSizeArg;
+  if (Object.keys(ruleOverrides).length > 0) {
+    cliOverrides.rules = {};
+    cliOverrides.styleRules = {};
+    for (const [id, sev] of Object.entries(ruleOverrides)) {
+      if (id.startsWith("MDL-STY-")) cliOverrides.styleRules[id] = sev;
+      else cliOverrides.rules[id] = sev;
+    }
   }
 
-  const collected = collectFiles(targets, includeGlobs, excludeGlobs, maxFiles);
+  if (projectConfig) {
+    config = mergeAnalysisConfig(projectConfig, undefined, cliOverrides);
+  } else {
+    if (cliOverrides.profile) config.profile = cliOverrides.profile;
+    if (cliOverrides.maxFileSize !== undefined) config.maxFileSize = cliOverrides.maxFileSize;
+    if (cliOverrides.rules) Object.assign(config.rules, cliOverrides.rules);
+    if (cliOverrides.styleRules) Object.assign(config.styleRules, cliOverrides.styleRules);
+  }
+
+  const maxFiles = Math.min(
+    maxFilesArg ?? projectConfig?.limits.maxFiles ?? DEFAULT_MAX_FILES,
+    HARD_MAX_FILES
+  );
+  const maxTotalBytes = Math.min(
+    maxTotalBytesArg ?? projectConfig?.limits.maxTotalBytes ?? DEFAULT_MAX_TOTAL_BYTES,
+    HARD_MAX_TOTAL_BYTES
+  );
+
+  const effectiveInclude =
+    includeGlobs.length > 0 ? includeGlobs : projectConfig ? projectConfig.include : [];
+  const effectiveExclude =
+    excludeGlobs.length > 0 ? excludeGlobs : projectConfig ? projectConfig.exclude : [];
+  const matchSuffix = includeGlobs.length > 0 || excludeGlobs.length > 0 || !projectConfig;
+
+  const collected = collectFiles(targets, effectiveInclude, effectiveExclude, maxFiles, matchSuffix);
   if (collected.errors.length > 0) {
     return { exitCode: 2, stdout: "", stderr: collected.errors.join("\n") + "\n" };
   }

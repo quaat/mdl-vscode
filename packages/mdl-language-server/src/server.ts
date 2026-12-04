@@ -1,8 +1,7 @@
 import * as path from "node:path";
 import {
   AnalysisConfig,
-  DEFAULT_ANALYSIS_CONFIG,
-  validateConfig,
+  validatePartialConfig,
 } from "@mdl-tools/analysis";
 import { loadRegistry } from "@mdl-tools/registry";
 import {
@@ -219,31 +218,87 @@ export function startLanguageServer(): void {
     }
   }
 
-  function applyMdlSettings(cfg: Record<string, unknown>): void {
+  function publishRootConfigDiagnostics(rootPath: string): void {
+    const errors = workspace.getRootConfigErrors(rootPath);
+    const cfgUri = URI.file(path.join(rootPath, "mdl.project.json")).toString();
+    if (errors.length === 0) {
+      connection.sendDiagnostics({ uri: cfgUri, diagnostics: [] });
+      return;
+    }
+    connection.sendDiagnostics({
+      uri: cfgUri,
+      diagnostics: errors.map((msg) => ({
+        range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
+        severity: DiagnosticSeverity.Warning,
+        code: "MDL-WSP-003",
+        source: "mdl",
+        message: `${msg} [certainty: proven]`,
+      })),
+    });
+  }
+
+  function extractPartialSettings(cfg: Record<string, unknown>): Partial<AnalysisConfig> {
     const analysisSection = cfg.analysis as Record<string, unknown> | undefined;
     const diagSection = cfg.diagnostics as Record<string, unknown> | undefined;
-    const raw: Record<string, unknown> = {
-      profile: analysisSection?.profile ?? DEFAULT_ANALYSIS_CONFIG.profile,
-      rules: diagSection?.rules ?? {},
-      styleRules: diagSection?.styleRules ?? { "MDL-STY-001": "off" },
-    };
+    const raw: Record<string, unknown> = {};
+    if (analysisSection && analysisSection.profile !== undefined) {
+      raw.profile = analysisSection.profile;
+    } else if (cfg.profile !== undefined) {
+      raw.profile = cfg.profile;
+    }
+    if (diagSection?.rules !== undefined) {
+      raw.rules = diagSection.rules;
+    } else if (cfg.rules !== undefined) {
+      raw.rules = cfg.rules;
+    }
+    if (diagSection?.styleRules !== undefined) {
+      raw.styleRules = diagSection.styleRules;
+    } else if (cfg.styleRules !== undefined) {
+      raw.styleRules = cfg.styleRules;
+    }
     if (cfg.maxFileSize !== undefined) {
       raw.maxFileSize = cfg.maxFileSize;
     }
-    const validated = validateConfig(raw);
+    const validated = validatePartialConfig(raw);
     if (!validated.valid) {
       connection.console.warn(`MDL configuration warning: ${validated.errors.join("; ")}`);
     }
-    workspace.setEditorSettings(validated.config as AnalysisConfig);
-    reanalyzeOpenDocuments();
+    return validated.config;
+  }
+
+  function applyMdlSettings(cfg: Record<string, unknown>, rootPath?: string): void {
+    const partial = extractPartialSettings(cfg);
+    if (rootPath) {
+      workspace.setRootEditorSettings(rootPath, partial);
+    } else {
+      workspace.setEditorSettings(partial);
+    }
   }
 
   async function refreshConfigFromClient(): Promise<void> {
     if (!hasConfigurationCapability) return;
     try {
-      const cfg = (await connection.workspace.getConfiguration("mdl")) as Record<string, unknown> | null;
-      if (!cfg || typeof cfg !== "object") return;
-      applyMdlSettings(cfg);
+      const roots = workspace.getRoots();
+      const items = [
+        { section: "mdl" },
+        ...roots.map((r) => ({ scopeUri: URI.file(r).toString(), section: "mdl" })),
+      ];
+      const results = (await connection.workspace.getConfiguration(items)) as Array<
+        Record<string, unknown> | null | undefined
+      >;
+      if (Array.isArray(results)) {
+        const unscoped = results[0];
+        if (unscoped && typeof unscoped === "object") {
+          applyMdlSettings(unscoped);
+        }
+        for (let i = 0; i < roots.length; i++) {
+          const rCfg = results[i + 1];
+          if (rCfg && typeof rCfg === "object") {
+            applyMdlSettings(rCfg, roots[i]);
+          }
+        }
+      }
+      reanalyzeOpenDocuments();
     } catch {
       // Ignore configuration fetch failures
     }
@@ -307,6 +362,7 @@ export function startLanguageServer(): void {
         try {
           workspace.addRoot(folder);
           workspace.indexRoot(folder);
+          publishRootConfigDiagnostics(folder);
         } catch {
           // Ignore invalid root
         }
@@ -318,16 +374,27 @@ export function startLanguageServer(): void {
       connection.workspace.onDidChangeWorkspaceFolders((ev) => {
         for (const rem of ev.removed) {
           const { fsPath, isFile } = uriToKey(rem.uri);
-          if (isFile) workspace.removeRoot(fsPath);
+          if (isFile) {
+            workspace.removeRoot(fsPath);
+            connection.sendDiagnostics({
+              uri: URI.file(path.join(fsPath, "mdl.project.json")).toString(),
+              diagnostics: [],
+            });
+          }
         }
         for (const add of ev.added) {
           const { fsPath, isFile } = uriToKey(add.uri);
           if (isFile) {
-            workspace.addRoot(fsPath);
-            workspace.indexRoot(fsPath);
+            try {
+              workspace.addRoot(fsPath);
+              workspace.indexRoot(fsPath);
+              publishRootConfigDiagnostics(fsPath);
+            } catch {
+              // Ignore invalid root
+            }
           }
         }
-        reanalyzeOpenDocuments();
+        void refreshConfigFromClient();
       });
     }
   });
@@ -336,6 +403,7 @@ export function startLanguageServer(): void {
     const settings = change.settings as { mdl?: Record<string, unknown> } | undefined;
     if (settings?.mdl) {
       applyMdlSettings(settings.mdl);
+      reanalyzeOpenDocuments();
     } else {
       void refreshConfigFromClient();
     }
@@ -349,8 +417,10 @@ export function startLanguageServer(): void {
       changed = true;
       if (path.basename(fsPath) === "mdl.project.json") {
         const dir = path.dirname(fsPath);
-        workspace.addRoot(dir);
-        workspace.indexRoot(dir);
+        const rel = workspace.reloadRootConfig(dir);
+        if (rel.reloaded) {
+          publishRootConfigDiagnostics(dir);
+        }
       } else if (ch.type === FileChangeType.Deleted) {
         workspace.removeFile(fsPath);
       } else {

@@ -71,6 +71,12 @@
         "path": "./snippets/mdl.code-snippets"
       }
     ],
+    "jsonValidation": [
+      {
+        "fileMatch": "mdl.project.json",
+        "url": "./schemas/mdl.project.schema.json"
+      }
+    ],
     "commands": [
       {
         "command": "mdl.toggleObjectComment",
@@ -112,7 +118,7 @@
           "type": "number",
           "default": 4194304,
           "minimum": 1024,
-          "description": "Maximum file size (in characters) parsed by MDL editor features."
+          "description": "Maximum file size (in bytes) parsed by MDL editor features."
         },
         "mdl.indentation.style": {
           "type": "string",

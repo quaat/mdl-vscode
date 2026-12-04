@@ -316,4 +316,40 @@ describe("@mdl-tools/workspace (M3B)", () => {
     assert.strictEqual(asyncRes.aborted, false);
     assert.ok(asyncRes.indexedFiles >= 2);
   });
+
+  it("supports per-root profiles, omitted editor defaults, and MDL-WSP-003 / rule overrides", () => {
+    const r1 = path.join(tmpDir, "multi-cfg-1");
+    const r2 = path.join(tmpDir, "multi-cfg-2");
+    fs.mkdirSync(r1, { recursive: true });
+    fs.mkdirSync(r2, { recursive: true });
+
+    fs.writeFileSync(
+      path.join(r1, "mdl.project.json"),
+      JSON.stringify({ schemaVersion: 1, profile: "mdl-racket", rules: { "MDL-WSP-002": "off" } }),
+      "utf8"
+    );
+    fs.writeFileSync(path.join(r2, "mdl.project.json"), "{ invalid json", "utf8");
+
+    const f1 = path.join(r1, "a.mdl");
+    const f2 = path.join(r2, "b.mdl");
+    fs.writeFileSync(f1, '!"a\n<FLOAD "missing.mdl">\n', "utf8");
+    fs.writeFileSync(f2, '!"a\n', "utf8");
+
+    const idx = new WorkspaceIndex();
+    idx.addRoot(r1);
+    idx.addRoot(r2);
+    idx.indexRoot(r1);
+    idx.indexRoot(r2);
+
+    // Omitted editor settings must not override r1's mdl-racket profile
+    idx.setRootEditorSettings(r1, {});
+    const d1 = idx.getWorkspaceDiagnostics(f1);
+    assert.ok(d1.some((d: { code: string }) => d.code === "MDL-CMP-002"));
+    assert.strictEqual(d1.some((d: { code: string }) => d.code === "MDL-WSP-002"), false);
+
+    // r2 has invalid mdl.project.json -> MDL-WSP-003 emitted and falls back to historical
+    const d2 = idx.getWorkspaceDiagnostics(f2);
+    assert.ok(d2.some((d: { code: string }) => d.code === "MDL-WSP-003"));
+    assert.strictEqual(d2.some((d: { code: string }) => d.code === "MDL-CMP-002"), false);
+  });
 });

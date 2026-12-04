@@ -5,6 +5,7 @@ import {
   RuleSeverity,
   validateConfig,
 } from "@mdl-tools/analysis";
+import { HARD_MAX_FILE_SIZE } from "@mdl-tools/syntax";
 
 export interface WorkspaceLimits {
   maxFileSize?: number;
@@ -219,6 +220,11 @@ export function mergeAnalysisConfig(
     if (cliOverrides.rules) Object.assign(merged.rules, cliOverrides.rules);
     if (cliOverrides.styleRules) Object.assign(merged.styleRules, cliOverrides.styleRules);
     if (cliOverrides.maxFileSize !== undefined) merged.maxFileSize = cliOverrides.maxFileSize;
+  }
+
+  // Hard security limit always applies independently of precedence
+  if (merged.maxFileSize !== undefined) {
+    merged.maxFileSize = Math.min(merged.maxFileSize, HARD_MAX_FILE_SIZE);
   }
 
   return merged;
