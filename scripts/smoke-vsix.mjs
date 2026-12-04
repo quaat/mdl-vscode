@@ -43,8 +43,9 @@ const required = [
   "extension/data/manual-index.json",
   "extension/LICENSE.txt",
 ];
+const vsixEntries = new Set(listOut.split(/\r?\n/));
 for (const req of required) {
-  if (!listOut.includes(req)) {
+  if (!vsixEntries.has(req)) {
     console.error(`[smoke-vsix] Missing expected VSIX entry: ${req}`);
     process.exit(1);
   }

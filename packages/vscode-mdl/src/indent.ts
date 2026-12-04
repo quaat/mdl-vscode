@@ -69,7 +69,12 @@ export function computeOnTypeIndent(
     const tok = doc.tokens[mid];
     if (lineStartOffset <= tok.start) {
       hi = mid - 1;
-    } else if (lineStartOffset >= tok.end) {
+    } else if (lineStartOffset > tok.end) {
+      lo = mid + 1;
+    } else if (lineStartOffset === tok.end) {
+      if ((tok.kind === "string" || tok.kind === "character") && tok.unterminated) {
+        return undefined;
+      }
       lo = mid + 1;
     } else {
       if (tok.kind === "string" || tok.kind === "character" || tok.kind === "atom") {

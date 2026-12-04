@@ -525,7 +525,7 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
   let noProject = false;
   let indentSizeOverride: number | undefined;
   let useTabsOverride: boolean | undefined;
-  let maxFileSize = DEFAULT_MAX_FILE_SIZE;
+  let maxFileSizeOverride: number | undefined;
   const targets: string[] = [];
 
   for (let i = 0; i < argv.length; i++) {
@@ -602,11 +602,12 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
         io.stderr("Invalid value for --max-file-size\n");
         return 2;
       }
-      maxFileSize = Number(next);
-      if (maxFileSize < 1024 || maxFileSize > HARD_MAX_FILE_SIZE) {
+      const parsedMax = Number(next);
+      if (parsedMax < 1024 || parsedMax > HARD_MAX_FILE_SIZE) {
         io.stderr(`--max-file-size must be between 1024 and ${HARD_MAX_FILE_SIZE}\n`);
         return 2;
       }
+      maxFileSizeOverride = parsedMax;
       continue;
     }
     if (arg.startsWith("-")) {
@@ -643,10 +644,6 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
     }
   }
 
-  const effectiveMaxFileSize = Math.min(
-    maxFileSize,
-    projectConfig?.limits.maxFileSize ?? HARD_MAX_FILE_SIZE
-  );
   const effectiveMaxFiles = Math.min(
     projectConfig?.limits.maxFiles ?? DEFAULT_MAX_FILES,
     HARD_MAX_FILES
@@ -659,7 +656,7 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
   const cliOverrides: Partial<FormatterConfig> = {
     ...(indentSizeOverride !== undefined ? { indentSize: indentSizeOverride } : {}),
     ...(useTabsOverride !== undefined ? { useTabs: useTabsOverride } : {}),
-    ...(maxFileSize !== DEFAULT_MAX_FILE_SIZE ? { maxFileSize } : {}),
+    ...(maxFileSizeOverride !== undefined ? { maxFileSize: maxFileSizeOverride } : {}),
   };
 
   const validatedCfg = resolveEffectiveFormatterConfig({
@@ -671,11 +668,12 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
     return 2;
   }
   const fmtConfig = validatedCfg.config;
+  const effectiveMaxFileSize = fmtConfig.maxFileSize ?? DEFAULT_MAX_FILE_SIZE;
 
   if (useStdin) {
     let rawBuf: Buffer;
     try {
-      rawBuf = await io.readStdin(maxFileSize);
+      rawBuf = await io.readStdin(effectiveMaxFileSize);
     } catch (err) {
       io.stderr(`${err instanceof Error ? err.message : String(err)}\n`);
       return 3;

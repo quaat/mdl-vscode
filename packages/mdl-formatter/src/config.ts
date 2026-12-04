@@ -43,9 +43,9 @@ export function validateFormatterConfig(raw: unknown): {
       typeof obj.indentSize !== "number" ||
       !Number.isInteger(obj.indentSize) ||
       obj.indentSize < 1 ||
-      obj.indentSize > 16
+      obj.indentSize > 8
     ) {
-      errors.push("'indentSize' must be an integer between 1 and 16.");
+      errors.push("'indentSize' must be an integer between 1 and 8.");
     } else {
       config.indentSize = obj.indentSize;
     }
@@ -106,7 +106,7 @@ export function resolveEffectiveFormatterConfig(
 
   if (input.lspOptions) {
     const ts = input.lspOptions.tabSize;
-    if (typeof ts === "number" && Number.isInteger(ts) && ts >= 1 && ts <= 16) {
+    if (typeof ts === "number" && Number.isInteger(ts) && ts >= 1 && ts <= 8) {
       candidate.indentSize = ts;
     }
     if (typeof input.lspOptions.insertSpaces === "boolean") {
@@ -125,7 +125,10 @@ export function resolveEffectiveFormatterConfig(
       candidate.useTabs = input.projectConfig.format.useTabs;
     }
     if (input.projectConfig.limits?.maxFileSize !== undefined) {
-      candidate.maxFileSize = Math.min(input.projectConfig.limits.maxFileSize, HARD_MAX_FILE_SIZE);
+      candidate.maxFileSize = Math.max(
+        1024,
+        Math.min(input.projectConfig.limits.maxFileSize, HARD_MAX_FILE_SIZE)
+      );
     }
   }
 

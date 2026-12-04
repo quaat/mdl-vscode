@@ -156,6 +156,20 @@ describe("MDL VS Code Extension Integration Suite", () => {
       { tabSize: 2, insertSpaces: true }
     );
     assert.strictEqual(escEdits?.length ?? 0, 0);
+
+    // Must not alter indentation at EOF right after an unterminated string literal
+    const eofStrDoc = await vscode.workspace.openTextDocument({
+      language: "mdl",
+      content: '<LIST "text\n',
+    });
+    const eofStrEdits = await vscode.commands.executeCommand<vscode.TextEdit[]>(
+      "vscode.executeFormatOnTypeProvider",
+      eofStrDoc.uri,
+      new vscode.Position(1, 0),
+      "\n",
+      { tabSize: 2, insertSpaces: true }
+    );
+    assert.strictEqual(eofStrEdits?.length ?? 0, 0);
   });
 
   it("provides LSP hover, completion (preserving . prefix), signature help, navigation, semantic tokens, and CLI diagnostic parity", async () => {

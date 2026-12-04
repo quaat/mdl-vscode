@@ -45,7 +45,7 @@ describe("@mdl-tools/formatter (M4)", () => {
 
   it("preserves comments byte-for-byte, multiline strings, escapes, OBLISTs, %/%%, CRLF, BOM, and final newline", () => {
     const crlfInput =
-      "\uFEFF; \"multiline\r\n    comment\"\r\n<DEFINE F (A\\!-B)\r\n\"line1\r\n   line2\"\r\n%%,FOO\r\n!<1 2!>\r\n.A\\!-B>\r\n";
+      "\uFEFF; \"multiline\r\n    comment\"\r\n<DEFINE F (A\\!-B)\r\n\"line1\r\n   line2\"\r\n%%42\r\n!<1 2!>\r\n.A\\!-B>\r\n";
     const res = formatDocument(crlfInput);
     assert.ok(res.status === "formatted" || res.status === "unchanged");
     assert.strictEqual(res.hasReadTimeEvaluation, true);
@@ -53,7 +53,7 @@ describe("@mdl-tools/formatter (M4)", () => {
     assert.ok(res.text.includes(';"multiline\r\n    comment"') || res.text.includes('; "multiline\r\n    comment"'));
     assert.ok(res.text.includes('"line1\r\n   line2"'));
     assert.ok(res.text.includes("A\\!-B"));
-    assert.ok(res.text.includes("%%,FOO"));
+    assert.ok(res.text.includes("%%42"));
     assert.ok(res.text.endsWith("\r\n"));
     assert.strictEqual(formatDocument(res.text).changed, false);
   });
@@ -184,10 +184,11 @@ describe("@mdl-tools/formatter (M4)", () => {
     assert.strictEqual(formatDocument("%#FORM <TAKE-CHAR>  \n").code, "MDL-FMT-READ-EVAL");
     assert.strictEqual(formatDocument("%#FORM (TAKE-CHAR)  \n").code, "MDL-FMT-READ-EVAL");
     assert.strictEqual(formatDocument("%,<TAKE-CHAR #WORD 1>  \n").code, "MDL-FMT-READ-EVAL");
-    const nestedReadMacros = "%'".repeat(16384) + "X\n";
+    const nestedReadMacros = "%".repeat(16384) + "42\n";
     const tRm = performance.now();
     assert.strictEqual(formatDocument(nestedReadMacros).status, "unchanged");
     assert.ok(performance.now() - tRm < 300, "16k nested ReadMacros took too long");
+    assert.strictEqual(formatDocument("%'".repeat(100) + "X\n").status, "abstained");
     const quotes4k = "'".repeat(4000) + "<A\n1>\n";
     const tq = performance.now();
     const rq = formatDocument(quotes4k);
@@ -221,6 +222,73 @@ describe("@mdl-tools/formatter (M4)", () => {
     assert.strictEqual(eff.config.useTabs, false); // cli > project (true) > lsp (false)
     assert.strictEqual(eff.config.profile, "mdl-racket"); // from project
     assert.strictEqual(eff.config.maxFileSize, 8_388_608); // clamped to HARD_MAX_FILE_SIZE
+  });
+
+  it("Codex Part A regressions: %'/%,/%, indirect LOOKUP READ-TABLE, and CLI maxFileSize precedence", async () => {
+    const fs = await import("node:fs");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const { runCli } = await import("../src/cli.js");
+    const { resolveEffectiveFormatterConfig } = await import("../src/config.js");
+
+    // 1. %', %,, %. can invoke rebound QUOTE/GVAL/LVAL at read time -> abstain
+    for (const sample of ["%'\"X\"  \n", "%,X  \n", "%.X  \n"]) {
+      const r = formatDocument(sample);
+      assert.strictEqual(r.status, "abstained", `Expected abstention for ${JSON.stringify(sample)}`);
+      assert.strictEqual(r.code, "MDL-FMT-READ-EVAL");
+    }
+
+    // 2. Indirect READ-TABLE/EVALTYPE lookup via String literal -> abstain
+    const indirect = '<SET <LOOKUP "READ-TABLE" <ROOT>> .MY-TABLE>\n<LIST\n  X>\n';
+    const rIndirect = formatDocument(indirect);
+    assert.strictEqual(rIndirect.status, "abstained");
+    assert.strictEqual(rIndirect.code, "MDL-FMT-READER-CUSTOMIZED");
+
+    // 3. indentSize upper bound is 8 consistently
+    const rBadIndent = resolveEffectiveFormatterConfig({ lspOptions: { tabSize: 12 } });
+    assert.strictEqual(rBadIndent.config.indentSize, 2);
+
+    // 4. CLI maxFileSize precedence: CLI override > mdl.project.json > default
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-fmt-prec-"));
+    try {
+      fs.writeFileSync(
+        path.join(tmp, "mdl.project.json"),
+        JSON.stringify({ limits: { maxFileSize: 2048 } }),
+        "utf8"
+      );
+      const medium = `<DEFINE BIG ()\n${"  1\n".repeat(700)}>\n`; // ~2815 bytes (> 2048)
+      const file = path.join(tmp, "big.mdl");
+      fs.writeFileSync(file, medium, "utf8");
+
+      // Without --max-file-size, project limit (2048) skips the 2815-byte file cleanly
+      let err = "";
+      const projectPath = path.join(tmp, "mdl.project.json");
+      const codeProjectLimit = await runCli(["--check", "--strict", "--project", projectPath, file], {
+        stdout: () => {},
+        stderr: (s: string) => {
+          err += s;
+        },
+        readStdin: async () => Buffer.alloc(0),
+      });
+      assert.strictEqual(codeProjectLimit, 1, `Expected project limit skip exit 1, got ${codeProjectLimit}: ${err}`);
+      assert.ok(err.includes("Skipping oversized file"), `Expected oversized skip message, got: ${err}`);
+
+      // With --max-file-size 4096, CLI override wins over project limit 2048
+      err = "";
+      const codeCliOverride = await runCli(
+        ["--check", "--strict", "--project", projectPath, "--max-file-size", "4096", file],
+        {
+          stdout: () => {},
+          stderr: (s: string) => {
+            err += s;
+          },
+          readStdin: async () => Buffer.alloc(0),
+        }
+      );
+      assert.strictEqual(codeCliOverride, 0, `Expected CLI --max-file-size 4096 to override project 2048: ${err}`);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 
   it("matches golden fixtures", async () => {

@@ -107,7 +107,16 @@ export async function run(): Promise<void> {
     fmtDoc.uri,
     { tabSize: 2, insertSpaces: true }
   );
-  assert.ok(fmtEdits && fmtEdits.length === 1 && fmtEdits[0].newText === "  ");
+  assert.ok(
+    fmtEdits &&
+      fmtEdits.length === 1 &&
+      fmtEdits[0].range.start.line === 1 &&
+      fmtEdits[0].range.start.character === 0 &&
+      fmtEdits[0].range.end.line === 1 &&
+      fmtEdits[0].range.end.character === 0 &&
+      fmtEdits[0].newText === "  ",
+    "Expected formatting edit at line 1 col 0 inserting 2 spaces"
+  );
 
   // 3. Object-aware commenting
   const commentEditor = await vscode.window.showTextDocument(fmtDoc);

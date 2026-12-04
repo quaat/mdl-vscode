@@ -67,57 +67,28 @@ function nonTriviaChildren(
   return filtered;
 }
 
-function bindingListCustomizesReader(
-  listNode: CstNode,
-  cache: WeakMap<CstNode, CstNode[]>
-): string | undefined {
-  for (const item of nonTriviaChildren(listNode, cache)) {
-    if (item.kind === "Atom" && item.token?.kind === "atom") {
-      if (READER_CUSTOMIZATION_ATOMS.has(item.token.pname)) {
-        return item.token.pname;
-      }
-    } else if (item.kind === "List") {
-      const first = nonTriviaChildren(item, cache)[0];
-      if (
-        first?.kind === "Atom" &&
-        first.token?.kind === "atom" &&
-        READER_CUSTOMIZATION_ATOMS.has(first.token.pname)
-      ) {
-        return first.token.pname;
-      }
-    }
-  }
-  return undefined;
-}
-
 function isReadEvalLayoutSafe(
   readMacroNode: CstNode,
   cache: WeakMap<CstNode, CstNode[]>
 ): boolean {
-  let cur: CstNode | undefined = nonTriviaChildren(readMacroNode, cache)[0];
-  while (cur) {
-    if (
-      cur.kind === "Atom" ||
-      cur.kind === "Number" ||
-      cur.kind === "String" ||
-      cur.kind === "Character"
-    ) {
-      return true;
-    }
-    if (cur.kind === "Form") {
-      // Only %<> (empty form -> #FALSE ()) is guaranteed pure and layout-independent;
-      // any non-empty Form can call rebound/redefined/OBLIST-shadowed functions or read channels.
-      return nonTriviaChildren(cur, cache).length === 0;
-    }
-    if (cur.kind === "ReadMacro") {
-      // Nested ReadMacro is checked independently by checkAbstention's main walk
-      return true;
-    }
-    if (cur.kind === "GVal" || cur.kind === "LVal" || cur.kind === "Quote") {
-      cur = nonTriviaChildren(cur, cache)[0];
-      continue;
-    }
-    return false;
+  const cur = nonTriviaChildren(readMacroNode, cache)[0];
+  if (!cur) return false;
+  if (
+    cur.kind === "Atom" ||
+    cur.kind === "Number" ||
+    cur.kind === "String" ||
+    cur.kind === "Character"
+  ) {
+    return true;
+  }
+  if (cur.kind === "Form") {
+    // Only %<> (empty form -> #FALSE ()) is guaranteed pure and layout-independent;
+    // any non-empty Form can call rebound/redefined/OBLIST-shadowed functions or read channels.
+    return nonTriviaChildren(cur, cache).length === 0;
+  }
+  if (cur.kind === "ReadMacro") {
+    // Nested ReadMacro is checked independently by checkAbstention's main walk
+    return true;
   }
   return false;
 }
@@ -174,62 +145,26 @@ function checkAbstention(
         };
       }
     }
+    if (node.kind === "String" && node.token?.kind === "string") {
+      const inner = node.token.text.length >= 2 ? node.token.text.slice(1, -1) : "";
+      if (READER_CUSTOMIZATION_ATOMS.has(inner)) {
+        return {
+          code: "MDL-FMT-READER-CUSTOMIZED",
+          reason: `Document references "${inner}"; abstaining from formatting.`,
+        };
+      }
+      if (EVAL_CUSTOMIZATION_ATOMS.has(inner)) {
+        return {
+          code: "MDL-FMT-EVAL-CUSTOMIZED",
+          reason: `Document references "${inner}"; abstaining from formatting.`,
+        };
+      }
+    }
     if (node.kind === "ReadMacro" && !isReadEvalLayoutSafe(node, cache)) {
       return {
         code: "MDL-FMT-READ-EVAL",
         reason: "Document contains read-time evaluation that may depend on source whitespace; abstaining from formatting.",
       };
-    }
-    if (node.kind === "Form") {
-      const elems = nonTriviaChildren(node, cache);
-      if (elems.length >= 2) {
-        const head = elems[0];
-        if (head.kind === "Atom" && head.token?.kind === "atom") {
-          const hName = head.token.pname;
-          const unqualified =
-            head.token.trailers.length === 0 ||
-            (head.token.trailers.length === 1 && head.token.trailers[0] === "");
-          if (unqualified) {
-            if (hName === "SET" || hName === "SETG" || hName === "BIND") {
-              const target = elems[1];
-              if (
-                target.kind === "Atom" &&
-                target.token?.kind === "atom" &&
-                READER_CUSTOMIZATION_ATOMS.has(target.token.pname)
-              ) {
-                return {
-                  code: "MDL-FMT-READER-CUSTOMIZED",
-                  reason: `Document customizes ${target.token.pname}; abstaining from formatting.`,
-                };
-              }
-            }
-            if ((hName === "BIND" || hName === "PROG" || hName === "REPEAT") && elems[1].kind === "List") {
-              const customized = bindingListCustomizesReader(elems[1], cache);
-              if (customized) {
-                return {
-                  code: "MDL-FMT-READER-CUSTOMIZED",
-                  reason: `Document binds ${customized}; abstaining from formatting.`,
-                };
-              }
-            } else if (
-              hName === "PUT" &&
-              (elems[1].kind === "LVal" || elems[1].kind === "GVal")
-            ) {
-              const inner = nonTriviaChildren(elems[1], cache)[0];
-              if (
-                inner?.kind === "Atom" &&
-                inner.token?.kind === "atom" &&
-                READER_CUSTOMIZATION_ATOMS.has(inner.token.pname)
-              ) {
-                return {
-                  code: "MDL-FMT-READER-CUSTOMIZED",
-                  reason: `Document mutates ${inner.token.pname}; abstaining from formatting.`,
-                };
-              }
-            }
-          }
-        }
-      }
     }
     for (let i = node.children.length - 1; i >= 0; i--) {
       stack.push(node.children[i]);
