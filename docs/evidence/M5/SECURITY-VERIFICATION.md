@@ -9,5 +9,5 @@
 | No shell interpolation / argument injection | `child_process.spawn(..., { shell: false })`, `FLOAD_LOADER_DRIVER` passes paths via `current-command-line-arguments` | `runtime.test.ts` (spaces, `$(...)`, `;`, quotes) | `PASS` |
 | Env hijacking prevention | `FORBIDDEN_PROJECT_ENV_KEYS` (`PATH`, `PATHEXT`, `LD_PRELOAD`, `DYLD_INSERT_LIBRARIES`, `PLTCOLLECTS`, etc.) rejected in `validateProjectConfig` and stripped in `buildSafeSpawnEnv` | `workspace.test.ts` + `runtime.test.ts` | `PASS` |
 | Bounded filesystem & test discovery | `readBoundedFilePrefixWithinRoot` (`O_NOFOLLOW`/`O_NONBLOCK` + canonical root check), shared 200-file / 10 MiB discovery cap across roots | `workspace.test.ts` + `testing.ts` | `PASS` |
-| Bounded output & timeouts | `DEFAULT_MAX_OUTPUT_BYTES = 1 MiB`, `DEFAULT_PROBE_TIMEOUT_MS = 10s`, `DEFAULT_TEST_TIMEOUT_MS = 30s`, UTF-8-safe cross-chunk truncation | `runtime.test.ts` + `subprocess.test.ts` | `PASS` |
+| Bounded output & timeouts | `DEFAULT_MAX_OUTPUT_BYTES = 1 MiB`, `DEFAULT_PROBE_TIMEOUT_MS = 30s`, `DEFAULT_TEST_TIMEOUT_MS = 30s`, UTF-8-safe cross-chunk truncation | `runtime.test.ts` + `subprocess.test.ts` | `PASS` |
 | Static test discovery without evaluation | `discoverTestsStatic` uses `@mdl-tools/syntax` (`parse`) only | `runtime.test.ts` + `verify-examples.mjs` | `PASS` |

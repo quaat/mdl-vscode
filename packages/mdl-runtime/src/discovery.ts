@@ -8,7 +8,7 @@ import {
   resolveTrustedExecutable,
 } from "./runner";
 
-export const DEFAULT_PROBE_TIMEOUT_MS = 10_000;
+export const DEFAULT_PROBE_TIMEOUT_MS = 30_000;
 
 export function parseRacketVersion(output: string): { version: string; vmKind: RuntimeVmKind } {
   const verMatch = /Welcome to Racket\s+v([^\s\[]+)/i.exec(output);
