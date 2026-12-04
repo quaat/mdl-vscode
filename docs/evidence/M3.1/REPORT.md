@@ -1,18 +1,21 @@
 # M3.1 Production Stabilization Report (`0.3.1`)
 
-- **Status**: `PASS`
+- **Verification Status**: `PASS` (all local & hosted CI gates passed; maintainer merge & release tag pending authorization — not yet `released`)
 - **Baseline commit**: `a3e2d23f1d4642f5e88cfc650b81c9ec60e89b60` (`main`)
 - **Branch / PR**: `m3.1-production-stabilization` ([PR #1](https://github.com/quaat/mdl-vscode/pull/1))
-- **Hosted CI (`8a83964`)**:
-  - **CI** (`ubuntu-24.04` Node 20/22, `windows-2022` Node 22, `macos-15` Node 22): `PASS` — https://github.com/quaat/mdl-vscode/actions/runs/47300766719
-  - **Differential Conformance**: `PASS` — https://github.com/quaat/mdl-vscode/actions/runs/47300766735
-  - **MDL Lint Example**: `PASS` — https://github.com/quaat/mdl-vscode/actions/runs/47300766721
+- **Code-bearing / Evidence commits**:
+  - Prior code baseline `8a83964`: passed hosted CI ([run 47300766719](https://github.com/quaat/mdl-vscode/actions/runs/47300766719), [run 47300766735](https://github.com/quaat/mdl-vscode/actions/runs/47300766735), [run 47300766721](https://github.com/quaat/mdl-vscode/actions/runs/47300766721)).
+  - Code-bearing & test-fix commit `5163149`: replaced fixed 300ms delay in `suite.test.ts` with deterministic bounded readiness polling; passed all 6 hosted CI checks including two consecutive `macos-15` runs:
+    - **CI** (`ubuntu-24.04` Node 20/22, `windows-2022` Node 22, `macos-15` Node 22 — initial + rerun): `PASS` — https://github.com/quaat/mdl-vscode/actions/runs/47314411834
+    - **Differential Conformance**: `PASS` — https://github.com/quaat/mdl-vscode/actions/runs/47314411887
+    - **MDL Lint Example**: `PASS` — https://github.com/quaat/mdl-vscode/actions/runs/47314411923
 - **Target version**: `0.3.1`
 - **Upstream pinned corpora** (`sources.lock.json`):
-  - `mdl_docs`: `55bb606139c255e0d419bb3f9aa93572ef989677`
+  - `mdl_docs`: `89707367b951ea79bedc71f51ab213886e0f62ce`
+  - `mit_zork`: `d94501340842e006791fce0757dc0043b8ec8916`
+  - `mdlzork`: `bdcd4a671b4707f7acad5a2e3aa3cc9f51bf19b3`
   - `mdl_racket`: `f17e7b9a3458443a8cbfcb00e36e822cd0da6c41`
-  - `mdlzork`: `c685f4b7e6d44432a36bb076253c1557795958a1`
-  - `mdl_websrv`: `ab48b8c04e325d05a47439a81f377355b4e4c703`
+  - `mdl_websrv`: `04f6299d1b98a6536e602b0de56d96f48125470c`
 
 ## Summary of Changes
 
@@ -43,6 +46,6 @@
 | VS Code integration (`1.90.2` + `1.96.4` + Restricted Mode) | `npm run test:integration` | `PASS` | `7/7 passing` on both `1.90.2` and `1.96.4` + Restricted Mode `isTrusted=false` |
 | Benchmarks (8 workloads) | `node --expose-gc scripts/bench-m3.1.mjs` | `PASS` | See [PERFORMANCE.md](PERFORMANCE.md) |
 | Release guards & package allowlists | `node scripts/test-release-guards.mjs && node scripts/verify-package-contents.mjs` | `PASS` | VSIX (13 entries), lint tgz (4), lsp tgz (4) |
-| Artifact smoke tests | `smoke-vsix.mjs`, `smoke-lint-pkg.mjs`, `smoke-lsp-pkg.mjs` | `PASS` | All 3 `0.3.1` artifacts verified in isolated dirs |
+| Artifact smoke tests | `smoke-vsix.mjs`, `smoke-lint-pkg.mjs`, `smoke-lsp-pkg.mjs` | `PASS` | `0.3.1` `smoke-vsix.mjs` verified VSIX archive entries and CLI install (`--list-extensions`); packaged VSIX runtime activation gate is added in M4 (`0.4.0`) |
 | Dependency audit | `npm audit --omit=dev` | `PASS` | `0 vulnerabilities` |
 | Independent adversarial review | `codex exec --sandbox read-only` (`gpt-6.2-sol`) | `PASS` (all code/security Highs resolved) | See [INDEPENDENT-REVIEW.md](INDEPENDENT-REVIEW.md) |
