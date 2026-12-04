@@ -118,12 +118,14 @@ function isReadEvalLayoutSafe(
   ) {
     return true;
   }
-  if (inner.kind !== "Form" && inner.kind !== "Typed") return false;
+  if (inner.kind !== "Form") return false;
 
   const subStack: CstNode[] = [inner];
   while (subStack.length > 0) {
     const cur = subStack.pop()!;
-    if (cur.kind === "Form") {
+    if (cur.kind === "Typed") {
+      return false;
+    } else if (cur.kind === "Form") {
       const fElems = nonTriviaChildren(cur, cache);
       if (fElems.length > 0) {
         const fHead = fElems[0];
@@ -270,19 +272,19 @@ function tokenCovering(tokens: Token[], offset: number): Token | undefined {
 interface MonotonicCstCursor {
   stack: CstNode[];
   containers: CstNode[];
-  commentDepth: number;
+  comments: CstNode[];
 }
 
 function createMonotonicCursor(doc: DocumentNode): MonotonicCstCursor {
-  return { stack: [doc], containers: [], commentDepth: 0 };
+  return { stack: [doc], containers: [], comments: [] };
 }
 
 function advanceCursor(cursor: MonotonicCstCursor, offset: number): void {
-  const { stack, containers } = cursor;
+  const { stack, containers, comments } = cursor;
   while (stack.length > 1 && offset >= stack[stack.length - 1].end) {
     const popped = stack.pop()!;
-    if (popped.kind === "Comment") {
-      cursor.commentDepth -= 1;
+    if (comments.length > 0 && comments[comments.length - 1] === popped) {
+      comments.pop();
     }
     if (containers.length > 0 && containers[containers.length - 1] === popped) {
       containers.pop();
@@ -309,7 +311,7 @@ function advanceCursor(cursor: MonotonicCstCursor, offset: number): void {
     if (!found) break;
     stack.push(found);
     if (found.kind === "Comment") {
-      cursor.commentDepth += 1;
+      comments.push(found);
     }
     if (isContainerNode(found)) {
       containers.push(found);
@@ -335,15 +337,8 @@ function isStrictlyInsideProtectedSpanCursor(
     return true;
   }
   advanceCursor(cursor, offset);
-  // Strictly inside Comment node (not at its opening ';')
-  if (cursor.commentDepth > 0) {
-    for (let i = cursor.stack.length - 1; i >= 1; i--) {
-      if (cursor.stack[i].kind === "Comment") {
-        return offset > cursor.stack[i].start;
-      }
-    }
-  }
-  return false;
+  const topComment = cursor.comments[cursor.comments.length - 1];
+  return topComment !== undefined && offset > topComment.start;
 }
 
 function enclosingContainerCursor(cursor: MonotonicCstCursor, offset: number): CstNode | undefined {

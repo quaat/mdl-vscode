@@ -182,6 +182,7 @@ describe("@mdl-tools/formatter (M4)", () => {
     // Round 3: OBLIST-qualified ReadMacro head, %#FORM, 4000 nested quotes, and hard cap clamping
     assert.strictEqual(formatDocument("%<LIST <LIST!-MY-OBLIST>>  \n").code, "MDL-FMT-READ-EVAL");
     assert.strictEqual(formatDocument("%#FORM <TAKE-CHAR>  \n").code, "MDL-FMT-READ-EVAL");
+    assert.strictEqual(formatDocument("%#FORM (TAKE-CHAR)  \n").code, "MDL-FMT-READ-EVAL");
     const quotes4k = "'".repeat(4000) + "<A\n1>\n";
     const tq = performance.now();
     const rq = formatDocument(quotes4k);
