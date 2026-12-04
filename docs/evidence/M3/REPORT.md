@@ -23,4 +23,5 @@
 
 ## Hosted CI Runs
 
-- Pending push to `origin/main` (will be updated immediately after CI completes).
+- **CI (Ubuntu 24.04 Node 20 & 22, Windows 2022 Node 22, macOS 15 Node 22)**: `https://github.com/quaat/mdl-vscode/actions/runs/47291624706` (`success` on `54dc3249d037683f5199613d2b5cd682f3018c43`)
+- **Differential Conformance (`MDL_CI_STRICT=1`, Racket 8.10 BC)**: `https://github.com/quaat/mdl-vscode/actions/runs/47291624646` (`success` on `54dc3249d037683f5199613d2b5cd682f3018c43`)

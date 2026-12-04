@@ -6,5 +6,5 @@
 | M1 | Phase 1: `mdl-syntax`, TextMate grammar, basic VS Code extension, VSIX | `PASS` (formally accepted) | M1.1 CI green: [M1.1 Report](evidence/M1.1/REPORT.md) |
 | M2 | Phase 2: Shared language intelligence (`mdl-registry`, `mdl-analysis`, `mdl-lint`) | `PASS` | v0.2.0 RC: [M2 Report](evidence/M2/REPORT.md) |
 | M2.1 | Semantic stabilization: case-sensitivity, eval contexts, registry v2, strict lint | `PASS` | Evidence: [M2.1 Report](evidence/M2.1/REPORT.md) |
-| M3 | Phase 3: `mdl-workspace`, `mdl-language-server` (LSP), `v0.3.0` VS Code client | `IN PROGRESS` | Local build/tests/smoke PASS; awaiting independent review & hosted CI |
+| M3 | Phase 3: `mdl-workspace`, `mdl-language-server` (LSP), `v0.3.0` VS Code client | `PASS` | v0.3.0 RC; multi-OS CI & conformance green: [M3 Report](evidence/M3/REPORT.md) |
 | M4 | Phase 4: Conservative formatter | `NOT STARTED` | Blocked on M3 |
