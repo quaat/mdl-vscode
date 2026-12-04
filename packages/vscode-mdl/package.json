@@ -24,7 +24,10 @@
     "untrustedWorkspaces": {
       "supported": true
     },
-    "virtualWorkspaces": true
+    "virtualWorkspaces": {
+      "supported": "limited",
+      "description": "Single-file syntax, diagnostics, hover, and editing work in virtual workspaces; workspace-wide indexing and FLOAD resolution require local filesystem roots."
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && node build.mjs",

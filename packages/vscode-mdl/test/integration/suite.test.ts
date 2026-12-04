@@ -11,23 +11,27 @@ describe("MDL VS Code Extension Integration Suite", () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it("detects .mdl, .mud, and extension-less #lang mdl files", async () => {
+  it("detects .mdl, .mud, and extension-less #lang mdl files without modifying #lang racket", async () => {
     const mdlFile = path.join(tmpDir, "test.mdl");
     const mudFile = path.join(tmpDir, "test.mud");
     const langFile = path.join(tmpDir, "noext");
+    const rktPlain = path.join(tmpDir, "other-lang");
     fs.writeFileSync(mdlFile, "<+ 1 2>\n", "utf8");
     fs.writeFileSync(mudFile, "<+ 3 4>\n", "utf8");
     fs.writeFileSync(langFile, "#lang mdl\n<+ 5 6>\n", "utf8");
+    fs.writeFileSync(rktPlain, "#lang racket\n(+ 1 2)\n", "utf8");
 
     const doc1 = await vscode.workspace.openTextDocument(mdlFile);
     const doc2 = await vscode.workspace.openTextDocument(mudFile);
     const doc3 = await vscode.workspace.openTextDocument(langFile);
+    const doc4 = await vscode.workspace.openTextDocument(rktPlain);
     // Allow async language detection to settle
     await new Promise((r) => setTimeout(r, 200));
 
     assert.strictEqual(doc1.languageId, "mdl");
     assert.strictEqual(doc2.languageId, "mdl");
     assert.strictEqual(doc3.languageId, "mdl");
+    assert.notStrictEqual(doc4.languageId, "mdl");
   });
 
   it("registers MDL commands", async () => {

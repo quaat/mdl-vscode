@@ -170,7 +170,7 @@ describe("vscode-mdl Unit, Snippets, Manual Index, and Security Tests", () => {
 
     const pkg = JSON.parse(fs.readFileSync(path.join(PKG_ROOT, "package.json"), "utf8"));
     assert.strictEqual(pkg.capabilities?.untrustedWorkspaces?.supported, true);
-    assert.strictEqual(pkg.capabilities?.virtualWorkspaces, true);
+    assert.strictEqual(pkg.capabilities?.virtualWorkspaces?.supported, "limited");
   });
 
   it("validates documentation base URLs (allows http/https, rejects file/javascript/command)", () => {
