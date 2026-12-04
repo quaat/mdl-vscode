@@ -246,6 +246,24 @@ function computeVisualColumn(
   return col;
 }
 
+function isOffsetInWhitespaceToken(doc: DocumentNode, offset: number): boolean {
+  const tokens = doc.tokens;
+  let lo = 0;
+  let hi = tokens.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const tok = tokens[mid];
+    if (offset < tok.start) {
+      hi = mid - 1;
+    } else if (offset >= tok.end) {
+      lo = mid + 1;
+    } else {
+      return tok.kind === "whitespace";
+    }
+  }
+  return false;
+}
+
 function computeLineEdits(
   text: string,
   doc: DocumentNode,
@@ -375,10 +393,14 @@ function computeLineEdits(
         edits.push({ start: lineStart, end: wsEnd, newText: newIndent });
       }
 
-      // Trim trailing spaces/tabs only if line end is outside protected spans
+      // Trim trailing spaces/tabs only when the characters belong to a whitespace token
       if (!isBlankLine && !isStrictlyInsideProtectedSpan(doc, contentEnd)) {
         let trimStart = contentEnd;
-        while (trimStart > wsEnd && (text[trimStart - 1] === " " || text[trimStart - 1] === "\t")) {
+        while (
+          trimStart > wsEnd &&
+          (text[trimStart - 1] === " " || text[trimStart - 1] === "\t") &&
+          isOffsetInWhitespaceToken(doc, trimStart - 1)
+        ) {
           trimStart -= 1;
         }
         if (trimStart < contentEnd) {

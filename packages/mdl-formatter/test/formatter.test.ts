@@ -114,6 +114,14 @@ describe("@mdl-tools/formatter (M4)", () => {
     );
   });
 
+  it("preserves !\\  and FOO\\  escaped spaces at EOL while trimming ordinary trailing spaces", () => {
+    const src = "<DEFINE F ()   \n<SET X !\\ \n  FOO\\ >>\n";
+    const res = formatDocument(src);
+    assert.strictEqual(res.status, "formatted");
+    assert.strictEqual(res.text, "<DEFINE F ()\n  <SET X !\\ \n       FOO\\ >>\n");
+    assert.strictEqual(formatDocument(res.text).changed, false);
+  });
+
   it("matches golden fixtures", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");

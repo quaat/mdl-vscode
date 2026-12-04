@@ -134,6 +134,9 @@ jobs:
       - name: Run differential conformance
         run: npm run test:differential
 
+      - name: Run formatter corpus conformance and Racket AST preservation
+        run: node scripts/verify-formatter-corpus.mjs
+
   package-and-verify:
     needs: [test-matrix, differential]
     runs-on: ubuntu-24.04
@@ -157,6 +160,7 @@ jobs:
           npm run package
           node scripts/smoke-lint-pkg.mjs
           node scripts/smoke-lsp-pkg.mjs
+          node scripts/smoke-fmt-pkg.mjs
 
       - name: Verify package contents allowlists
         run: node scripts/verify-package-contents.mjs
@@ -165,7 +169,7 @@ jobs:
         run: |
           VER="${GITHUB_REF_NAME#v}"
           cd dist
-          sha256sum "mdl-language-${VER}.vsix" "mdl-tools-lint-${VER}.tgz" "mdl-tools-language-server-${VER}.tgz" > SHA256SUMS
+          sha256sum "mdl-language-${VER}.vsix" "mdl-tools-lint-${VER}.tgz" "mdl-tools-language-server-${VER}.tgz" "mdl-tools-formatter-${VER}.tgz" > SHA256SUMS
           cd ..
           node -e '
             const fs = require("node:fs");
@@ -187,6 +191,7 @@ jobs:
             dist/mdl-language-*.vsix
             dist/mdl-tools-lint-*.tgz
             dist/mdl-tools-language-server-*.tgz
+            dist/mdl-tools-formatter-*.tgz
             dist/SHA256SUMS
             dist/PROVENANCE.json
           retention-days: 30

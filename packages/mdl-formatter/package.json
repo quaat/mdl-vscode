@@ -1,25 +1,23 @@
 {
   "name": "@mdl-tools/formatter",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "license": "MIT-0",
   "description": "Conservative, non-evaluating formatter and mdl-fmt CLI for historical MDL and MDL-Racket",
-  "main": "out/src/index.js",
+  "main": "dist/index.js",
   "types": "out/src/index.d.ts",
   "bin": {
     "mdl-fmt": "./dist/cli.js"
   },
   "files": [
     "dist/",
-    "out/src/",
+    "out/src/*.d.ts",
     "LICENSE",
     "README.md"
   ],
-  "dependencies": {
-    "@mdl-tools/syntax": "0.3.1"
-  },
   "devDependencies": {
-    "@mdl-tools/workspace": "0.3.1"
+    "@mdl-tools/syntax": "0.4.0",
+    "@mdl-tools/workspace": "0.4.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && node build.mjs",

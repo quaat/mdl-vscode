@@ -23,5 +23,15 @@ await esbuild.build({
   sourcemap: false,
 });
 
+await esbuild.build({
+  entryPoints: [path.join(__dirname, "src", "index.ts")],
+  bundle: true,
+  outfile: path.join(__dirname, "dist", "index.js"),
+  format: "cjs",
+  platform: "node",
+  target: "node20",
+  sourcemap: false,
+});
+
 fs.chmodSync(outFile, 0o755);
-console.log("[mdl-fmt] Bundled dist/cli.js");
+console.log("[mdl-fmt] Bundled dist/cli.js and dist/index.js");

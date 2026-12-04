@@ -43,3 +43,6 @@ jobs:
 
       - name: Run differential conformance against mdl/parser.rkt
         run: npm run test:differential
+
+      - name: Run formatter corpus conformance and Racket AST preservation
+        run: node scripts/verify-formatter-corpus.mjs
