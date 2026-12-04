@@ -102,16 +102,33 @@ export interface TestCaseResult {
   message?: string;
 }
 
+export type TestSuiteStatus =
+  | "passed"
+  | "failed"
+  | "cancelled"
+  | "timeout"
+  | "infrastructure-failure";
+
+export interface TestMarkerParseResult {
+  cases: TestCaseResult[];
+  malformedLines: string[];
+  duplicateNames: string[];
+}
+
 export interface TestSuiteResult {
   filePath: string;
+  status: TestSuiteStatus;
   outcome: ExecutionOutcome;
   cases: TestCaseResult[];
+  malformedLines: string[];
+  duplicateNames: string[];
+  missingTests: string[];
 }
 
 export interface SpawnedProcessHandle {
   readonly pid: number | undefined;
-  onStdout(listener: (chunk: string) => void): void;
-  onStderr(listener: (chunk: string) => void): void;
+  onStdout(listener: (chunk: Buffer) => void): void;
+  onStderr(listener: (chunk: Buffer) => void): void;
   onExit(listener: (code: number | null, signal: NodeJS.Signals | null) => void): void;
   onError(listener: (err: Error) => void): void;
   writeStdin(data: string): void;
@@ -127,5 +144,5 @@ export interface SpawnOptions {
 
 export interface ProcessAdapter {
   spawn(command: string, args: string[], options: SpawnOptions): SpawnedProcessHandle;
-  killProcessTree(pid: number, signal?: NodeJS.Signals): void;
+  killProcessTree(pid: number, signal?: NodeJS.Signals): Promise<void>;
 }

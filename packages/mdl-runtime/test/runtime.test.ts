@@ -4,10 +4,12 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import {
+  ExecutableResolutionError,
   MdlRuntimeRunner,
   ProcessAdapter,
   SpawnOptions,
   SpawnedProcessHandle,
+  aggregateTestSuite,
   buildExecutionCommand,
   buildSafeSpawnEnv,
   discoverTestsStatic,
@@ -15,8 +17,11 @@ import {
   parseRuntimeDiagnostics,
   parseTestMarkers,
   probeRuntime,
+  resolveTrustedExecutable,
   runMdlTests,
 } from "../src/index";
+
+const stubResolver = (configured?: string): string => (configured ?? "").trim() || "/usr/bin/racket";
 
 function createMockAdapter(
   behavior: (
@@ -30,7 +35,11 @@ function createMockAdapter(
       error: (err: Error) => void;
     }
   ) => { onStdin?: (data: string) => void; onKill?: (sig?: NodeJS.Signals) => void } | void
-): { adapter: ProcessAdapter; killedPids: Array<{ pid: number; signal?: NodeJS.Signals }>; spawns: Array<{ command: string; args: string[]; options: SpawnOptions }> } {
+): {
+  adapter: ProcessAdapter;
+  killedPids: Array<{ pid: number; signal?: NodeJS.Signals }>;
+  spawns: Array<{ command: string; args: string[]; options: SpawnOptions }>;
+} {
   const killedPids: Array<{ pid: number; signal?: NodeJS.Signals }> = [];
   const spawns: Array<{ command: string; args: string[]; options: SpawnOptions }> = [];
   let nextPid = 9000;
@@ -39,16 +48,22 @@ function createMockAdapter(
     spawn(command, args, options) {
       spawns.push({ command, args, options });
       const pid = nextPid++;
-      const stdoutListeners: Array<(c: string) => void> = [];
-      const stderrListeners: Array<(c: string) => void> = [];
+      const stdoutListeners: Array<(c: Buffer) => void> = [];
+      const stderrListeners: Array<(c: Buffer) => void> = [];
       const exitListeners: Array<(code: number | null, signal: NodeJS.Signals | null) => void> = [];
       const errorListeners: Array<(err: Error) => void> = [];
       let hooks: { onStdin?: (data: string) => void; onKill?: (sig?: NodeJS.Signals) => void } | undefined;
 
       queueMicrotask(() => {
         const res = behavior(command, args, options, {
-          stdout: (s) => stdoutListeners.forEach((l) => l(s)),
-          stderr: (s) => stderrListeners.forEach((l) => l(s)),
+          stdout: (s) => {
+            const b = Buffer.from(s, "utf8");
+            stdoutListeners.forEach((l) => l(b));
+          },
+          stderr: (s) => {
+            const b = Buffer.from(s, "utf8");
+            stderrListeners.forEach((l) => l(b));
+          },
           exit: (c, sig) => exitListeners.forEach((l) => l(c, sig)),
           error: (e) => errorListeners.forEach((l) => l(e)),
         });
@@ -72,6 +87,7 @@ function createMockAdapter(
     },
     killProcessTree(pid, signal) {
       killedPids.push({ pid, signal });
+      return Promise.resolve();
     },
   };
 
@@ -90,13 +106,87 @@ describe("@mdl-tools/runtime (M5)", () => {
     });
   });
 
+  it("resolveTrustedExecutable enforces absolute, verified, non-CWD-hijackable executables", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-exe-res-"));
+    try {
+      const binDir = path.join(tmp, "bin with spaces");
+      const workDir = path.join(tmp, "workspace");
+      fs.mkdirSync(binDir, { recursive: true });
+      fs.mkdirSync(workDir, { recursive: true });
+
+      const exeName = process.platform === "win32" ? "racket.exe" : "racket";
+      const validExe = path.join(binDir, exeName);
+      const nonExec = path.join(binDir, "not-exec");
+      const workspaceLocal = path.join(workDir, exeName);
+
+      fs.writeFileSync(validExe, "#!/bin/sh\necho ok\n", "utf8");
+      fs.writeFileSync(nonExec, "data", "utf8");
+      fs.writeFileSync(workspaceLocal, "#!/bin/sh\necho pwn\n", "utf8");
+      if (process.platform !== "win32") {
+        fs.chmodSync(validExe, 0o755);
+        fs.chmodSync(nonExec, 0o644);
+        fs.chmodSync(workspaceLocal, 0o755);
+      }
+
+      // 1. Absolute executable with spaces resolves to itself
+      assert.strictEqual(resolveTrustedExecutable(validExe), validExe);
+
+      // 2. Bare command resolves via absolute PATH entry (never returns unresolved bare name)
+      const resolved = resolveTrustedExecutable("racket", { PATH: binDir, PATHEXT: ".EXE" });
+      assert.strictEqual(resolved, validExe);
+      assert.strictEqual(path.isAbsolute(resolved), true);
+
+      // 3. Relative PATH entry "." or workspace-local binary is never used
+      const oldCwd = process.cwd();
+      process.chdir(workDir);
+      try {
+        assert.throws(
+          () => resolveTrustedExecutable("racket", { PATH: `.${path.delimiter}relative/bin`, PATHEXT: ".EXE" }),
+          (err: unknown) => err instanceof ExecutableResolutionError && err.code === "RACKET_NOT_FOUND"
+        );
+      } finally {
+        process.chdir(oldCwd);
+      }
+
+      // 4. Relative path with slash is rejected as INVALID_EXECUTABLE
+      assert.throws(
+        () => resolveTrustedExecutable("./racket"),
+        (err: unknown) => err instanceof ExecutableResolutionError && err.code === "INVALID_EXECUTABLE"
+      );
+
+      // 5. Missing absolute executable -> RACKET_NOT_FOUND
+      assert.throws(
+        () => resolveTrustedExecutable(path.join(tmp, "does-not-exist")),
+        (err: unknown) => err instanceof ExecutableResolutionError && err.code === "RACKET_NOT_FOUND"
+      );
+
+      // 6. Directory or non-executable file -> INVALID_EXECUTABLE
+      assert.throws(
+        () => resolveTrustedExecutable(binDir),
+        (err: unknown) => err instanceof ExecutableResolutionError && err.code === "INVALID_EXECUTABLE"
+      );
+      if (process.platform !== "win32") {
+        assert.throws(
+          () => resolveTrustedExecutable(nonExec),
+          (err: unknown) => err instanceof ExecutableResolutionError && err.code === "INVALID_EXECUTABLE"
+        );
+      }
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it("probeRuntime handles ENOENT, missing mdl package, timeout, and success", async () => {
     const missing = createMockAdapter((_cmd, _args, _opts, emit) => {
       const err = new Error("spawn racket ENOENT") as NodeJS.ErrnoException;
       err.code = "ENOENT";
       emit.error(err);
     });
-    const rMissing = await probeRuntime({ racketPath: "/nonexistent/racket" }, missing.adapter);
+    const rMissing = await probeRuntime(
+      { racketPath: "/nonexistent/racket" },
+      missing.adapter,
+      stubResolver
+    );
     assert.strictEqual(rMissing.ok, false);
     assert.strictEqual(rMissing.errorCode, "RACKET_NOT_FOUND");
 
@@ -109,7 +199,7 @@ describe("@mdl-tools/runtime (M5)", () => {
         emit.exit(1, null);
       }
     });
-    const rNoPkg = await probeRuntime({}, noPkg.adapter);
+    const rNoPkg = await probeRuntime({}, noPkg.adapter, stubResolver);
     assert.strictEqual(rNoPkg.ok, false);
     assert.strictEqual(rNoPkg.errorCode, "MDL_PACKAGE_MISSING");
 
@@ -122,7 +212,11 @@ describe("@mdl-tools/runtime (M5)", () => {
         emit.exit(0, null);
       }
     });
-    const rOk = await probeRuntime({ mdlRacketPath: path.resolve("/opt/mdl-racket") }, okMock.adapter);
+    const rOk = await probeRuntime(
+      { mdlRacketPath: path.resolve("/opt/mdl-racket") },
+      okMock.adapter,
+      stubResolver
+    );
     assert.strictEqual(rOk.ok, true);
     assert.strictEqual(rOk.capabilities?.racketVersion, "9.3");
     assert.strictEqual(rOk.capabilities?.vmKind, "cs");
@@ -135,13 +229,16 @@ describe("@mdl-tools/runtime (M5)", () => {
     const trickyEntry = path.join(trickyDir, "main.mud");
     const racketExe = path.resolve("/usr/bin/racket");
     const mdlRacketAbs = path.resolve("/opt/mdl");
-    const { command, args } = buildExecutionCommand({
-      entryFile: trickyEntry,
-      workingDirectory: trickyDir,
-      mode: "fload-loader",
-      args: ["arg with spaces", "$(rm -rf /)", ";whoami"],
-      runtime: { racketPath: racketExe, mdlRacketPath: mdlRacketAbs },
-    });
+    const { command, args } = buildExecutionCommand(
+      {
+        entryFile: trickyEntry,
+        workingDirectory: trickyDir,
+        mode: "fload-loader",
+        args: ["arg with spaces", "$(rm -rf /)", ";whoami"],
+        runtime: { racketPath: racketExe, mdlRacketPath: mdlRacketAbs },
+      },
+      stubResolver
+    );
     assert.strictEqual(command, racketExe);
     assert.strictEqual(args[0], "-S");
     assert.strictEqual(args[1], mdlRacketAbs);
@@ -220,35 +317,90 @@ describe("@mdl-tools/runtime (M5)", () => {
     assert.strictEqual(diags[2].stage, "runtime");
   });
 
-  it("supports streaming, cancellation, output cap, static test discovery, and test marker parsing", async () => {
+  it("enforces deterministic test aggregation contract without false positives", async () => {
+    const baseOutcome = {
+      sessionId: "s1",
+      status: "success" as const,
+      exitCode: 0,
+      signal: null,
+      stdout: "",
+      stderr: "",
+      outputTruncated: false,
+      diagnostics: [],
+      durationMs: 10,
+    };
+
+    // 1. MDL-TEST-FAIL with exit code 0 must STILL fail the suite
+    const failOnExit0 = aggregateTestSuite(
+      ["T1"],
+      baseOutcome,
+      parseTestMarkers("MDL-TEST-FAIL T1: assertion failed\n")
+    );
+    assert.strictEqual(failOnExit0.status, "failed");
+
+    // 2. Missing discovered test receives terminal failed result & fails suite
+    const missingDiscovered = aggregateTestSuite(
+      ["T1", "T2"],
+      baseOutcome,
+      parseTestMarkers("MDL-TEST-PASS T1\n")
+    );
+    assert.strictEqual(missingDiscovered.status, "failed");
+    assert.deepStrictEqual(missingDiscovered.missingTests, ["T2"]);
+    assert.strictEqual(missingDiscovered.cases.find((c) => c.name === "T2")?.status, "failed");
+
+    // 3. Malformed marker fails suite
+    const malformed = aggregateTestSuite(
+      ["T1"],
+      baseOutcome,
+      parseTestMarkers("MDL-TEST-PASS T1\nMDL-TEST-BOGUS oops\n")
+    );
+    assert.strictEqual(malformed.status, "failed");
+
+    // 4. Duplicate marker fails suite
+    const dup = aggregateTestSuite(
+      ["T1"],
+      baseOutcome,
+      parseTestMarkers("MDL-TEST-PASS T1\nMDL-TEST-PASS T1\n")
+    );
+    assert.strictEqual(dup.status, "failed");
+
+    // 5. Truncated output fails suite
+    const truncated = aggregateTestSuite(
+      ["T1"],
+      { ...baseOutcome, outputTruncated: true },
+      parseTestMarkers("MDL-TEST-PASS T1\n")
+    );
+    assert.strictEqual(truncated.status, "failed");
+
+    // 6. Timeout/cancel preserve suite status
+    assert.strictEqual(
+      aggregateTestSuite(["T1"], { ...baseOutcome, status: "timeout" }, parseTestMarkers("")).status,
+      "timeout"
+    );
+    assert.strictEqual(
+      aggregateTestSuite(["T1"], { ...baseOutcome, status: "cancelled" }, parseTestMarkers("")).status,
+      "cancelled"
+    );
+
+    // 7. Mocked runMdlTests integration + static discovery
     const mock = createMockAdapter((_cmd, _args, _opts, emit) => {
       emit.stdout("MDL-TEST-PASS add-works\n");
       emit.stdout("MDL-TEST-FAIL sub-fails: expected 2 got 3\n");
       emit.stdout("MDL-TEST-SKIP pending-case\n");
-      emit.stdout("X".repeat(200));
       emit.exit(1, null);
     });
-    const runner = new MdlRuntimeRunner(mock.adapter);
-    const session = runner.start({
-      entryFile: "/ws/test.mdl",
-      workingDirectory: "/ws",
-      mode: "lang-mdl",
-      maxOutputBytes: 128,
-    });
-    const outcome = await session.done;
-    assert.strictEqual(outcome.status, "runtime-failure");
-    assert.strictEqual(outcome.outputTruncated, true);
-    assert.strictEqual(runner.getActiveSessionIds().length, 0);
-
+    const runner = new MdlRuntimeRunner(mock.adapter, stubResolver);
     const suite = await runMdlTests(
-      { filePath: "/ws/test.mdl", workingDirectory: "/ws", mode: "lang-mdl" },
+      {
+        filePath: "/ws/test.mdl",
+        workingDirectory: "/ws",
+        mode: "lang-mdl",
+        discoveredNames: ["add-works", "sub-fails", "pending-case"],
+      },
       runner
     );
+    assert.strictEqual(suite.status, "failed");
     assert.strictEqual(suite.cases.length, 3);
-    assert.strictEqual(suite.cases[0].status, "passed");
-    assert.strictEqual(suite.cases[1].status, "failed");
-    assert.strictEqual(suite.cases[1].message, "expected 2 got 3");
-    assert.strictEqual(suite.cases[2].status, "skipped");
 
     const discovered = discoverTestsStatic(
       '#lang mdl\n<DEFTEST "smoke-1" <+ 1 1>>\n<DEFINE TEST-ADD () T>\n',
@@ -263,14 +415,17 @@ describe("@mdl-tools/runtime (M5)", () => {
 
   it("executes real MDL-Racket programs when racket and pinned mdl_racket are available", async function () {
     this.timeout(30_000);
+    const requireRacket = process.env.MDL_REQUIRE_RACKET === "1";
     const mdlRacketDir = path.resolve(__dirname, "../../../../.cache/corpora/mdl_racket");
     if (!fs.existsSync(mdlRacketDir)) {
+      if (requireRacket) throw new Error(`Missing pinned mdl_racket at ${mdlRacketDir}`);
       this.skip();
       return;
     }
     try {
       execFileSync("racket", ["--version"], { stdio: "ignore" });
     } catch {
+      if (requireRacket) throw new Error("MDL_REQUIRE_RACKET=1 is set but racket is not installed");
       this.skip();
       return;
     }

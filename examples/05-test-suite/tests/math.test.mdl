@@ -20,5 +20,5 @@
          <CRLF>
          #FALSE ())>>
 
-<TEST-ADD>
-<TEST-MUL>
+<COND (<AND <TEST-ADD> <TEST-MUL>> T)
+      (T <ERROR TEST-FAILURE "One or more MDL tests failed">)>

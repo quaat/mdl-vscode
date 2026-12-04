@@ -1,6 +1,12 @@
 import * as path from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { ProcessAdapter, ProbeResult, RuntimeConfig, RuntimeVmKind } from "./types";
-import { buildSafeSpawnEnv, defaultProcessAdapter, resolveTrustedExecutable } from "./runner";
+import {
+  ExecutableResolutionError,
+  buildSafeSpawnEnv,
+  defaultProcessAdapter,
+  resolveTrustedExecutable,
+} from "./runner";
 
 export const DEFAULT_PROBE_TIMEOUT_MS = 10_000;
 
@@ -27,6 +33,8 @@ function runBoundedProbeCommand(
   stderr: string;
 }> {
   return new Promise((resolve) => {
+    const stdoutDecoder = new StringDecoder("utf8");
+    const stderrDecoder = new StringDecoder("utf8");
     let stdout = "";
     let stderr = "";
     let settled = false;
@@ -40,23 +48,27 @@ function runBoundedProbeCommand(
       if (settled) return;
       settled = true;
       if (handle.pid !== undefined) {
-        adapter.killProcessTree(handle.pid, "SIGKILL");
+        void adapter.killProcessTree(handle.pid, "SIGKILL");
       } else {
         handle.kill("SIGKILL");
       }
+      stdout += stdoutDecoder.end();
+      stderr += stderrDecoder.end();
       resolve({ timedOut: true, exitCode: null, stdout, stderr });
     }, timeoutMs);
 
-    handle.onStdout((c) => {
-      if (stdout.length < 64 * 1024) stdout += c;
+    handle.onStdout((buf) => {
+      if (stdout.length < 64 * 1024) stdout += stdoutDecoder.write(buf);
     });
-    handle.onStderr((c) => {
-      if (stderr.length < 64 * 1024) stderr += c;
+    handle.onStderr((buf) => {
+      if (stderr.length < 64 * 1024) stderr += stderrDecoder.write(buf);
     });
     handle.onError((err) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      stdout += stdoutDecoder.end();
+      stderr += stderrDecoder.end();
       resolve({
         timedOut: false,
         spawnError: err as NodeJS.ErrnoException,
@@ -69,6 +81,8 @@ function runBoundedProbeCommand(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      stdout += stdoutDecoder.end();
+      stderr += stderrDecoder.end();
       resolve({ timedOut: false, exitCode: code, stdout, stderr });
     });
   });
@@ -80,18 +94,27 @@ function runBoundedProbeCommand(
  */
 export async function probeRuntime(
   config: RuntimeConfig = {},
-  adapter: ProcessAdapter = defaultProcessAdapter
+  adapter: ProcessAdapter = defaultProcessAdapter,
+  resolveExecutable: (configured?: string) => string = resolveTrustedExecutable
 ): Promise<ProbeResult> {
   let racketPath: string;
   try {
-    racketPath = resolveTrustedExecutable(config.racketPath);
+    racketPath = resolveExecutable(config.racketPath);
   } catch (err) {
+    if (err instanceof ExecutableResolutionError) {
+      return {
+        ok: false,
+        errorCode: err.code,
+        message: err.message,
+      };
+    }
     return {
       ok: false,
       errorCode: "INVALID_EXECUTABLE",
       message: err instanceof Error ? err.message : String(err),
     };
   }
+
   const mdlRacketPath = config.mdlRacketPath?.trim() || undefined;
   if (mdlRacketPath && (mdlRacketPath.includes("\0") || !path.isAbsolute(mdlRacketPath))) {
     return {

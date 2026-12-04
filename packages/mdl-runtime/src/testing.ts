@@ -2,10 +2,13 @@ import { CstNode, LineIndex, parse } from "@mdl-tools/syntax";
 import { MdlRuntimeRunner, RunningSession } from "./runner";
 import {
   ExecutionMode,
+  ExecutionOutcome,
   RuntimeConfig,
   TestCaseInfo,
   TestCaseResult,
+  TestMarkerParseResult,
   TestSuiteResult,
+  TestSuiteStatus,
 } from "./types";
 
 export const DEFAULT_TEST_TIMEOUT_MS = 30_000;
@@ -77,29 +80,109 @@ export function discoverTestsStatic(source: string, filePath: string): TestCaseI
   return results;
 }
 
-export function parseTestMarkers(stdout: string): TestCaseResult[] {
+export function parseTestMarkers(stdout: string): TestMarkerParseResult {
   const cases: TestCaseResult[] = [];
+  const malformedLines: string[] = [];
+  const duplicateNames: string[] = [];
+  const seen = new Set<string>();
+
+  const recordCase = (entry: TestCaseResult): void => {
+    if (seen.has(entry.name)) {
+      duplicateNames.push(entry.name);
+    } else {
+      seen.add(entry.name);
+    }
+    cases.push(entry);
+  };
+
   for (const line of stdout.split(/\r?\n/)) {
-    const passMatch = /^MDL-TEST-PASS\s+(.+)$/.exec(line);
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("MDL-TEST-")) continue;
+
+    const passMatch = /^MDL-TEST-PASS\s+(.+)$/.exec(trimmed);
     if (passMatch) {
-      cases.push({ name: passMatch[1].trim(), status: "passed" });
-      continue;
+      const name = passMatch[1].trim();
+      if (name.length > 0) {
+        recordCase({ name, status: "passed" });
+        continue;
+      }
     }
-    const failMatch = /^MDL-TEST-FAIL\s+([^:]+):\s*(.*)$/.exec(line);
+    const failMatch = /^MDL-TEST-FAIL\s+([^:]+):\s*(.*)$/.exec(trimmed);
     if (failMatch) {
-      cases.push({
-        name: failMatch[1].trim(),
-        status: "failed",
-        message: failMatch[2].trim(),
-      });
-      continue;
+      const name = failMatch[1].trim();
+      if (name.length > 0) {
+        recordCase({
+          name,
+          status: "failed",
+          message: failMatch[2].trim(),
+        });
+        continue;
+      }
     }
-    const skipMatch = /^MDL-TEST-SKIP\s+(.+)$/.exec(line);
+    const skipMatch = /^MDL-TEST-SKIP\s+(.+)$/.exec(trimmed);
     if (skipMatch) {
-      cases.push({ name: skipMatch[1].trim(), status: "skipped" });
+      const name = skipMatch[1].trim();
+      if (name.length > 0) {
+        recordCase({ name, status: "skipped" });
+        continue;
+      }
+    }
+    malformedLines.push(trimmed);
+  }
+
+  return { cases, malformedLines, duplicateNames };
+}
+
+/**
+ * Deterministic test suite aggregation contract:
+ * - Every discovered test receives a terminal result (missing tests are failed).
+ * - Any failed marker, missing test, malformed marker, duplicate marker,
+ *   output truncation, or non-zero exit prevents a "passed" suite status.
+ */
+export function aggregateTestSuite(
+  discoveredNames: string[],
+  outcome: ExecutionOutcome,
+  parsed: TestMarkerParseResult
+): { status: TestSuiteStatus; cases: TestCaseResult[]; missingTests: string[] } {
+  const cases = [...parsed.cases];
+  const reportedNames = new Set(cases.map((c) => c.name));
+  const missingTests: string[] = [];
+
+  for (const name of discoveredNames) {
+    if (!reportedNames.has(name)) {
+      missingTests.push(name);
+      cases.push({
+        name,
+        status: "failed",
+        message: "Test did not report a result.",
+      });
     }
   }
-  return cases;
+
+  if (outcome.status === "cancelled") {
+    return { status: "cancelled", cases, missingTests };
+  }
+  if (outcome.status === "timeout") {
+    return { status: "timeout", cases, missingTests };
+  }
+  if (outcome.status === "infrastructure-failure") {
+    return { status: "infrastructure-failure", cases, missingTests };
+  }
+
+  const anyFailedCase = cases.some((c) => c.status === "failed");
+  const passed =
+    outcome.status === "success" &&
+    !outcome.outputTruncated &&
+    parsed.malformedLines.length === 0 &&
+    parsed.duplicateNames.length === 0 &&
+    missingTests.length === 0 &&
+    !anyFailedCase;
+
+  return {
+    status: passed ? "passed" : "failed",
+    cases,
+    missingTests,
+  };
 }
 
 export interface RunTestsRequest {
@@ -109,6 +192,7 @@ export interface RunTestsRequest {
   runtime?: RuntimeConfig;
   env?: Record<string, string>;
   timeoutMs?: number;
+  discoveredNames?: string[];
   onSession?: (session: RunningSession) => void;
 }
 
@@ -127,10 +211,15 @@ export async function runMdlTests(
   req.onSession?.(session);
   session.endStdin();
   const outcome = await session.done;
-  const cases = parseTestMarkers(outcome.stdout);
+  const parsed = parseTestMarkers(outcome.stdout);
+  const aggregated = aggregateTestSuite(req.discoveredNames ?? [], outcome, parsed);
   return {
     filePath: req.filePath,
+    status: aggregated.status,
     outcome,
-    cases,
+    cases: aggregated.cases,
+    malformedLines: parsed.malformedLines,
+    duplicateNames: parsed.duplicateNames,
+    missingTests: aggregated.missingTests,
   };
 }

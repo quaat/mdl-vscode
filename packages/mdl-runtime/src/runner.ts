@@ -1,6 +1,7 @@
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { parseRuntimeDiagnostics } from "./diagnostics";
 import {
   ExecutionOutcome,
@@ -32,6 +33,16 @@ const FORBIDDEN_ENV_KEYS = new Set([
   "RACKET_EXE",
 ]);
 
+export class ExecutableResolutionError extends Error {
+  constructor(
+    public readonly code: "RACKET_NOT_FOUND" | "INVALID_EXECUTABLE",
+    message: string
+  ) {
+    super(message);
+    this.name = "ExecutableResolutionError";
+  }
+}
+
 /**
  * Racket `-e` driver for historical `.mud` / `.mdl` files using `mdl/loader`.
  * Receives `<rootDir>` and `<relEntry>` strictly via `current-command-line-arguments`
@@ -56,26 +67,74 @@ const FLOAD_LOADER_DRIVER = `
     (exit 1)))
 `.trim();
 
+function isExecutableFile(candidate: string, env: NodeJS.ProcessEnv): boolean {
+  let st: fs.Stats;
+  try {
+    st = fs.statSync(candidate);
+  } catch {
+    return false;
+  }
+  if (!st.isFile()) return false;
+  if (process.platform === "win32") {
+    const exts = (env.PATHEXT ?? ".EXE;.CMD;.BAT;.COM")
+      .split(";")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    const lower = candidate.toLowerCase();
+    return exts.some((ext) => lower.endsWith(ext));
+  }
+  try {
+    fs.accessSync(candidate, fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Resolve a configured Racket executable safely so workspace CWD can never
- * hijack relative paths or Windows CWD-first bare command lookup.
+ * Resolve a configured Racket executable to an absolute, verified executable path.
+ * Never returns an unresolved bare command name or relative path, and skips
+ * relative / `.` PATH entries so workspace CWD cannot hijack lookup.
  */
-export function resolveTrustedExecutable(configured?: string): string {
+export function resolveTrustedExecutable(
+  configured?: string,
+  env: NodeJS.ProcessEnv = process.env
+): string {
   const raw = (configured ?? "").trim() || "racket";
   if (raw.includes("\0")) {
-    throw new Error("Executable path contains NUL byte.");
+    throw new ExecutableResolutionError("INVALID_EXECUTABLE", "Executable path contains NUL byte.");
   }
   if (raw.includes("/") || raw.includes("\\")) {
     if (!path.isAbsolute(raw)) {
-      throw new Error(`Configured executable path must be absolute: '${raw}'`);
+      throw new ExecutableResolutionError(
+        "INVALID_EXECUTABLE",
+        `Configured executable path must be absolute: '${raw}'`
+      );
+    }
+    if (!fs.existsSync(raw)) {
+      throw new ExecutableResolutionError(
+        "RACKET_NOT_FOUND",
+        `Racket executable not found at '${raw}'.`
+      );
+    }
+    if (!isExecutableFile(raw, env)) {
+      throw new ExecutableResolutionError(
+        "INVALID_EXECUTABLE",
+        `Configured path '${raw}' is not an executable regular file.`
+      );
     }
     return raw;
   }
-  const pathEnv = process.env.PATH ?? process.env.Path ?? "";
+
+  const pathEnv = env.PATH ?? env.Path ?? "";
   const exts =
     process.platform === "win32"
-      ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT;.COM").split(";").filter(Boolean)
+      ? (env.PATHEXT ?? ".EXE;.CMD;.BAT;.COM")
+          .split(";")
+          .map((e) => e.trim())
+          .filter(Boolean)
       : [""];
+
   for (const dir of pathEnv.split(path.delimiter)) {
     if (!dir || !path.isAbsolute(dir)) continue;
     for (const ext of exts) {
@@ -83,15 +142,16 @@ export function resolveTrustedExecutable(configured?: string): string {
         process.platform === "win32" && !raw.toLowerCase().endsWith(ext.toLowerCase())
           ? path.join(dir, raw + ext)
           : path.join(dir, raw);
-      try {
-        const st = fs.statSync(candidate);
-        if (st.isFile()) return candidate;
-      } catch {
-        // Continue searching PATH
+      if (isExecutableFile(candidate, env)) {
+        return candidate;
       }
     }
   }
-  return raw;
+
+  throw new ExecutableResolutionError(
+    "RACKET_NOT_FOUND",
+    `Racket executable '${raw}' not found in absolute PATH directories. Install Racket or configure mdl.runtime.racketPath.`
+  );
 }
 
 export function buildSafeSpawnEnv(
@@ -129,6 +189,7 @@ export const defaultProcessAdapter: ProcessAdapter = {
       shell: false,
       detached: options.detached ?? process.platform !== "win32",
       stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
     });
     child.stdin.on("error", () => {
       // Ignore EPIPE when child closes stdin early
@@ -138,12 +199,14 @@ export const defaultProcessAdapter: ProcessAdapter = {
         return child.pid;
       },
       onStdout(listener) {
-        child.stdout.setEncoding("utf8");
-        child.stdout.on("data", listener);
+        child.stdout.on("data", (chunk: Buffer | string) => {
+          listener(typeof chunk === "string" ? Buffer.from(chunk, "utf8") : chunk);
+        });
       },
       onStderr(listener) {
-        child.stderr.setEncoding("utf8");
-        child.stderr.on("data", listener);
+        child.stderr.on("data", (chunk: Buffer | string) => {
+          listener(typeof chunk === "string" ? Buffer.from(chunk, "utf8") : chunk);
+        });
       },
       onExit(listener) {
         child.on("close", listener);
@@ -164,26 +227,49 @@ export const defaultProcessAdapter: ProcessAdapter = {
       },
     };
   },
-  killProcessTree(pid: number, signal: NodeJS.Signals = "SIGTERM"): void {
+  killProcessTree(pid: number, signal: NodeJS.Signals = "SIGTERM"): Promise<void> {
     if (process.platform === "win32") {
       const taskkillExe = path.join(
         process.env.SystemRoot || "C:\\Windows",
         "System32",
         "taskkill.exe"
       );
-      try {
-        execFileSync(taskkillExe, ["/PID", String(pid), "/T", "/F"], {
+      return new Promise((resolve) => {
+        let done = false;
+        const finish = (): void => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          resolve();
+        };
+        const killer = spawn(taskkillExe, ["/PID", String(pid), "/T", "/F"], {
+          shell: false,
           stdio: "ignore",
-          timeout: 5000,
+          windowsHide: true,
         });
-      } catch {
-        try {
-          process.kill(pid, signal);
-        } catch {
-          // Process already exited
-        }
-      }
-      return;
+        const timer = setTimeout(() => {
+          try {
+            killer.kill("SIGKILL");
+          } catch {
+            // Ignore
+          }
+          try {
+            process.kill(pid, signal);
+          } catch {
+            // Process already exited
+          }
+          finish();
+        }, 5000);
+        killer.on("close", finish);
+        killer.on("error", () => {
+          try {
+            process.kill(pid, signal);
+          } catch {
+            // Process already exited
+          }
+          finish();
+        });
+      });
     }
     try {
       process.kill(-pid, signal);
@@ -194,6 +280,7 @@ export const defaultProcessAdapter: ProcessAdapter = {
         // Process already exited
       }
     }
+    return Promise.resolve();
   },
 };
 
@@ -206,16 +293,22 @@ export interface RunningSession {
   readonly done: Promise<ExecutionOutcome>;
 }
 
-export function buildExecutionCommand(req: ExecutionRequest): {
+export function buildExecutionCommand(
+  req: ExecutionRequest,
+  resolveExecutable: (configured?: string) => string = resolveTrustedExecutable
+): {
   command: string;
   args: string[];
 } {
-  const command = resolveTrustedExecutable(req.runtime?.racketPath);
+  const command = resolveExecutable(req.runtime?.racketPath);
   const args: string[] = [];
   const mdlRacketPath = req.runtime?.mdlRacketPath?.trim();
   if (mdlRacketPath) {
     if (mdlRacketPath.includes("\0") || !path.isAbsolute(mdlRacketPath)) {
-      throw new Error(`Configured mdlRacketPath must be an absolute path: '${mdlRacketPath}'`);
+      throw new ExecutableResolutionError(
+        "INVALID_EXECUTABLE",
+        `Configured mdlRacketPath must be an absolute path: '${mdlRacketPath}'`
+      );
     }
     args.push("-S", mdlRacketPath);
   }
@@ -238,11 +331,29 @@ export function buildExecutionCommand(req: ExecutionRequest): {
   return { command, args };
 }
 
+/**
+ * Truncate a UTF-8 Buffer to at most `maxBytes` without splitting a multibyte
+ * UTF-8 sequence (walks back over any trailing continuation bytes `10xxxxxx` and
+ * verifies the leading byte).
+ */
+export function sliceUtf8Safe(buf: Buffer, maxBytes: number): Buffer {
+  if (maxBytes <= 0) return Buffer.alloc(0);
+  if (buf.length <= maxBytes) return buf;
+  let end = maxBytes;
+  while (end > 0 && (buf[end] & 0xc0) === 0x80) {
+    end -= 1;
+  }
+  return buf.subarray(0, end);
+}
+
 export class MdlRuntimeRunner {
   private readonly sessions = new Map<string, RunningSession>();
   private nextId = 1;
 
-  constructor(private readonly adapter: ProcessAdapter = defaultProcessAdapter) {}
+  constructor(
+    private readonly adapter: ProcessAdapter = defaultProcessAdapter,
+    private readonly resolveExecutable: (configured?: string) => string = resolveTrustedExecutable
+  ) {}
 
   getActiveSessionIds(): string[] {
     return [...this.sessions.keys()];
@@ -252,7 +363,7 @@ export class MdlRuntimeRunner {
     const sessionId = `mdl-run-${this.nextId++}`;
     const startMs = Date.now();
     const maxOutputBytes = req.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
-    const { command, args } = buildExecutionCommand(req);
+    const { command, args } = buildExecutionCommand(req, this.resolveExecutable);
     const env = buildSafeSpawnEnv(req.runtime?.env, req.env);
 
     const handle = this.adapter.spawn(command, args, {
@@ -261,8 +372,10 @@ export class MdlRuntimeRunner {
       detached: process.platform !== "win32",
     });
 
-    let stdout = "";
-    let stderr = "";
+    const stdoutChunks: Buffer[] = [];
+    const stderrChunks: Buffer[] = [];
+    const stdoutDecoder = new StringDecoder("utf8");
+    const stderrDecoder = new StringDecoder("utf8");
     let totalBytes = 0;
     let outputTruncated = false;
     let cancelled = false;
@@ -276,11 +389,12 @@ export class MdlRuntimeRunner {
       if (terminating || settled) return;
       terminating = true;
       if (handle.pid !== undefined) {
-        this.adapter.killProcessTree(handle.pid, "SIGTERM");
+        const pid = handle.pid;
+        void this.adapter.killProcessTree(pid, "SIGTERM");
         if (process.platform !== "win32") {
           forceKillTimer = setTimeout(() => {
-            if (!settled && handle.pid !== undefined) {
-              this.adapter.killProcessTree(handle.pid, "SIGKILL");
+            if (!settled) {
+              void this.adapter.killProcessTree(pid, "SIGKILL");
             }
           }, 1000);
         }
@@ -306,6 +420,11 @@ export class MdlRuntimeRunner {
         if (forceKillTimer) clearTimeout(forceKillTimer);
         this.sessions.delete(sessionId);
 
+        stdoutDecoder.end();
+        stderrDecoder.end();
+        const stdout = Buffer.concat(stdoutChunks).toString("utf8");
+        const stderr = Buffer.concat(stderrChunks).toString("utf8");
+
         let status: ExecutionStatus;
         if (spawnErr) status = "infrastructure-failure";
         else if (cancelled) status = "cancelled";
@@ -328,25 +447,43 @@ export class MdlRuntimeRunner {
         });
       };
 
-      handle.onStdout((chunk) => {
-        const bytes = Buffer.byteLength(chunk, "utf8");
-        if (totalBytes + bytes <= maxOutputBytes) {
-          stdout += chunk;
-          totalBytes += bytes;
-          req.onStdout?.(chunk);
-        } else if (!outputTruncated) {
+      handle.onStdout((buf) => {
+        if (outputTruncated) return;
+        const remaining = maxOutputBytes - totalBytes;
+        if (buf.length <= remaining) {
+          stdoutChunks.push(buf);
+          totalBytes += buf.length;
+          const text = stdoutDecoder.write(buf);
+          if (text) req.onStdout?.(text);
+        } else {
+          const partial = sliceUtf8Safe(buf, remaining);
+          if (partial.length > 0) {
+            stdoutChunks.push(partial);
+            totalBytes += partial.length;
+            const text = stdoutDecoder.write(partial);
+            if (text) req.onStdout?.(text);
+          }
           outputTruncated = true;
           req.onStdout?.("\n[mdl-runtime] Output truncated at limit.\n");
         }
       });
 
-      handle.onStderr((chunk) => {
-        const bytes = Buffer.byteLength(chunk, "utf8");
-        if (totalBytes + bytes <= maxOutputBytes) {
-          stderr += chunk;
-          totalBytes += bytes;
-          req.onStderr?.(chunk);
-        } else if (!outputTruncated) {
+      handle.onStderr((buf) => {
+        if (outputTruncated) return;
+        const remaining = maxOutputBytes - totalBytes;
+        if (buf.length <= remaining) {
+          stderrChunks.push(buf);
+          totalBytes += buf.length;
+          const text = stderrDecoder.write(buf);
+          if (text) req.onStderr?.(text);
+        } else {
+          const partial = sliceUtf8Safe(buf, remaining);
+          if (partial.length > 0) {
+            stderrChunks.push(partial);
+            totalBytes += partial.length;
+            const text = stderrDecoder.write(partial);
+            if (text) req.onStderr?.(text);
+          }
           outputTruncated = true;
           req.onStderr?.("\n[mdl-runtime] Error output truncated at limit.\n");
         }
@@ -386,9 +523,19 @@ export class MdlRuntimeRunner {
     return true;
   }
 
-  disposeAll(): void {
-    for (const s of [...this.sessions.values()]) {
+  async disposeAll(graceTimeoutMs = 3000): Promise<void> {
+    const active = [...this.sessions.values()];
+    if (active.length === 0) return;
+    for (const s of active) {
       s.cancel();
     }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.allSettled(active.map((s) => s.done)).then(() => undefined),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, graceTimeoutMs);
+      }),
+    ]);
+    if (timer) clearTimeout(timer);
   }
 }
