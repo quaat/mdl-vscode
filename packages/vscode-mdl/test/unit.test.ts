@@ -145,11 +145,19 @@ describe("vscode-mdl Unit, Snippets, Manual Index, and Security Tests", () => {
       path.join(PKG_ROOT, "src"),
     ];
     for (const dir of firstPartyDirs) {
-      for (const file of fs.readdirSync(dir)) {
-        if (!file.endsWith(".ts")) continue;
-        const src = fs.readFileSync(path.join(dir, file), "utf8");
-        for (const re of forbidden) {
-          assert.strictEqual(re.test(src), false, `Forbidden API pattern ${re} found in ${dir}/${file}`);
+      const stack = [dir];
+      while (stack.length > 0) {
+        const cur = stack.pop()!;
+        for (const entry of fs.readdirSync(cur, { withFileTypes: true })) {
+          const full = path.join(cur, entry.name);
+          if (entry.isDirectory()) {
+            stack.push(full);
+          } else if (entry.isFile() && entry.name.endsWith(".ts")) {
+            const src = fs.readFileSync(full, "utf8");
+            for (const re of forbidden) {
+              assert.strictEqual(re.test(src), false, `Forbidden API pattern ${re} found in ${full}`);
+            }
+          }
         }
       }
     }

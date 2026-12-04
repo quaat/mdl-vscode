@@ -139,10 +139,70 @@ jobs:
           MDL_FORMATTER_REQUIRE_RACKET: "1"
         run: node scripts/verify-formatter-corpus.mjs
 
+  real-runtime:
+    needs: validate-tag
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            racket-version: "8.14"
+            racket-variant: CS
+          - os: ubuntu-24.04
+            racket-version: "8.10"
+            racket-variant: BC
+          - os: windows-2022
+            racket-version: "8.14"
+            racket-variant: CS
+          - os: macos-15
+            racket-version: "8.14"
+            racket-variant: CS
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      MDL_CI_STRICT: "1"
+      MDL_REQUIRE_RACKET: "1"
+
+    steps:
+      - name: Checkout tagged revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Racket (${{ matrix.racket-version }} ${{ matrix.racket-variant }})
+        uses: Bogdanp/setup-racket@2466913449df77df2bad149d1f2fc4e1ea4795dd # v1.15
+        with:
+          architecture: x64
+          distribution: regular
+          variant: ${{ matrix.racket-variant }}
+          version: ${{ matrix.racket-version }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch pinned corpora
+        run: npm run fetch-corpora
+
+      - name: Build
+        run: npm run build
+
+      - name: Run @mdl-tools/runtime tests with real MDL-Racket
+        run: npm test --workspace=packages/mdl-runtime
+
+      - name: Verify 5 examples and mdl_websrv check
+        run: node scripts/verify-examples.mjs
+
   package-and-verify:
-    needs: [test-matrix, differential]
+    needs: [test-matrix, differential, real-runtime]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      MDL_CI_STRICT: "1"
+      MDL_REQUIRE_RACKET: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -153,8 +213,19 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Setup Racket (8.14 CS)
+        uses: Bogdanp/setup-racket@2466913449df77df2bad149d1f2fc4e1ea4795dd # v1.15
+        with:
+          architecture: x64
+          distribution: regular
+          variant: CS
+          version: "8.14"
+
       - name: Install dependencies
         run: npm ci
+
+      - name: Fetch pinned corpora
+        run: npm run fetch-corpora
 
       - name: Build and package artifacts
         run: |

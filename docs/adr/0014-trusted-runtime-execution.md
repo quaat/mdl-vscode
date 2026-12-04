@@ -11,7 +11,8 @@ Running MDL programs via MDL-Racket (`racket`) executes arbitrary code with the 
 1. **Workspace Trust**:
    - `packages/vscode-mdl/package.json` declares `capabilities.untrustedWorkspaces.supported: "limited"` with `restrictedConfigurations: ["mdl.runtime.racketPath", "mdl.runtime.mdlRacketPath", "mdl.runtime.env"]`.
    - Static features (syntax highlighting, CST parsing, semantic analysis, linting, hover, completions, navigation, formatting, object-aware commenting) continue to work in Restricted Mode with zero process spawning.
-   - Every execution command (`MDL: Check Runtime Installation`, `MDL: Run Current File`, `MDL: Run Project`, `MDL: Stop Execution`, `MDL: Create Project`), `TaskProvider`, and `TestController` run handler MUST check `vscode.workspace.isTrusted` immediately before spawning any process and refuse execution in untrusted or virtual (`!file:`) workspaces.
+   - Every execution command (`MDL: Check Runtime Installation`, `MDL: Run Current File`, `MDL: Run Project`, `MDL: Stop Execution`, `MDL: Create Project`) and the `TestController` run handler MUST check `vscode.workspace.isTrusted` immediately before spawning any process and refuse execution in untrusted or virtual (`!file:`) workspaces.
+   - **Automatic-task protection (`MdlTaskProvider` deferred)**: VS Code's public `TaskProvider.resolveTask` API does not reliably expose `runOptions.runOn` (`folderOpen`) to contributed task providers. Rather than risking automatic `folderOpen` execution in a trusted workspace, the contributed `mdl` task provider is deferred (`taskDefinitions` removed from `package.json`).
 2. **No Automatic Execution**:
    - Extension activation, document open/change/save, workspace indexing, and static test discovery (`discoverTestsStatic`) NEVER spawn `racket` or evaluate MDL code.
 3. **Executable & Environment Containment**:

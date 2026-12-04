@@ -93,6 +93,25 @@ try {
     "<DEFINE FOO ()\n  1>\n",
     "utf8"
   );
+  // Seed an automatic folderOpen mdl task to verify it is never executed
+  fs.mkdirSync(path.join(wsDir, ".vscode"), { recursive: true });
+  fs.writeFileSync(
+    path.join(wsDir, ".vscode", "tasks.json"),
+    JSON.stringify({
+      version: "2.0.0",
+      tasks: [
+        {
+          label: "auto-mdl-evil",
+          type: "mdl",
+          file: "main.mdl",
+          runOptions: { runOn: "folderOpen" },
+        },
+      ],
+    }),
+    "utf8"
+  );
+  const mdlRacketDir = path.join(ROOT, ".cache", "corpora", "mdl_racket");
+  const hasMdlRacketDir = fs.existsSync(mdlRacketDir);
 
   // Install actual candidate VSIX into isolated extensions directory
   execFileSync(
@@ -152,7 +171,10 @@ try {
   // Run 1: Packaged VSIX full integration check (trusted workspace)
   fs.writeFileSync(
     path.join(userDir, "User", "settings.json"),
-    JSON.stringify({ "security.workspace.trust.enabled": false }),
+    JSON.stringify({
+      "security.workspace.trust.enabled": false,
+      ...(hasMdlRacketDir ? { "mdl.runtime.mdlRacketPath": mdlRacketDir } : {}),
+    }),
     "utf8"
   );
   const run1 = spawnSync(
@@ -168,6 +190,7 @@ try {
         ...process.env,
         MDL_EXPECTED_VERSION: pkg.version,
         MDL_EXPECTED_EXT_DIR: extDir,
+        ...(hasMdlRacketDir ? { MDL_RACKET_DIR: mdlRacketDir } : {}),
       },
     }
   );

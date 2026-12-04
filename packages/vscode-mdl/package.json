@@ -130,32 +130,6 @@
         "category": "MDL"
       }
     ],
-    "taskDefinitions": [
-      {
-        "type": "mdl",
-        "properties": {
-          "file": {
-            "type": "string",
-            "description": "Workspace-relative MDL/MUD file to execute."
-          },
-          "mode": {
-            "type": "string",
-            "enum": [
-              "lang-mdl",
-              "fload-loader"
-            ],
-            "description": "Execution mode (#lang mdl or historical FLOAD loader)."
-          },
-          "args": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Program arguments."
-          }
-        }
-      }
-    ],
     "keybindings": [
       {
         "command": "mdl.toggleObjectComment",

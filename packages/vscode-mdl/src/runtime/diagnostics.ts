@@ -1,0 +1,69 @@
+import * as path from "node:path";
+import * as vscode from "vscode";
+import { RuntimeDiagnostic } from "@mdl-tools/runtime";
+
+export const RUNTIME_DIAG_SOURCE = "mdl-runtime";
+
+export class RuntimeDiagnosticManager {
+  readonly collection: vscode.DiagnosticCollection;
+  private generation = 0;
+
+  constructor() {
+    this.collection = vscode.languages.createDiagnosticCollection(RUNTIME_DIAG_SOURCE);
+  }
+
+  nextGeneration(): number {
+    this.generation += 1;
+    return this.generation;
+  }
+
+  isCurrent(gen: number): boolean {
+    return gen === this.generation;
+  }
+
+  clearAll(): void {
+    this.collection.clear();
+  }
+
+  clearUri(uri: vscode.Uri): void {
+    this.collection.delete(uri);
+  }
+
+  publishIfCurrent(
+    gen: number,
+    diags: RuntimeDiagnostic[],
+    diagnosticBaseDir: string,
+    fallbackUri: vscode.Uri
+  ): void {
+    if (!this.isCurrent(gen) || diags.length === 0) return;
+    const grouped = new Map<string, vscode.Diagnostic[]>();
+    for (const d of diags) {
+      const targetPath = d.filePath
+        ? path.resolve(diagnosticBaseDir, d.filePath)
+        : fallbackUri.fsPath;
+      const targetUri = vscode.Uri.file(targetPath);
+      const key = targetUri.toString();
+      const list = grouped.get(key) ?? [];
+      const line = d.hasPosition && d.line !== undefined ? Math.max(0, d.line - 1) : 0;
+      const col = d.hasPosition && d.column !== undefined ? Math.max(0, d.column - 1) : 0;
+      const msg = d.hasPosition
+        ? d.message
+        : `[runtime diagnostic without source position] ${d.message}`;
+      const diag = new vscode.Diagnostic(
+        new vscode.Range(line, col, line, col + 1),
+        msg,
+        vscode.DiagnosticSeverity.Error
+      );
+      diag.source = RUNTIME_DIAG_SOURCE;
+      list.push(diag);
+      grouped.set(key, list);
+    }
+    for (const [uriStr, list] of grouped.entries()) {
+      this.collection.set(vscode.Uri.parse(uriStr), list);
+    }
+  }
+
+  dispose(): void {
+    this.collection.dispose();
+  }
+}
