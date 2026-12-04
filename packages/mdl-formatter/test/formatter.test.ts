@@ -183,6 +183,7 @@ describe("@mdl-tools/formatter (M4)", () => {
     assert.strictEqual(formatDocument("%<LIST <LIST!-MY-OBLIST>>  \n").code, "MDL-FMT-READ-EVAL");
     assert.strictEqual(formatDocument("%#FORM <TAKE-CHAR>  \n").code, "MDL-FMT-READ-EVAL");
     assert.strictEqual(formatDocument("%#FORM (TAKE-CHAR)  \n").code, "MDL-FMT-READ-EVAL");
+    assert.strictEqual(formatDocument("%,<TAKE-CHAR #WORD 1>  \n").code, "MDL-FMT-READ-EVAL");
     const quotes4k = "'".repeat(4000) + "<A\n1>\n";
     const tq = performance.now();
     const rq = formatDocument(quotes4k);

@@ -109,21 +109,25 @@ function isReadEvalLayoutSafe(
   if (!inner) return false;
   if (
     inner.kind === "Atom" ||
-    inner.kind === "LVal" ||
-    inner.kind === "GVal" ||
-    inner.kind === "Quote" ||
     inner.kind === "Number" ||
     inner.kind === "String" ||
     inner.kind === "Character"
   ) {
     return true;
   }
-  if (inner.kind !== "Form") return false;
+  if (
+    inner.kind !== "Form" &&
+    inner.kind !== "GVal" &&
+    inner.kind !== "LVal" &&
+    inner.kind !== "Quote"
+  ) {
+    return false;
+  }
 
   const subStack: CstNode[] = [inner];
   while (subStack.length > 0) {
     const cur = subStack.pop()!;
-    if (cur.kind === "Typed") {
+    if (cur.kind === "Typed" || cur.kind === "Segment") {
       return false;
     } else if (cur.kind === "Form") {
       const fElems = nonTriviaChildren(cur, cache);
