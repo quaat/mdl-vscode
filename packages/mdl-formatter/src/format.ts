@@ -129,7 +129,18 @@ function isReadEvalLayoutSafe(
   const subStack: CstNode[] = [inner];
   while (subStack.length > 0) {
     const cur = subStack.pop()!;
-    if (cur.kind === "Atom" && cur.token?.kind === "atom") {
+    if (cur.kind === "Form") {
+      const fElems = nonTriviaChildren(cur, cache);
+      if (fElems.length > 0) {
+        const fHead = fElems[0];
+        if (fHead?.kind !== "Atom" || fHead.token?.kind !== "atom") {
+          return false;
+        }
+        if (!SAFE_READ_EVAL_HEADS.has(fHead.token.pname)) {
+          return false;
+        }
+      }
+    } else if (cur.kind === "Atom" && cur.token?.kind === "atom") {
       if (UNSAFE_READ_EVAL_ATOMS.has(cur.token.pname)) {
         return false;
       }
@@ -301,10 +312,12 @@ function isStrictlyInsideProtectedSpan(
   }
 }
 
-function enclosingContainerAt(doc: DocumentNode, offset: number): CstNode | undefined {
-  let cur: CstNode = doc;
-  let innermost: CstNode | undefined;
+function enclosingContainerCursor(stack: CstNode[], offset: number): CstNode | undefined {
+  while (stack.length > 1 && offset >= stack[stack.length - 1].end) {
+    stack.pop();
+  }
   while (true) {
+    const cur = stack[stack.length - 1];
     const children = cur.children;
     let lo = 0;
     let hi = children.length - 1;
@@ -322,12 +335,15 @@ function enclosingContainerAt(doc: DocumentNode, offset: number): CstNode | unde
       }
     }
     if (!found) break;
-    if (isContainerNode(found) && (!found.open || offset >= found.open.end)) {
-      innermost = found;
-    }
-    cur = found;
+    stack.push(found);
   }
-  return innermost;
+  for (let i = stack.length - 1; i >= 1; i--) {
+    const node = stack[i];
+    if (isContainerNode(node) && (!node.open || offset >= node.open.end)) {
+      return node;
+    }
+  }
+  return undefined;
 }
 
 function formatIndentString(columns: number, indentSize: number, useTabs: boolean): string {
@@ -409,7 +425,11 @@ function computeLineEdits(
   const lineWsEndOffset = new Int32Array(lineCount);
   const edits: FormatTextEdit[] = [];
   const maxOutputBytes = cfg.maxFileSize ?? DEFAULT_MAX_FILE_SIZE;
-  let estimatedOutputBytes = text.length;
+  let estimatedOutputBytes = new TextEncoder().encode(text).length;
+  if (estimatedOutputBytes > maxOutputBytes) {
+    return { edits: [], tooLarge: true };
+  }
+  const containerStack: CstNode[] = [doc];
   let prevContentEnd = -1;
 
   for (let line = 0; line < lineCount; line++) {
@@ -441,8 +461,8 @@ function computeLineEdits(
     const prevEndedWithEscape = prevContentEnd >= 0 && endsWithOddBackslashes(text, prevContentEnd);
     prevContentEnd = contentEnd;
 
-    // Never touch #lang mdl line, lines preceded by an escaped line break, or lines inside protected tokens/comments
-    if (line === 0 && doc.tokens[0]?.kind === "langLine") {
+    // Never touch #lang mdl line, BOM-prefixed line 0 (U+FEFF is not whitespace in Racket), lines preceded by an escaped line break, or lines inside protected tokens/comments
+    if (line === 0 && (doc.tokens[0]?.kind === "langLine" || text.startsWith("\uFEFF"))) {
       continue;
     }
     if (prevEndedWithEscape || isStrictlyInsideProtectedSpan(doc, lineStart)) {
@@ -456,7 +476,7 @@ function computeLineEdits(
     const isBlankLine = wsEnd === contentEnd;
 
     if (!isBlankLine) {
-      const container = enclosingContainerAt(doc, wsEnd);
+      const container = enclosingContainerCursor(containerStack, wsEnd);
       if (container && container.open) {
         const openPos = lineIndex.positionAt(container.open.start);
         const openLine = openPos.line;

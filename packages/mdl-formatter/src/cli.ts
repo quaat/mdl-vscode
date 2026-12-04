@@ -311,9 +311,10 @@ function readFileBoundedNoFollow(
     return { ok: false, code: "symlink", error: `Skipping symlink path: ${filePath}` };
   }
   const noFollow = typeof fs.constants.O_NOFOLLOW === "number" ? fs.constants.O_NOFOLLOW : 0;
+  const nonBlock = typeof fs.constants.O_NONBLOCK === "number" ? fs.constants.O_NONBLOCK : 0;
   let fd: number;
   try {
-    fd = fs.openSync(filePath, fs.constants.O_RDONLY | noFollow);
+    fd = fs.openSync(filePath, fs.constants.O_RDONLY | noFollow | nonBlock);
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === "ELOOP") {
@@ -364,19 +365,6 @@ function writeFileAtomic(targetPath: string, content: string, expected: FileIden
   if (hasSymlinkParent(targetPath)) {
     throw new Error(`Refusing atomic write through symlink path: ${targetPath}`);
   }
-  const cur = fs.lstatSync(targetPath);
-  if (cur.isSymbolicLink() || !cur.isFile()) {
-    throw new Error(`Target is no longer a regular file: ${targetPath}`);
-  }
-  if (
-    cur.dev !== expected.dev ||
-    cur.ino !== expected.ino ||
-    cur.size !== expected.size ||
-    cur.mtimeMs !== expected.mtimeMs
-  ) {
-    throw new Error(`Concurrent modification detected before write: ${targetPath}`);
-  }
-
   const dir = path.dirname(targetPath);
   const rand = crypto.randomBytes(6).toString("hex");
   const tmpPath = path.join(dir, `.mdl-fmt.${process.pid}.${rand}.tmp`);
@@ -387,6 +375,18 @@ function writeFileAtomic(targetPath: string, content: string, expected: FileIden
       fs.fchmodSync(fd, expected.mode);
     } finally {
       fs.closeSync(fd);
+    }
+    const cur = fs.lstatSync(targetPath);
+    if (cur.isSymbolicLink() || !cur.isFile()) {
+      throw new Error(`Target is no longer a regular file: ${targetPath}`);
+    }
+    if (
+      cur.dev !== expected.dev ||
+      cur.ino !== expected.ino ||
+      cur.size !== expected.size ||
+      cur.mtimeMs !== expected.mtimeMs
+    ) {
+      throw new Error(`Concurrent modification detected before write: ${targetPath}`);
     }
     fs.renameSync(tmpPath, targetPath);
   } catch (err) {
@@ -465,7 +465,7 @@ function usage(): string {
     "  --indent-size <n>     Spaces per indentation level (1..8, default 2)",
     "  --use-tabs            Indent with tabs instead of spaces",
     "  --no-tabs             Indent with spaces (default)",
-    "  --max-file-size <n>   Maximum file size in bytes (1024..67108864, default 4194304)",
+    `  --max-file-size <n>   Maximum file size in bytes (1024..${HARD_MAX_FILE_SIZE}, default ${DEFAULT_MAX_FILE_SIZE})`,
     "  --project <path>      Explicit mdl.project.json path",
     "  --no-project          Disable mdl.project.json auto-discovery",
     "  --strict              Treat abstained or unreadable files as exit 1",
@@ -658,6 +658,7 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
 
   const fmtRaw: Partial<FormatterConfig> = {
     ...DEFAULT_FORMATTER_CONFIG,
+    ...(projectConfig?.profile ? { profile: projectConfig.profile } : {}),
     maxFileSize: effectiveMaxFileSize,
   };
   if (projectConfig && "format" in projectConfig) {

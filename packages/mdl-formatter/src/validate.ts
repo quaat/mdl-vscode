@@ -126,6 +126,9 @@ export function validateFormattedOutput(
   }
 
   // 2. Re-parse formatted output and ensure no syntax errors or size limit violations
+  if (maxFileSize && new TextEncoder().encode(formattedText).length > maxFileSize) {
+    return { ok: false, reason: "Formatted output exceeded maxFileSize." };
+  }
   const newDoc = parse(formattedText, maxFileSize ? { maxFileSize } : {});
   if (newDoc.tooLarge) {
     return { ok: false, reason: "Formatted output exceeded maxFileSize." };

@@ -155,6 +155,29 @@ describe("@mdl-tools/formatter (M4)", () => {
     const rRacket = formatDocument("  ..X\n", { profile: "mdl-racket" });
     assert.strictEqual(rRacket.status, "abstained");
     assert.strictEqual(rRacket.code, "MDL-FMT-RACKET-UNSUPPORTED");
+
+    // Round 2 High #1: leading BOM whitespace preserved so Racket AST stays unchanged
+    const rLeadingBom = formatDocument("\uFEFF  FOO\n");
+    assert.strictEqual(rLeadingBom.status, "unchanged");
+    assert.strictEqual(rLeadingBom.text, "\uFEFF  FOO\n");
+
+    // Round 2 High #2: nested unknown form inside ReadMacro must abstain
+    const rNestedReadEval = formatDocument("%<LIST <TAKE-CHAR>>  \n");
+    assert.strictEqual(rNestedReadEval.status, "abstained");
+    assert.strictEqual(rNestedReadEval.code, "MDL-FMT-READ-EVAL");
+
+    // Round 2 High #3: deeply nested doc with many lines formats in O(N log N) well under 200ms
+    const nested48k = "<\n".repeat(500) + "1\n".repeat(1000) + ">".repeat(500) + "\n";
+    const tNest = performance.now();
+    const rNest48 = formatDocument(nested48k);
+    assert.ok(rNest48.status === "formatted" || rNest48.status === "unchanged");
+    assert.ok(performance.now() - tNest < 200, "Deeply nested doc took too long");
+
+    // Round 2 Med #1: UTF-8 multi-byte byte cap enforced strictly
+    const mbInput = "<DEFINE F ()\n\"" + "é".repeat(503) + "\">\n"; // 1023 UTF-8 bytes -> 1025 > 1024
+    const rByteCap = formatDocument(mbInput, { maxFileSize: 1024 });
+    assert.strictEqual(rByteCap.status, "abstained");
+    assert.strictEqual(rByteCap.code, "MDL-FMT-TOO-LARGE");
   });
 
   it("matches golden fixtures", async () => {
