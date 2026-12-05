@@ -13,6 +13,7 @@ import {
   buildExecutionCommand,
   buildSafeSpawnEnv,
   discoverTestsStatic,
+  discoverTestsStaticDetailed,
   parseRacketVersion,
   parseRuntimeDiagnostics,
   parseTestMarkers,
@@ -519,5 +520,46 @@ describe("@mdl-tools/runtime (M5)", () => {
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+  });
+
+  it("enforces empty-suite, duplicate-discovered, malformed-name, and discovery-truncation contracts", () => {
+    const baseOutcome = {
+      sessionId: "s-1",
+      status: "success" as const,
+      exitCode: 0,
+      signal: null,
+      stdout: "",
+      stderr: "",
+      outputTruncated: false,
+      diagnostics: [],
+      durationMs: 10,
+    };
+
+    // 1. Empty suite (0 discovered + 0 reported) -> "no-tests" (never "passed")
+    const emptySuite = aggregateTestSuite([], baseOutcome, parseTestMarkers(""));
+    assert.strictEqual(emptySuite.status, "no-tests");
+
+    // 2. Duplicate discovered names -> "failed"
+    const dupDiscovered = aggregateTestSuite(
+      ["TEST-DUP", "TEST-DUP"],
+      baseOutcome,
+      parseTestMarkers("MDL-TEST-PASS TEST-DUP\n")
+    );
+    assert.strictEqual(dupDiscovered.status, "failed");
+    assert.strictEqual(dupDiscovered.cases.find((c) => c.name === "TEST-DUP")?.status, "failed");
+
+    // 3. Malformed marker names (empty name after prefix) -> "failed"
+    const malformed = aggregateTestSuite(
+      ["T1"],
+      baseOutcome,
+      parseTestMarkers("MDL-TEST-PASS T1\nMDL-TEST-PASS   \nMDL-TEST-FAIL : missing name\n")
+    );
+    assert.strictEqual(malformed.status, "failed");
+
+    // 4. Static discovery truncation above MAX_STATIC_DISCOVERED_TESTS (500)
+    const manyTests = Array.from({ length: 505 }, (_, i) => `<DEFTEST "T-${i}" T>`).join("\n");
+    const detailed = discoverTestsStaticDetailed(manyTests, "/ws/many.test.mdl");
+    assert.strictEqual(detailed.truncated, true);
+    assert.strictEqual(detailed.tests.length, 500);
   });
 });

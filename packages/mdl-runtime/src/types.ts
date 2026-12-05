@@ -105,9 +105,16 @@ export interface TestCaseResult {
 export type TestSuiteStatus =
   | "passed"
   | "failed"
+  | "no-tests"
   | "cancelled"
   | "timeout"
   | "infrastructure-failure";
+
+export interface DisposeResult {
+  disposedCount: number;
+  remainingSessionIds: string[];
+  terminationErrors: string[];
+}
 
 export interface TestMarkerParseResult {
   cases: TestCaseResult[];

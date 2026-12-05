@@ -25,19 +25,31 @@ function unquoteString(node: CstNode): string | undefined {
   return raw.slice(1, -1);
 }
 
+export interface StaticDiscoveryResult {
+  tests: TestCaseInfo[];
+  truncated: boolean;
+}
+
 /**
  * Statically discover MDL test definitions without evaluating code:
  * - `<DEFTEST "name" ...>`
  * - `<DEFINE TEST-... () ...>`
  */
-export function discoverTestsStatic(source: string, filePath: string): TestCaseInfo[] {
+export function discoverTestsStaticDetailed(
+  source: string,
+  filePath: string
+): StaticDiscoveryResult {
   const doc = parse(source);
-  if (doc.tooLarge) return [];
+  if (doc.tooLarge) return { tests: [], truncated: true };
   const lineIndex = new LineIndex(source);
   const results: TestCaseInfo[] = [];
+  let truncated = false;
 
   for (const top of nonTrivia(doc)) {
-    if (results.length >= MAX_STATIC_DISCOVERED_TESTS) break;
+    if (results.length >= MAX_STATIC_DISCOVERED_TESTS) {
+      truncated = true;
+      break;
+    }
     if (top.kind !== "Form") continue;
     const elems = nonTrivia(top);
     if (elems.length < 2) continue;
@@ -77,7 +89,11 @@ export function discoverTestsStatic(source: string, filePath: string): TestCaseI
     }
   }
 
-  return results;
+  return { tests: results, truncated };
+}
+
+export function discoverTestsStatic(source: string, filePath: string): TestCaseInfo[] {
+  return discoverTestsStaticDetailed(source, filePath).tests;
 }
 
 export function parseTestMarkers(stdout: string): TestMarkerParseResult {
@@ -136,21 +152,38 @@ export function parseTestMarkers(stdout: string): TestMarkerParseResult {
 /**
  * Deterministic test suite aggregation contract:
  * - Every discovered test receives a terminal result (missing tests are failed).
- * - Any failed marker, missing test, malformed marker, duplicate marker,
- *   output truncation, or non-zero exit prevents a "passed" suite status.
+ * - Duplicate discovered names, failed markers, missing tests, malformed markers,
+ *   duplicate markers, output truncation, or non-zero exit prevent a "passed" suite.
+ * - A run that discovers and reports zero tests returns "no-tests" (never "passed").
  */
 export function aggregateTestSuite(
   discoveredNames: string[],
   outcome: ExecutionOutcome,
   parsed: TestMarkerParseResult
 ): { status: TestSuiteStatus; cases: TestCaseResult[]; missingTests: string[] } {
+  const discoveredSeen = new Set<string>();
+  const duplicateDiscovered = new Set<string>();
+  for (const name of discoveredNames) {
+    if (discoveredSeen.has(name)) {
+      duplicateDiscovered.add(name);
+    } else {
+      discoveredSeen.add(name);
+    }
+  }
+
   const dupSet = new Set(parsed.duplicateNames);
   const cases: TestCaseResult[] = [];
   const emitted = new Set<string>();
   for (const c of parsed.cases) {
     if (emitted.has(c.name)) continue;
     emitted.add(c.name);
-    if (dupSet.has(c.name)) {
+    if (duplicateDiscovered.has(c.name)) {
+      cases.push({
+        name: c.name,
+        status: "failed",
+        message: "Duplicate discovered test definition.",
+      });
+    } else if (dupSet.has(c.name)) {
       cases.push({
         name: c.name,
         status: "failed",
@@ -163,7 +196,7 @@ export function aggregateTestSuite(
   const reportedNames = new Set(cases.map((c) => c.name));
   const missingTests: string[] = [];
 
-  for (const name of discoveredNames) {
+  for (const name of discoveredSeen) {
     if (!reportedNames.has(name)) {
       missingTests.push(name);
       cases.push({
@@ -184,12 +217,23 @@ export function aggregateTestSuite(
     return { status: "infrastructure-failure", cases, missingTests };
   }
 
+  if (
+    discoveredNames.length === 0 &&
+    cases.length === 0 &&
+    outcome.status === "success" &&
+    !outcome.outputTruncated &&
+    parsed.malformedLines.length === 0
+  ) {
+    return { status: "no-tests", cases, missingTests };
+  }
+
   const anyFailedCase = cases.some((c) => c.status === "failed");
   const passed =
     outcome.status === "success" &&
     !outcome.outputTruncated &&
     parsed.malformedLines.length === 0 &&
     parsed.duplicateNames.length === 0 &&
+    duplicateDiscovered.size === 0 &&
     missingTests.length === 0 &&
     !anyFailedCase;
 

@@ -6,7 +6,7 @@ import {
   MdlRuntimeRunner,
   RunningSession,
 } from "@mdl-tools/runtime";
-import { readUserScopedRuntimeConfig } from "./config";
+import { assertTrustedLocalExecution, readUserScopedRuntimeConfig } from "./config";
 import { RuntimeDiagnosticManager } from "./diagnostics";
 
 const MAX_TERMINAL_LINE_BUF = 16 * 1024;
@@ -50,6 +50,25 @@ export function runInTerminal(
       onDidWrite: writeEmitter.event,
       onDidClose: closeEmitter.event,
       open: () => {
+        if (!assertTrustedLocalExecution(vscode.Uri.file(entryFile))) {
+          const msg = "Execution refused: workspace is not trusted or file is not local.";
+          writeEmitter.fire(toTerminalLines(`[mdl-runtime] ${msg}\n`));
+          closeEmitter.fire(1);
+          disposeEmitters();
+          resolveOnce({
+            sessionId: "untrusted-refused",
+            status: "infrastructure-failure",
+            exitCode: null,
+            signal: null,
+            stdout: "",
+            stderr: msg,
+            outputTruncated: false,
+            diagnostics: [],
+            durationMs: 0,
+            errorMessage: msg,
+          });
+          return;
+        }
         writeEmitter.fire(toTerminalLines(`[mdl-runtime] Starting (${mode}): ${entryFile}\n`));
         diagManager.clearAll();
         try {

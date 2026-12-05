@@ -381,6 +381,30 @@ describe("MDL VS Code Extension Integration Suite", () => {
             );
             assert.ok(projRes && projRes.status === "success", `Expected mdl.runProject success, got ${projRes?.status}`);
             assert.strictEqual(projRes.stdout.trim(), "EXT-PROJECT");
+
+            // 5. Newer successful run clears prior runtime diagnostics on the same file
+            fs.writeFileSync(failPath, '#lang mdl\n<PRINC "FIXED">\n<CRLF>\n', "utf8");
+            const fixedDoc = await vscode.workspace.openTextDocument(failPath);
+            await vscode.window.showTextDocument(fixedDoc);
+            const rFixed = await vscode.commands.executeCommand<{ status: string }>("mdl.runCurrentFile");
+            assert.ok(rFixed && rFixed.status === "success");
+            const clearedDiags = vscode.languages
+              .getDiagnostics(fixedDoc.uri)
+              .filter((d) => d.source === "mdl-runtime");
+            assert.strictEqual(clearedDiags.length, 0, "Expected successful run to clear prior mdl-runtime diagnostics");
+
+            // 6. Invalid mdl.project.json prevents execution in BOTH mdl.runCurrentFile and mdl.runProject
+            fs.writeFileSync(
+              projJsonPath,
+              JSON.stringify({ execution: { entryPoint: "__test_proj_entry.mdl", env: { PATH: "/tmp/pwn" } } }),
+              "utf8"
+            );
+            const entryDoc = await vscode.workspace.openTextDocument(projEntryPath);
+            await vscode.window.showTextDocument(entryDoc);
+            const refusedCurrent = await vscode.commands.executeCommand("mdl.runCurrentFile");
+            assert.strictEqual(refusedCurrent, undefined, "Expected invalid mdl.project.json to refuse mdl.runCurrentFile");
+            const refusedProject = await vscode.commands.executeCommand("mdl.runProject");
+            assert.strictEqual(refusedProject, undefined, "Expected invalid mdl.project.json to refuse mdl.runProject");
           } finally {
             fs.rmSync(projEntryPath, { force: true });
             if (hadProjJson && prevProjJson !== undefined) {

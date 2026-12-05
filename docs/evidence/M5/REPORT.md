@@ -1,9 +1,11 @@
 # Milestone M5 Evidence Report (`0.5.0` — Integrated MDL-Racket Developer Experience)
 
-- **Gate Result**: `PENDING HOSTED CI` (local gates verified; awaiting final hosted CI + `real-runtime` matrix pass)
+- **Gate Result**: `READY FOR MAINTAINER ACCEPTANCE` (pending final PR #3 hosted CI run on latest hardening commit and formal PR #1 -> #2 -> #3 merge + `v0.5.0` tag authorization)
 - **Branch**: `m5-runtime-integration`
-- **Base Branch**: `m4-conservative-formatter` (`1ce8fef`)
-- **Hardening Commits**: `ceee456` (core runtime hardening), `b1bf97a` (VS Code runtime refactor, task deferral, real-runtime VS Code/VSIX/CI gates), and current hardening commit
+- **Base Branch**: `m4-conservative-formatter` (`c1f886d` merged into `m5-runtime-integration`)
+- **PR #1 (`m3.1-production-stabilization` -> `main`)**: `7ca4ceb` (hosted CI green)
+- **PR #2 (`m4-conservative-formatter` -> `m3.1-production-stabilization`)**: `c1f886d` (hosted CI 6/6 green, including `macos-15` after GC-isolated `ParseMetrics` fix)
+- **Prior PR #3 Green Baseline**: `15ea620` (hosted CI 10/10 green, including all 4 `real-runtime` matrix jobs)
 - **Target Version**: `0.5.0`
 
 ## Upstream Provenance (`sources.lock.json`)
@@ -11,41 +13,53 @@
 - `mdl_docs`: `89707367b951ea79bedc71f51ab213886e0f62ce`
 - `mit_zork`: `d94501340842e006791fce0757dc0043b8ec8916`
 - `mdlzork`: `bdcd4a671b4707f7acad5a2e3aa3cc9f51bf19b3`
-- `mdl_racket`: `f17e7b9a3458443a8cbfcb00e36e822cd0da6c41`
+- `mdl_racket`: `f17e7b9a3458443a8cbfcb00e36e822cd0da6c41` (matches `git ls-remote https://github.com/quaat/mdl-racket HEAD`)
 - `mdl_websrv`: `04f6299d1b98a6536e602b0de56d96f48125470c`
 
-## Local Verification Commands & Exit Statuses
+## 1. Local Verification
 
 | Check | Command | Result |
 | --- | --- | --- |
 | Build & Bundle | `npm run build` | `PASS` (exit 0; all 9 packages + grammar) |
 | Codebase Lint & Security Scan | `npm run lint:codebase` | `PASS` (exit 0; v0.5.0, 9 packages, zero forbidden APIs or raw `any`) |
-| Unit, Property, Runtime & Grammar Suites | `MDL_CI_STRICT=1 MDL_REQUIRE_RACKET=1 npm test` | `PASS` (exit 0; includes `@mdl-tools/runtime` unit + real `mdl-racket` + 12 real subprocess lifecycle tests) |
+| Unit, Property, Runtime & Grammar Suites | `MDL_CI_STRICT=1 MDL_REQUIRE_RACKET=1 npm test` | `PASS` (exit 0; `@mdl-tools/runtime` 21/21 incl. real `mdl-racket` + 13 subprocess lifecycle tests) |
 | Differential Conformance (`mdl/parser.rkt`) | `MDL_CI_STRICT=1 npm run test:differential` | `PASS` (exit 0; `0 MISMATCH` across 108 corpus + 312 manual blocks) |
 | Formatter Corpus & Manual Conformance | `MDL_CI_STRICT=1 MDL_FORMATTER_REQUIRE_RACKET=1 node scripts/verify-formatter-corpus.mjs` | `PASS` (exit 0; 88 AST pairs compared, `0` mismatches) |
 | 5 Examples + Failing Suite + `mdl_websrv` Check | `MDL_CI_STRICT=1 MDL_REQUIRE_RACKET=1 node scripts/verify-examples.mjs` | `PASS` (exit 0; Racket `v9.3 [cs]` + pinned `mdl_racket`) |
 | Performance Benchmarks | `node --expose-gc scripts/bench-m4.mjs` | `PASS` (exit 0; all 5 p95 budgets met) |
-| Packaging, Tarball Smoke, Contents, Guards & Provenance | `npm run package && node scripts/smoke-lint-pkg.mjs && node scripts/smoke-lsp-pkg.mjs && node scripts/smoke-fmt-pkg.mjs && node scripts/verify-package-contents.mjs && node scripts/test-release-guards.mjs && node scripts/generate-provenance.mjs` | `PASS` (exit 0; `dist/SHA256SUMS` verified) |
 | VS Code Restricted Mode (`1.90.2`) | `WAYLAND_DISPLAY=wayland-0 MDL_REQUIRE_RACKET=1 node packages/vscode-mdl/test/run-restricted.mjs` | `PASS` (exit 0; asserts `undefined` return on `mdl.checkRuntime`, `mdl.runCurrentFile`, `mdl.runProject`) |
-| VS Code Integration (`1.90.2`, local `wayland-0`) | `WAYLAND_DISPLAY=wayland-0 MDL_REQUIRE_RACKET=1 npm run test:integration` | `8/9 PASS` (`defers mdl task provider` and `executes real MDL-Racket programs...` incl. `mdl.runProject` PASS; `jumps to matching bracket skipping !\(` failed locally `0 !== 8` on screen-locked `wayland-0`; verified via `xvfb-run -a` on CI) |
-| Packaged VSIX Smoke (`1.90.2`, local `wayland-0`) | `WAYLAND_DISPLAY=wayland-0 MDL_REQUIRE_RACKET=1 node scripts/smoke-vsix.mjs` | Local `wayland-0` failed on `jumps to matching bracket` (`0 !== 8` at line 132) before reaching VSIX M5 checks; full `xvfb-run -a` VSIX run executes in hosted CI `real-runtime` |
 
-## `0.5.0` Candidate Artifacts (`dist/SHA256SUMS`)
+## 2. Packaged-Artifact Verification (`dist/SHA256SUMS`)
+
+- **Command**: `npm run package && node scripts/smoke-lint-pkg.mjs && node scripts/smoke-lsp-pkg.mjs && node scripts/smoke-fmt-pkg.mjs && node scripts/verify-package-contents.mjs && node scripts/test-release-guards.mjs && node scripts/generate-provenance.mjs` -> `PASS` (exit 0, `sha256sum -c SHA256SUMS` OK).
 
 ```text
-3d9245bb311baa22a129ef559e5fb0c8aa44de32d91124922b8a98b0fde3b7db  mdl-language-0.5.0.vsix
-7f8d2e04570f116b3cc32a9239e3c2e3a2bf6387c922e8096a0e9cf35c2c19ba  mdl-tools-lint-0.5.0.tgz
-ae12ce6c26c13ead33cc1381e9bcd90c67a4d53702bc6957470134dcbc2bdc63  mdl-tools-language-server-0.5.0.tgz
-cd64807f1e46173d5576f2bedce2502ac1f84b57d324  mdl-tools-formatter-0.5.0.tgz
-a751b95f8da692d6e59efe4d1b9b4499993573fcea480548632fac3ae833033c  PROVENANCE.json
+40512a45971ef3e6a75826e69d277fb4baaa867e6cead7383176503a57919bfc  mdl-language-0.5.0.vsix
+a83204e97c6c498885959a33ed0d1aa7db700333e8eaeadd784195341beee6f7  mdl-tools-lint-0.5.0.tgz
+c024cd9db7e311131d3267dfc2c07b1198aee8965b11b10ff53fbbaee4723b2e  mdl-tools-language-server-0.5.0.tgz
+13dda568b3241f0c1ccd679791a68c0343321994047b9fb3e867313e09e06c55  mdl-tools-formatter-0.5.0.tgz
+63ccb2e5dd6cbf3dabb07ca052154cf8c5f259c69af44e28d6f93e42709ab17a  PROVENANCE.json
 ```
 
-(See `dist/SHA256SUMS` for exact generated SHA-256 digests.)
+## 3. Hosted Verification
 
-## Hosted CI Verification (PR #3)
+- **PR #3 at `15ea620`** (`10/10 PASS`):
+  - CI (Ubuntu 20/22, Windows 2022, macOS 15, plus 4 `real-runtime` matrix jobs incl. `xvfb-run -a` VS Code `test:integration` & `smoke-vsix.mjs`): <https://github.com/quaat/mdl-vscode/actions/runs/47401089411>
+  - Differential Conformance (`8.10-bc`): <https://github.com/quaat/mdl-vscode/actions/runs/47401090326>
+  - MDL Lint Example: <https://github.com/quaat/mdl-vscode/actions/runs/47401092822>
+- **Final Hardening Commit**: Hosted CI triggered on final push (see PR #3 checks).
 
-- **PR #3**: <https://github.com/quaat/mdl-vscode/pull/3> (`m5-runtime-integration` -> `m4-conservative-formatter`)
-- **Status**: Pending final push & `real-runtime` matrix verification.
+## 4. Environment-Dependent Test Limitations
+
+- **Screen-locked `wayland-0` bracket-navigation**: Locally under a screen-locked Wayland compositor (`WAYLAND_DISPLAY=wayland-0`, without `xvfb-run`), `editor.action.jumpToBracket` in `jumps to matching bracket skipping !\(` returned column `0` instead of `8` (`0 !== 8`) in both `suite.test.ts` and `smoke-vsix.mjs`. Hosted CI executes both suites under `xvfb-run -a` and passed at `15ea620`; hosted success demonstrates CI compatibility under Xvfb, while the local Wayland-locked timing/focus cause remains an environment limitation.
+
+## 5. Formal Maintainer Acceptance Checklist
+
+- [x] PR #1 (`m3.1-production-stabilization` `7ca4ceb`) hosted CI green
+- [x] PR #2 (`m4-conservative-formatter` `c1f886d`) hosted CI 6/6 green (incl. `macos-15`)
+- [ ] PR #3 (`m5-runtime-integration`) final hosted CI 10/10 green
+- [ ] Maintainer sequential merge: PR #1 -> PR #2 -> PR #3 into `main`
+- [ ] Maintainer authorization & push of production tag `v0.5.0`
 
 ## Sub-Reports & Guides
 
@@ -54,4 +68,6 @@ a751b95f8da692d6e59efe4d1b9b4499993573fcea480548632fac3ae833033c  PROVENANCE.jso
 - [Independent Adversarial Review](INDEPENDENT-REVIEW.md)
 - [Running MDL in VS Code](../../RUNNING-MDL.md)
 - [Testing MDL in VS Code](../../TESTING-MDL.md)
-- [M6 Debugger & REPL Feasibility Report](../../M6-DEBUGGER-FEASIBILITY.md)
+- [Release Process & Recovery Guide](../../RELEASE.md)
+- [0.5.0 Release Notes](../../releases/v0.5.0.md)
+- [M6 Feasibility & Upstream Plan](../../M6-DEBUGGER-FEASIBILITY.md)

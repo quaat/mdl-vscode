@@ -15,6 +15,12 @@ export class RuntimeDiagnosticManager {
 
   nextGeneration(): number {
     this.generation += 1;
+    // Prune stale edit-generation entries from completed runs to keep map bounded
+    for (const [uriStr, editGen] of this.lastEditAtGen.entries()) {
+      if (editGen < this.generation - 1) {
+        this.lastEditAtGen.delete(uriStr);
+      }
+    }
     return this.generation;
   }
 
@@ -31,13 +37,33 @@ export class RuntimeDiagnosticManager {
     this.collection.delete(uri);
   }
 
+  clearFolderPrefix(folderFsPath: string): void {
+    const prefix = folderFsPath.endsWith(path.sep) ? folderFsPath : folderFsPath + path.sep;
+    const toDelete: vscode.Uri[] = [];
+    this.collection.forEach((uri) => {
+      if (uri.scheme === "file" && (uri.fsPath === folderFsPath || uri.fsPath.startsWith(prefix))) {
+        toDelete.push(uri);
+      }
+    });
+    for (const uri of toDelete) {
+      this.collection.delete(uri);
+      this.lastEditAtGen.delete(uri.toString());
+    }
+  }
+
   publishIfCurrent(
     gen: number,
     diags: RuntimeDiagnostic[],
     diagnosticBaseDir: string,
     fallbackUri: vscode.Uri
   ): void {
-    if (!this.isCurrent(gen) || diags.length === 0) return;
+    if (!this.isCurrent(gen)) return;
+    if (diags.length === 0) {
+      if ((this.lastEditAtGen.get(fallbackUri.toString()) ?? -1) < gen) {
+        this.collection.delete(fallbackUri);
+      }
+      return;
+    }
     const grouped = new Map<string, vscode.Diagnostic[]>();
     for (const d of diags) {
       const targetPath = d.filePath

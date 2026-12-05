@@ -1,14 +1,10 @@
 import * as path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { ProcessAdapter, ProbeResult, RuntimeConfig, RuntimeVmKind } from "./types";
-import {
-  ExecutableResolutionError,
-  buildSafeSpawnEnv,
-  defaultProcessAdapter,
-  resolveTrustedExecutable,
-} from "./runner";
+import { ExecutableResolutionError, buildSafeSpawnEnv, defaultProcessAdapter, resolveTrustedExecutable, sliceUtf8Safe } from "./runner";
 
 export const DEFAULT_PROBE_TIMEOUT_MS = 30_000;
+export const MAX_PROBE_OUTPUT_BYTES = 64 * 1024;
 
 export function parseRacketVersion(output: string): { version: string; vmKind: RuntimeVmKind } {
   const verMatch = /Welcome to Racket\s+v([^\s\[]+)/i.exec(output);
@@ -57,11 +53,29 @@ function runBoundedProbeCommand(
       resolve({ timedOut: true, exitCode: null, stdout, stderr });
     }, timeoutMs);
 
+    let stdoutBytes = 0;
+    let stderrBytes = 0;
+    const appendBounded = (buf: Buffer, decoder: StringDecoder, curBytes: number): { text: string; bytes: number } => {
+      if (curBytes >= MAX_PROBE_OUTPUT_BYTES) return { text: "", bytes: curBytes };
+      const text = decoder.write(buf);
+      const bytes = Buffer.byteLength(text, "utf8");
+      const remaining = MAX_PROBE_OUTPUT_BYTES - curBytes;
+      if (bytes <= remaining) {
+        return { text, bytes: curBytes + bytes };
+      }
+      const partial = sliceUtf8Safe(Buffer.from(text, "utf8"), remaining).toString("utf8");
+      return { text: partial, bytes: curBytes + Buffer.byteLength(partial, "utf8") };
+    };
+
     handle.onStdout((buf) => {
-      if (stdout.length < 64 * 1024) stdout += stdoutDecoder.write(buf);
+      const next = appendBounded(buf, stdoutDecoder, stdoutBytes);
+      stdout += next.text;
+      stdoutBytes = next.bytes;
     });
     handle.onStderr((buf) => {
-      if (stderr.length < 64 * 1024) stderr += stderrDecoder.write(buf);
+      const next = appendBounded(buf, stderrDecoder, stderrBytes);
+      stderr += next.text;
+      stderrBytes = next.bytes;
     });
     handle.onError((err) => {
       if (settled) return;

@@ -4,7 +4,8 @@ import * as vscode from "vscode";
 import {
   MdlRuntimeRunner,
   RunningSession,
-  discoverTestsStatic,
+  TestCaseInfo,
+  discoverTestsStaticDetailed,
   runMdlTests,
 } from "@mdl-tools/runtime";
 import {
@@ -29,21 +30,29 @@ const MAX_TEST_FILE_READ_BYTES = 1024 * 1024;
 const MAX_DISCOVERED_TEST_FILES = 200;
 const MAX_TOTAL_TEST_BYTES = 10 * 1024 * 1024;
 
+interface DiscoveredTestEntry {
+  filePath: string;
+  cases: TestCaseInfo[];
+  byteLength: number;
+}
+
 function collectWorkspaceTestFiles(
   canonicalRoot: string,
   pattern: string,
   maxFiles: number
-): string[] {
+): { files: string[]; truncated: boolean } {
   const matcher = compileGlob(pattern);
   const results: string[] = [];
   let dirEntries = 0;
+  let truncated = false;
 
   const walk = (dir: string, depth: number): void => {
-    if (
-      depth > HARD_MAX_TRAVERSAL_DEPTH ||
-      results.length >= maxFiles ||
-      dirEntries >= HARD_MAX_DIR_ENTRIES
-    ) {
+    if (depth > HARD_MAX_TRAVERSAL_DEPTH) {
+      truncated = true;
+      return;
+    }
+    if (results.length >= maxFiles || dirEntries >= HARD_MAX_DIR_ENTRIES) {
+      truncated = true;
       return;
     }
     let entries: fs.Dirent[];
@@ -53,7 +62,10 @@ function collectWorkspaceTestFiles(
       return;
     }
     for (const entry of entries) {
-      if (dirEntries >= HARD_MAX_DIR_ENTRIES || results.length >= maxFiles) break;
+      if (dirEntries >= HARD_MAX_DIR_ENTRIES || results.length >= maxFiles) {
+        truncated = true;
+        break;
+      }
       dirEntries += 1;
       if (entry.isSymbolicLink()) continue;
       if (entry.name === ".git" || entry.name === "node_modules") continue;
@@ -70,31 +82,38 @@ function collectWorkspaceTestFiles(
   };
 
   walk(canonicalRoot, 0);
-  return results;
+  return { files: results, truncated };
 }
 
 export function registerMdlTestController(
   context: vscode.ExtensionContext,
   runner: MdlRuntimeRunner,
-  diagManager: RuntimeDiagnosticManager
+  diagManager: RuntimeDiagnosticManager,
+  outputChannel?: vscode.OutputChannel
 ): vscode.TestController {
   const testController = vscode.tests.createTestController("mdl-tests", "MDL Tests");
+  const projectDiscoveredFiles = new Map<string, DiscoveredTestEntry>();
+  const openDocumentOverlays = new Map<string, DiscoveredTestEntry>();
+  let reportedTruncation = false;
 
-  const upsertTestItemsForFile = (filePath: string, text: string): void => {
-    const uri = vscode.Uri.file(filePath);
-    const fileItemId = uri.toString();
-    const baseName = path.basename(filePath).toLowerCase();
-    const discovered = discoverTestsStatic(text, filePath);
-    if (discovered.length === 0 && !baseName.includes("test")) {
+  const reconcileTestItem = (fileItemId: string): void => {
+    const entry = openDocumentOverlays.get(fileItemId) ?? projectDiscoveredFiles.get(fileItemId);
+    if (!entry) {
       testController.items.delete(fileItemId);
       return;
     }
+    const baseName = path.basename(entry.filePath).toLowerCase();
+    if (entry.cases.length === 0 && !baseName.includes("test")) {
+      testController.items.delete(fileItemId);
+      return;
+    }
+    const uri = vscode.Uri.file(entry.filePath);
     const fileItem = testController.createTestItem(
       fileItemId,
-      path.basename(filePath),
+      path.basename(entry.filePath),
       uri
     );
-    for (const tc of discovered) {
+    for (const tc of entry.cases) {
       const child = testController.createTestItem(tc.id, tc.name, uri);
       const line0 = Math.max(0, tc.line - 1);
       child.range = new vscode.Range(line0, 0, line0, 0);
@@ -105,22 +124,64 @@ export function registerMdlTestController(
 
   const refreshTestsForDocument = (doc: vscode.TextDocument): void => {
     if (doc.languageId !== "mdl" || doc.uri.scheme !== "file") return;
-    upsertTestItemsForFile(doc.fileName, doc.getText());
+    const uriStr = doc.uri.toString();
+    const byteLength = Buffer.byteLength(doc.getText(), "utf8");
+    const totalUsedFiles = projectDiscoveredFiles.size + (openDocumentOverlays.has(uriStr) ? 0 : 1);
+    let totalUsedBytes = byteLength;
+    for (const [k, v] of openDocumentOverlays.entries()) {
+      if (k !== uriStr) totalUsedBytes += v.byteLength;
+    }
+    for (const [k, v] of projectDiscoveredFiles.entries()) {
+      if (k !== uriStr && !openDocumentOverlays.has(k)) totalUsedBytes += v.byteLength;
+    }
+    if (totalUsedFiles > MAX_DISCOVERED_TEST_FILES || totalUsedBytes > MAX_TOTAL_TEST_BYTES) {
+      outputChannel?.appendLine(
+        `[test-discovery] Skipping overlay for ${doc.fileName}: shared test discovery budget exceeded.`
+      );
+      return;
+    }
+    const detailed = discoverTestsStaticDetailed(doc.getText(), doc.fileName);
+    if (detailed.truncated) {
+      outputChannel?.appendLine(
+        `[test-discovery] Truncated static test cases in ${doc.fileName} at limit.`
+      );
+    }
+    openDocumentOverlays.set(uriStr, {
+      filePath: doc.fileName,
+      cases: detailed.tests,
+      byteLength,
+    });
+    reconcileTestItem(uriStr);
   };
 
   const discoverProjectTests = (): void => {
     const folders = vscode.workspace.workspaceFolders ?? [];
+    projectDiscoveredFiles.clear();
+
     let remainingFiles = MAX_DISCOVERED_TEST_FILES;
     let remainingBytes = MAX_TOTAL_TEST_BYTES;
+    for (const overlay of openDocumentOverlays.values()) {
+      remainingFiles = Math.max(0, remainingFiles - 1);
+      remainingBytes = Math.max(0, remainingBytes - overlay.byteLength);
+    }
+
+    let truncated = false;
     for (const folder of folders) {
-      if (remainingFiles <= 0 || remainingBytes <= 0) break;
+      if (remainingFiles <= 0 || remainingBytes <= 0) {
+        truncated = true;
+        break;
+      }
       if (folder.uri.scheme !== "file") continue;
       const proj = loadProjectExecutionConfig(folder.uri.fsPath);
       if (!proj.ok || !proj.canonicalRoot) continue;
       const pattern = proj.testPattern ?? DEFAULT_TEST_PATTERN;
-      const files = collectWorkspaceTestFiles(proj.canonicalRoot, pattern, remainingFiles);
-      for (const file of files) {
-        if (remainingFiles <= 0 || remainingBytes <= 0) break;
+      const collected = collectWorkspaceTestFiles(proj.canonicalRoot, pattern, remainingFiles);
+      if (collected.truncated) truncated = true;
+      for (const file of collected.files) {
+        if (remainingFiles <= 0 || remainingBytes <= 0) {
+          truncated = true;
+          break;
+        }
         const pathCheck = checkPathWithinRoot(proj.canonicalRoot, file);
         if (!pathCheck.ok) continue;
         const rel = path.relative(proj.canonicalRoot, pathCheck.canonicalPath);
@@ -130,11 +191,41 @@ export function registerMdlTestController(
           Math.min(MAX_TEST_FILE_READ_BYTES, remainingBytes)
         );
         remainingFiles -= 1;
-        if (readRes.ok) {
-          remainingBytes -= readRes.byteLength;
-          upsertTestItemsForFile(pathCheck.canonicalPath, readRes.text);
+        if (!readRes.ok) {
+          if (readRes.code === "too-large") truncated = true;
+          continue;
         }
+        remainingBytes -= readRes.byteLength;
+        const detailed = discoverTestsStaticDetailed(readRes.text, pathCheck.canonicalPath);
+        if (detailed.truncated) truncated = true;
+        const uriStr = vscode.Uri.file(pathCheck.canonicalPath).toString();
+        projectDiscoveredFiles.set(uriStr, {
+          filePath: pathCheck.canonicalPath,
+          cases: detailed.tests,
+          byteLength: readRes.byteLength,
+        });
       }
+    }
+
+    // Reconcile all active project + overlay items and remove deleted/obsolete items
+    const allIds = new Set<string>();
+    testController.items.forEach((item) => allIds.add(item.id));
+    for (const id of projectDiscoveredFiles.keys()) allIds.add(id);
+    for (const id of openDocumentOverlays.keys()) allIds.add(id);
+    for (const id of allIds) {
+      reconcileTestItem(id);
+    }
+
+    if (truncated) {
+      const msg =
+        "MDL test discovery was truncated by workspace safety limits (max 200 files / 10 MiB / 500 tests per file).";
+      outputChannel?.appendLine(`[test-discovery] ${msg}`);
+      if (!reportedTruncation) {
+        reportedTruncation = true;
+        void vscode.window.showWarningMessage(msg);
+      }
+    } else {
+      reportedTruncation = false;
     }
   };
 
@@ -168,6 +259,11 @@ export function registerMdlTestController(
         const items: vscode.TestItem[] = [];
         if (request.include) {
           items.push(...request.include);
+          if (request.include.some((i) => i.parent !== undefined)) {
+            run.appendOutput(
+              "Note: running an individual test executes its containing file; unselected tests are excluded from reporting.\r\n"
+            );
+          }
         } else {
           testController.items.forEach((item) => items.push(item));
         }
@@ -195,17 +291,38 @@ export function registerMdlTestController(
           }
 
           const folder = vscode.workspace.getWorkspaceFolder(target.uri);
-          const rootForCheck = folder?.uri.fsPath ?? path.dirname(target.uri.fsPath);
           const proj = folder ? loadProjectExecutionConfig(folder.uri.fsPath) : undefined;
-          const canonicalRoot = proj?.canonicalRoot ?? rootForCheck;
+          if (proj && (!proj.ok || !proj.canonicalRoot)) {
+            const errMsg = new vscode.TestMessage(proj.error ?? "Invalid mdl.project.json.");
+            run.failed(target, errMsg);
+            target.children.forEach((c) => {
+              if (!excludedIds.has(c.id)) run.failed(c, errMsg);
+            });
+            continue;
+          }
+          const canonicalRoot = proj?.canonicalRoot ?? path.dirname(target.uri.fsPath);
 
           const headerRes = readFirstLineWithinRoot(canonicalRoot, target.uri.fsPath);
           if (!headerRes.ok) {
-            run.failed(target, new vscode.TestMessage(headerRes.error));
-            target.children.forEach((c) => run.failed(c, new vscode.TestMessage(headerRes.error)));
+            const errMsg = new vscode.TestMessage(headerRes.error);
+            run.failed(target, errMsg);
+            target.children.forEach((c) => {
+              if (!excludedIds.has(c.id)) run.failed(c, errMsg);
+            });
             continue;
           }
           const mode = detectExecutionMode(headerRes.firstLine);
+
+          if (!assertTrustedLocalExecution(target.uri)) {
+            const trustMsg = new vscode.TestMessage(
+              "Execution refused: workspace is not trusted or file is not local."
+            );
+            run.errored(target, trustMsg);
+            target.children.forEach((c) => {
+              if (!excludedIds.has(c.id)) run.errored(c, trustMsg);
+            });
+            continue;
+          }
 
           const discoveredNames: string[] = [];
           target.children.forEach((c) => {
@@ -255,6 +372,10 @@ export function registerMdlTestController(
 
           target.children.forEach((child) => {
             if (excludedIds.has(child.id)) return;
+            if (res.status === "cancelled") {
+              run.errored(child, new vscode.TestMessage("Test run cancelled."));
+              return;
+            }
             const match = res.cases.find((c) => c.name === child.label);
             if (!match) {
               run.failed(child, new vscode.TestMessage("Test did not report a result."));
@@ -269,6 +390,12 @@ export function registerMdlTestController(
 
           if (res.status === "passed") {
             run.passed(target, res.outcome.durationMs);
+          } else if (res.status === "no-tests") {
+            run.errored(
+              target,
+              new vscode.TestMessage("No MDL tests were discovered or reported in this file."),
+              res.outcome.durationMs
+            );
           } else if (res.status === "cancelled") {
             run.errored(target, new vscode.TestMessage("Test run cancelled."), res.outcome.durationMs);
           } else {
@@ -296,11 +423,30 @@ export function registerMdlTestController(
     refreshTestsForDocument(doc);
   }
 
+  const watcher = vscode.workspace.createFileSystemWatcher("**/*.{mdl,mud}");
+  const onWatcherEvent = (): void => {
+    discoverProjectTests();
+  };
+
   context.subscriptions.push(
     testController,
+    watcher,
+    watcher.onDidCreate(onWatcherEvent),
+    watcher.onDidDelete(onWatcherEvent),
+    watcher.onDidChange(onWatcherEvent),
+    vscode.workspace.onDidChangeWorkspaceFolders((e) => {
+      for (const removed of e.removed) {
+        if (removed.uri.scheme === "file") {
+          diagManager.clearFolderPrefix(removed.uri.fsPath);
+        }
+      }
+      discoverProjectTests();
+    }),
     vscode.workspace.onDidOpenTextDocument(refreshTestsForDocument),
     vscode.workspace.onDidCloseTextDocument((doc) => {
-      testController.items.delete(doc.uri.toString());
+      const uriStr = doc.uri.toString();
+      openDocumentOverlays.delete(uriStr);
+      reconcileTestItem(uriStr);
     }),
     vscode.workspace.onDidChangeTextDocument((e) => {
       diagManager.clearUri(e.document.uri);

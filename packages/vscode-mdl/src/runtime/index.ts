@@ -33,7 +33,7 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
   const channel = vscode.window.createOutputChannel("MDL Runtime");
   outputChannel = channel;
 
-  registerMdlTestController(context, runner, diags);
+  registerMdlTestController(context, runner, diags, channel);
   registerCreateProjectCommand(context);
 
   context.subscriptions.push(
@@ -78,6 +78,7 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
 
       const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
       let entryFile = doc.fileName;
+      let firstLine = "";
       let cwd = path.dirname(doc.fileName);
       let args: string[] = [];
       let env: Record<string, string> | undefined;
@@ -94,6 +95,7 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
           return undefined;
         }
         entryFile = entryCheck.canonicalPath;
+        firstLine = entryCheck.firstLine;
         cwd = proj.canonicalRoot;
         if (proj.execution?.workingDirectory) {
           const cwdCheck = validateExecutionDirectory(
@@ -115,9 +117,10 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
           return undefined;
         }
         entryFile = singleCheck.canonicalPath;
+        firstLine = singleCheck.firstLine;
       }
 
-      const mode = detectExecutionMode(doc.lineAt(0).text);
+      const mode = detectExecutionMode(firstLine);
       return runInTerminal(
         runner,
         `MDL: ${path.basename(entryFile)}`,
@@ -193,13 +196,18 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
         void vscode.window.showInformationMessage("No MDL execution is currently running.");
         return;
       }
-      await runner.disposeAll(3000);
-      const remaining = runner.getActiveSessionIds().length;
-      if (remaining === 0) {
-        void vscode.window.showInformationMessage(`Stopped ${active.length} active MDL session(s).`);
+      const disposeRes = await runner.disposeAll(5000);
+      if (disposeRes.terminationErrors.length > 0) {
+        void vscode.window.showErrorMessage(
+          `Error terminating MDL session(s): ${disposeRes.terminationErrors.join("; ")}`
+        );
+      } else if (disposeRes.remainingSessionIds.length === 0) {
+        void vscode.window.showInformationMessage(
+          `Stopped ${disposeRes.disposedCount} active MDL session(s).`
+        );
       } else {
         void vscode.window.showWarningMessage(
-          `Requested stop for ${active.length} session(s), but ${remaining} did not exit within grace timeout.`
+          `Requested stop for ${active.length} session(s), but ${disposeRes.remainingSessionIds.length} did not exit within grace timeout.`
         );
       }
     })
@@ -207,7 +215,7 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
 }
 
 export async function disposeRuntimeFeatures(): Promise<void> {
-  await activeRunner?.disposeAll(3000);
+  await activeRunner?.disposeAll(5000);
   activeRunner = undefined;
   diagManager?.dispose();
   diagManager = undefined;

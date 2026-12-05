@@ -58,6 +58,12 @@ MDL itself has read-time evaluation (`%`, `%%`), mutable read tables
      Mode supports static syntax, diagnostics, hover, navigation, commenting,
      and formatting, while execution, runtime probing, tasks, and tests are
      strictly disabled).
+   - **Remote Extension Hosts & Windows UNC Paths**: Checking `uri.scheme === "file"`
+     rejects virtual/untitled/remote VS Code schemes, but does **not** by itself
+     prove that the physical storage is on the user's local machine (for example,
+     a remote SSH/container extension host or a Windows `\\server\share` UNC
+     path mapped to `file:`). Execution authorization still relies on VS Code
+     Workspace Trust and user-configured local executables.
    - `capabilities.virtualWorkspaces: { supported: "limited" }`: single-file
      syntax, diagnostics, hover, and editing work on virtual documents;
      workspace-wide disk indexing and `FLOAD` resolution require local

@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { parseRuntimeDiagnostics } from "./diagnostics";
 import {
+  DisposeResult,
   ExecutionOutcome,
   ExecutionRequest,
   ExecutionStatus,
@@ -246,13 +247,32 @@ export const defaultProcessAdapter: ProcessAdapter = {
         "System32",
         "taskkill.exe"
       );
-      return new Promise((resolve) => {
+      return new Promise((resolve, reject) => {
         let done = false;
-        const finish = (): void => {
+        const finishOk = (): void => {
           if (done) return;
           done = true;
           clearTimeout(timer);
           resolve();
+        };
+        const finishErr = (err: unknown): void => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          reject(err instanceof Error ? err : new Error(String(err)));
+        };
+        const fallbackKill = (reason: string): void => {
+          try {
+            process.kill(pid, signal);
+            finishOk();
+          } catch (err) {
+            const code = (err as NodeJS.ErrnoException).code;
+            if (code === "ESRCH") {
+              finishOk();
+            } else {
+              finishErr(new Error(`${reason}: ${err instanceof Error ? err.message : String(err)}`));
+            }
+          }
         };
         const killer = spawn(taskkillExe, ["/PID", String(pid), "/T", "/F"], {
           shell: false,
@@ -265,40 +285,31 @@ export const defaultProcessAdapter: ProcessAdapter = {
           } catch {
             // Ignore
           }
-          try {
-            process.kill(pid, signal);
-          } catch {
-            // Process already exited
-          }
-          finish();
-        }, 5000);
+          fallbackKill("taskkill timed out after 4000ms");
+        }, 4000);
         killer.on("close", (code) => {
           if (code !== 0) {
-            try {
-              process.kill(pid, signal);
-            } catch {
-              // Process already exited or inaccessible
-            }
+            fallbackKill(`taskkill exited with code ${code ?? "null"}`);
+          } else {
+            finishOk();
           }
-          finish();
         });
-        killer.on("error", () => {
-          try {
-            process.kill(pid, signal);
-          } catch {
-            // Process already exited
-          }
-          finish();
+        killer.on("error", (err) => {
+          fallbackKill(`taskkill error (${err.message})`);
         });
       });
     }
     try {
       process.kill(-pid, signal);
-    } catch {
+    } catch (groupErr) {
+      const groupCode = (groupErr as NodeJS.ErrnoException).code;
       try {
         process.kill(pid, signal);
-      } catch {
-        // Process already exited
+      } catch (pidErr) {
+        const pidCode = (pidErr as NodeJS.ErrnoException).code;
+        if (pidCode !== "ESRCH" && groupCode !== "ESRCH") {
+          return Promise.reject(pidErr instanceof Error ? pidErr : new Error(String(pidErr)));
+        }
       }
     }
     return Promise.resolve();
@@ -369,12 +380,25 @@ export function sliceUtf8Safe(buf: Buffer, maxBytes: number): Buffer {
 
 export class MdlRuntimeRunner {
   private readonly sessions = new Map<string, RunningSession>();
+  private readonly pendingTerminations = new Set<Promise<void>>();
+  private readonly terminationErrors: string[] = [];
   private nextId = 1;
 
   constructor(
     private readonly adapter: ProcessAdapter = defaultProcessAdapter,
     private readonly resolveExecutable: (configured?: string) => string = resolveTrustedExecutable
   ) {}
+
+  private trackTermination(p: Promise<void>): void {
+    const tracked = p
+      .catch((err: unknown) => {
+        this.terminationErrors.push(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => {
+        this.pendingTerminations.delete(tracked);
+      });
+    this.pendingTerminations.add(tracked);
+  }
 
   getActiveSessionIds(): string[] {
     return [...this.sessions.keys()];
@@ -411,10 +435,10 @@ export class MdlRuntimeRunner {
       terminating = true;
       if (handle.pid !== undefined) {
         const pid = handle.pid;
-        void this.adapter.killProcessTree(pid, "SIGTERM");
+        this.trackTermination(this.adapter.killProcessTree(pid, "SIGTERM"));
         if (process.platform !== "win32") {
           forceKillTimer = setTimeout(() => {
-            void this.adapter.killProcessTree(pid, "SIGKILL");
+            this.trackTermination(this.adapter.killProcessTree(pid, "SIGKILL"));
           }, 1000);
           forceKillTimer.unref?.();
         }
@@ -574,19 +598,31 @@ export class MdlRuntimeRunner {
     return true;
   }
 
-  async disposeAll(graceTimeoutMs = 3000): Promise<void> {
+  async disposeAll(graceTimeoutMs = 5000): Promise<DisposeResult> {
     const active = [...this.sessions.values()];
-    if (active.length === 0) return;
     for (const s of active) {
       s.cancel();
     }
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([
-      Promise.allSettled(active.map((s) => s.done)).then(() => undefined),
-      new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, graceTimeoutMs);
-      }),
-    ]);
-    if (timer) clearTimeout(timer);
+    const waiters: Array<Promise<unknown>> = [
+      ...active.map((s) => s.done),
+      ...this.pendingTerminations,
+    ];
+    if (waiters.length > 0) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        Promise.allSettled(waiters).then(() => undefined),
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, graceTimeoutMs);
+        }),
+      ]);
+      if (timer) clearTimeout(timer);
+    }
+    const remainingSessionIds = this.getActiveSessionIds();
+    const errors = this.terminationErrors.splice(0, this.terminationErrors.length);
+    return {
+      disposedCount: Math.max(0, active.length - remainingSessionIds.length),
+      remainingSessionIds,
+      terminationErrors: errors,
+    };
   }
 }

@@ -279,4 +279,51 @@ describe("@mdl-tools/runtime real subprocess lifecycle (M5)", () => {
     assert.strictEqual(out.stdout.includes("\uFFFD"), false);
     assert.strictEqual(streamed.join("").includes("\uFFFD"), false);
   });
+
+  it("13. simultaneous cancellations and disposeAll surface termination errors cleanly", async () => {
+    // 13a. Simultaneous cancellations on real processes
+    const runner = new MdlRuntimeRunner();
+    const sessions = [1, 2, 3].map(() =>
+      runner.start({
+        entryFile: "-e",
+        workingDirectory: os.tmpdir(),
+        mode: "lang-mdl",
+        args: ["setInterval(() => {}, 1000);"],
+        runtime: { racketPath: nodeExe },
+      })
+    );
+    await new Promise((r) => setTimeout(r, 40));
+    await Promise.all(sessions.map((s) => Promise.resolve(s.cancel())));
+    const disposeOk = await runner.disposeAll(3000);
+    assert.deepStrictEqual(disposeOk.remainingSessionIds, []);
+    assert.deepStrictEqual(disposeOk.terminationErrors, []);
+    const outcomes = await Promise.all(sessions.map((s) => s.done));
+    assert.ok(outcomes.every((o) => o.status === "cancelled"));
+
+    // 13b. Failed termination is surfaced in disposeAll.terminationErrors
+    const fakeAdapter = {
+      spawn: () => ({
+        pid: 999999,
+        onStdout: () => {},
+        onStderr: () => {},
+        onExit: () => {},
+        onError: () => {},
+        writeStdin: () => {},
+        endStdin: () => {},
+        kill: () => false,
+      }),
+      killProcessTree: () => Promise.reject(new Error("EPERM: simulated termination failure")),
+    };
+    const failRunner = new MdlRuntimeRunner(fakeAdapter, (p) => p ?? "/usr/bin/racket");
+    failRunner.start({
+      entryFile: "/ws/test.mdl",
+      workingDirectory: os.tmpdir(),
+      mode: "lang-mdl",
+    });
+    const disposeFail = await failRunner.disposeAll(50);
+    assert.strictEqual(disposeFail.remainingSessionIds.length, 1);
+    assert.ok(
+      disposeFail.terminationErrors.some((e) => e.includes("simulated termination failure"))
+    );
+  });
 });

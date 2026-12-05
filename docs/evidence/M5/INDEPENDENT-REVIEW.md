@@ -36,5 +36,8 @@
 ## Residual Limitations Noted Honestly
 - Workspace Trust is an authorization boundary, not an OS process sandbox.
 - Node.js lacks `openat`/`O_DIRECTORY`, so atomic directory-fd-anchored traversal is not available at the OS handle level.
-- Remote extension hosts and Windows UNC shares are outside the local-only `file:` scheme check if configured with a remote `file:` path.
+- Remote extension hosts and Windows UNC shares mapped to `file:` URIs are outside local-only physical filesystem guarantees.
 - Named-test runs (`TestController`) execute the containing test file rather than filtering individual cases inside Racket.
+- A successful run that discovers and reports zero tests yields `no-tests` (never `passed`).
+
+*(Final acceptance independent review appended after commit.)*
