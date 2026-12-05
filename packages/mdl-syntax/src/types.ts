@@ -158,3 +158,14 @@ export interface DocumentNode extends CstNode {
   diagnosticsTruncated: boolean;
   hasReadTimeEvaluation: boolean;
 }
+
+export interface ParseMetrics {
+  tokensProcessed: number;
+  stackScans: number;
+  framesPopped: number;
+  diagnosticsEmitted: number;
+}
+
+export interface ParseOptions extends LexOptions {
+  metrics?: ParseMetrics;
+}
