@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 (2026-12-05) — Terminal Output Retention Bug Fix
+
+- **Preserve MDL Execution Terminal Output**: Fixed `runInTerminal` (`packages/vscode-mdl/src/runtime/terminal.ts`, `terminalPty.ts`) so the integrated terminal remains open after subprocess completion or runtime launch failures, preserving stdout, stderr, execution summary, and manual-close guidance without blocking command resolution. Completed terminals ignore further keyboard input and dispose emitters cleanly on manual close; closing an active terminal still cancels its subprocess.
+- **Documentation**: Clarified terminal retention and `#lang mdl` explicit output requirements (`PRIN1`, `PRINC`, `PRINT`, `CRLF`) in [docs/RUNNING-MDL.md](docs/RUNNING-MDL.md).
+
 ## 0.5.0 (2026-12-04) — M5 Integrated MDL-Racket Developer Experience
 
 - **`@mdl-tools/runtime` (`packages/mdl-runtime`, `ADR-0014`, `ADR-0015`)**: Added host-side MDL-Racket runtime adapter with bounded capability probing (`probeRuntime`), `#lang mdl` and historical `FLOAD` (`mdl/loader`) execution without shell interpolation (`MdlRuntimeRunner`), process-tree cancellation, bounded output buffers, structured runtime diagnostic translation (`parseRuntimeDiagnostics` without fabricating missing positions), and static test discovery + bounded test execution (`discoverTestsStatic`, `runMdlTests`).

@@ -417,6 +417,39 @@ describe("MDL VS Code Extension Integration Suite", () => {
       } finally {
         fs.rmSync(tmp, { recursive: true, force: true });
       }
+
+      // 7. Terminal remains open after execution for hello-world and failing-diagnostics examples
+      const repoRoot = path.resolve(__dirname, "../../../../..");
+      const helloEx = path.join(repoRoot, "examples/01-hello-world/src/main.mdl");
+      const failEx = path.join(repoRoot, "examples/04-failing-diagnostics/src/runtime_error.mdl");
+      const openedTerminals: vscode.Terminal[] = [];
+      try {
+        const helloExDoc = await vscode.workspace.openTextDocument(helloEx);
+        await vscode.window.showTextDocument(helloExDoc);
+        const helloExRes = await vscode.commands.executeCommand<{ status: string; stdout: string }>(
+          "mdl.runCurrentFile"
+        );
+        assert.ok(helloExRes && helloExRes.status === "success");
+        assert.ok(helloExRes.stdout.includes("Hello, MDL-Racket!"));
+        const helloTerm = vscode.window.terminals.find((t) => t.name === "MDL: main.mdl");
+        assert.ok(helloTerm, "Expected MDL: main.mdl terminal to remain registered after completion");
+        if (helloTerm) openedTerminals.push(helloTerm);
+
+        const failExDoc = await vscode.workspace.openTextDocument(failEx);
+        await vscode.window.showTextDocument(failExDoc);
+        const failExRes = await vscode.commands.executeCommand<{ status: string; exitCode: number | null }>(
+          "mdl.runCurrentFile"
+        );
+        assert.ok(failExRes && failExRes.status === "runtime-failure");
+        assert.notStrictEqual(failExRes.exitCode, 0);
+        const failTerm = vscode.window.terminals.find((t) => t.name === "MDL: runtime_error.mdl");
+        assert.ok(failTerm, "Expected MDL: runtime_error.mdl terminal to remain registered after failure");
+        if (failTerm) openedTerminals.push(failTerm);
+      } finally {
+        for (const t of openedTerminals) {
+          t.dispose();
+        }
+      }
     } finally {
       await cfg.update("runtime.mdlRacketPath", undefined, vscode.ConfigurationTarget.Global);
     }

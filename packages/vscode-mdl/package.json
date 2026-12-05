@@ -2,7 +2,7 @@
   "name": "mdl-language",
   "displayName": "MDL Language Support",
   "description": "Syntax, editing, and language intelligence for historical MDL and MDL-Racket",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "publisher": "quaat",
   "license": "MIT-0",
   "repository": {
@@ -40,11 +40,11 @@
     "test:integration": "vscode-test && node test/run-restricted.mjs"
   },
   "dependencies": {
-    "@mdl-tools/analysis": "0.5.0",
-    "@mdl-tools/registry": "0.5.0",
-    "@mdl-tools/runtime": "0.5.0",
-    "@mdl-tools/syntax": "0.5.0",
-    "@mdl-tools/workspace": "0.5.0",
+    "@mdl-tools/analysis": "0.5.1",
+    "@mdl-tools/registry": "0.5.1",
+    "@mdl-tools/runtime": "0.5.1",
+    "@mdl-tools/syntax": "0.5.1",
+    "@mdl-tools/workspace": "0.5.1",
     "vscode-languageclient": "9.0.1",
     "vscode-uri": "3.0.8"
   },
