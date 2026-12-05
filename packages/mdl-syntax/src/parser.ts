@@ -10,6 +10,7 @@ import {
   MdlDiagnostic,
   OpenBracket,
   OpenToken,
+  ParseOptions,
   PrefixToken,
   Token,
 } from "./types";
@@ -105,14 +106,19 @@ function hasCompatibleOpen(
   }
 }
 
-export function parse(text: string, opts: LexOptions = {}): DocumentNode {
+export function parse(text: string, opts: ParseOptions = {}): DocumentNode {
   const lexRes = lex(text, opts);
   const diagnostics: MdlDiagnostic[] = [...lexRes.diagnostics];
   let diagnosticsTruncated = lexRes.diagnosticsTruncated;
+  const metrics = opts.metrics;
+  if (metrics) {
+    metrics.diagnosticsEmitted += diagnostics.length;
+  }
 
   const emitDiagnostic = (d: MdlDiagnostic): void => {
     if (diagnostics.length < HARD_MAX_DIAGNOSTICS) {
       diagnostics.push(d);
+      if (metrics) metrics.diagnosticsEmitted += 1;
     } else if (!diagnosticsTruncated) {
       diagnosticsTruncated = true;
       diagnostics.push({
@@ -123,6 +129,7 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
         severity: "warning",
         certainty: "proven",
       });
+      if (metrics) metrics.diagnosticsEmitted += 1;
     }
   };
 
@@ -191,6 +198,7 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
   };
 
   for (const tok of lexRes.tokens) {
+    if (metrics) metrics.tokensProcessed += 1;
     switch (tok.kind) {
       case "whitespace": {
         const top = stack[stack.length - 1];
@@ -309,6 +317,7 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
         let matchIdx = -1;
         if (hasCompatibleOpen(openCounts, closeTok.bracket)) {
           for (let i = stack.length - 1; i >= 1; i--) {
+            if (metrics) metrics.stackScans += 1;
             const frame = stack[i];
             if (
               frame.role === "container" &&
@@ -343,6 +352,7 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
         // Close any inner unclosed containers as missingClose
         while (stack.length - 1 > matchIdx) {
           const unclosed = stack.pop()!;
+          if (metrics) metrics.framesPopped += 1;
           if (unclosed.expectedOpen) openCounts[unclosed.expectedOpen] -= 1;
           unclosed.node.missingClose = true;
           unclosed.node.incomplete = true;
@@ -360,6 +370,7 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
 
         // Now close the matched container
         const matched = stack.pop()!;
+        if (metrics) metrics.framesPopped += 1;
         if (matched.expectedOpen) openCounts[matched.expectedOpen] -= 1;
         matched.node.close = closeTok;
         matched.node.end = closeTok.end;
@@ -412,6 +423,7 @@ export function parse(text: string, opts: LexOptions = {}): DocumentNode {
       flushIncompleteWrappers(text.length);
     } else if (top.role === "container") {
       const unclosed = stack.pop()!;
+      if (metrics) metrics.framesPopped += 1;
       if (unclosed.expectedOpen) openCounts[unclosed.expectedOpen] -= 1;
       unclosed.node.missingClose = true;
       unclosed.node.incomplete = true;

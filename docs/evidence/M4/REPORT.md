@@ -54,10 +54,15 @@
 
 ## Hosted CI Verification (PR #2)
 
-- **PR #2**: <https://github.com/quaat/mdl-vscode/pull/2> (`m4-conservative-formatter` -> `m3.1-production-stabilization`, code-bearing commit `ee378cc`, evidence commit `4d000ad`)
-- **CI (Ubuntu 24.04 Node 20/22 + Packaged VSIX Runtime & Restricted Mode, Windows Server 2022 Node 22, macOS 15 Node 22)**: `PASS` — <https://github.com/quaat/mdl-vscode/actions/runs/47318839140>
-- **Differential Conformance (Racket `8.10-bc`, `MDL_CI_STRICT=1`, `MDL_FORMATTER_REQUIRE_RACKET=1`, 108 corpus files + 312 manual blocks)**: `PASS` — <https://github.com/quaat/mdl-vscode/actions/runs/47318838951>
-- **MDL Lint Example**: `PASS` — <https://github.com/quaat/mdl-vscode/actions/runs/47318839454>
+- **PR #2**: <https://github.com/quaat/mdl-vscode/pull/2> (`m4-conservative-formatter` -> `m3.1-production-stabilization`)
+- **Initial M4 Acceptance (`ee378cc` / `4d000ad`)**:
+  - CI: <https://github.com/quaat/mdl-vscode/actions/runs/47318839140>
+  - Differential Conformance: <https://github.com/quaat/mdl-vscode/actions/runs/47318838951>
+  - MDL Lint Example: <https://github.com/quaat/mdl-vscode/actions/runs/47318839454>
+- **macOS Adversarial Benchmark Investigation (`47355223238/job/145117820861`)**:
+  - Failure observed: `nestedOpenIncompatibleClose: 80k=12.7015ms, 320k=211.855917ms, ratio=16.68`.
+  - Root cause: `parse()` is strictly O(n) (`hasCompatibleOpen` short-circuits in O(1), `stackScans === 0`, `tokensProcessed` 320k/80k = `4.00`, `framesPopped` 320k/80k = `4.00`), verified via deterministic `ParseMetrics` instrumentation in `packages/mdl-syntax/src/parser.ts` and `--expose-gc` comparative runs (`noGc` up to `105.8ms` vs `withGc` `58.3-78.2ms`). Retaining 640k CST nodes across un-GC'd iterations triggered a V8 major GC pause inside the 320k timed window.
+  - Fix: Added deterministic `ParseMetrics` operation-count assertions (`tokensProcessed`, `framesPopped`, `stackScans === 0`) and `--expose-gc` isolation between iterations in `scripts/run-adversarial.mjs` and `packages/mdl-syntax/test/adversarial-scaling.test.ts` while retaining the `timings[320_000] > 80 && ratio > 10` timing gate.
 
 ## Sub-Reports
 
