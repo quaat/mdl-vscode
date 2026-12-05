@@ -26,8 +26,11 @@ Triggered on tag push `v*.*.*` with per-tag concurrency (`release-${{ github.ref
 4. **`publish-release`**:
    - Downloads the exact verified artifacts, re-verifies `sha256sum -c SHA256SUMS` and tag immutability (`TAG_SHA == PROVENANCE.commit`), creates a draft GitHub Release, cleans up the draft via `trap` if post-checks fail, and publishes the release.
 
+   - If a release is already published, verifies the SHA-256 digest of each existing expected asset and uploads only missing assets to an editable release. Conflicting assets and drafts require inspection.
+
 ## Recovery Procedures
 
+- **Published release missing assets**: Reruns use the workflow from the original tag. If that workflow predates asset recovery, recover the verified artifacts from the original run, check `SHA256SUMS` and confirm the tag points to the commit in `PROVENANCE.json`, then attach the missing assets without overwriting existing files.
 - **Existing draft or failed release**: If `publish-release` fails before cleanup or a stale draft exists for `vX.Y.Z`, inspect and delete the draft release (`gh release delete vX.Y.Z --yes`) before re-running the workflow.
 - **Bad tag before publication**: Delete the remote tag (`git push --delete origin vX.Y.Z`) and local tag (`git tag -d vX.Y.Z`), fix on `main` via PR, and re-tag only after `main` CI is green.
 - **Do not overwrite published releases**: Never force-move an already published release tag; increment the patch version instead.
