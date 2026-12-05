@@ -8,7 +8,7 @@ describe("Adversarial Scaling & Hard Ceilings (isolated process)", () => {
   it("scales linearly on repeated periods, unmatched closers, long qualified atoms, and capped diagnostics", function () {
     this.timeout(20_000);
     const worker = path.join(REPO_ROOT, "scripts", "run-adversarial.mjs");
-    const out = execFileSync(process.execPath, [worker], {
+    const out = execFileSync(process.execPath, ["--expose-gc", worker], {
       cwd: REPO_ROOT,
       encoding: "utf8",
       timeout: 15_000,

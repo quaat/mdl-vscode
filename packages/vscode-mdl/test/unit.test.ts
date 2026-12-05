@@ -133,12 +133,13 @@ describe("vscode-mdl Unit, Snippets, Manual Index, and Security Tests", () => {
       /require\(["'](?:node:)?(?:http|https|net|dgram|tls|dns)["']\)/,
     ];
 
-    // Scan all first-party package sources (mdl-syntax, mdl-registry, mdl-analysis, mdl-workspace, mdl-lint, mdl-language-server, vscode-mdl)
+    // Scan all first-party package sources (mdl-syntax, mdl-registry, mdl-analysis, mdl-workspace, mdl-formatter, mdl-lint, mdl-language-server, vscode-mdl)
     const firstPartyDirs = [
       path.join(REPO_ROOT, "packages", "mdl-syntax", "src"),
       path.join(REPO_ROOT, "packages", "mdl-registry", "src"),
       path.join(REPO_ROOT, "packages", "mdl-analysis", "src"),
       path.join(REPO_ROOT, "packages", "mdl-workspace", "src"),
+      path.join(REPO_ROOT, "packages", "mdl-formatter", "src"),
       path.join(REPO_ROOT, "packages", "mdl-lint", "src"),
       path.join(REPO_ROOT, "packages", "mdl-language-server", "src"),
       path.join(PKG_ROOT, "src"),

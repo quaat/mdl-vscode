@@ -43,6 +43,9 @@ architecture here (see [ADR-0001](adr/0001-monorepo-layout.md) and
 - **`packages/mdl-workspace`** (M3B): pure TypeScript workspace layer
   providing validated `mdl.project.json` configuration, static `FLOAD`
   dependency resolution with canonical containment checks, multi-root isolation,
+- **`packages/mdl-formatter`** (M4): conservative, non-evaluating formatter
+  and standalone `mdl-fmt` CLI consuming `mdl-syntax` (`ADR-0013`) with
+  pre-edit abstention and post-edit token/CST/AST/idempotence validation.
   incremental invalidation, binding-candidate navigation, and semantic tokens.
 - **`packages/mdl-lint`** (M2D/M2.1): standalone CLI linter (`text`/`json`/`sarif`)
   sharing `@mdl-tools/analysis` with `--strict` CI gating and bounded traversal.

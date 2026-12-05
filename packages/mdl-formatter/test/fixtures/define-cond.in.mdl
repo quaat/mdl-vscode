@@ -1,0 +1,8 @@
+;"Golden fixture: DEFINE + COND + comments + inline whitespace"
+<DEFINE   FACT  (N "AUX" ACC)
+#DECL ((N ACC) FIX)
+<SET ACC 1>
+<COND (<L? .N 2>
+   .ACC)
+  (T
+   <* .N <FACT <- .N 1>>>)>>

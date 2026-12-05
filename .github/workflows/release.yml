@@ -134,6 +134,11 @@ jobs:
       - name: Run differential conformance
         run: npm run test:differential
 
+      - name: Run formatter corpus conformance and Racket AST preservation
+        env:
+          MDL_FORMATTER_REQUIRE_RACKET: "1"
+        run: node scripts/verify-formatter-corpus.mjs
+
   package-and-verify:
     needs: [test-matrix, differential]
     runs-on: ubuntu-24.04
@@ -157,27 +162,23 @@ jobs:
           npm run package
           node scripts/smoke-lint-pkg.mjs
           node scripts/smoke-lsp-pkg.mjs
+          node scripts/smoke-fmt-pkg.mjs
 
       - name: Verify package contents allowlists
         run: node scripts/verify-package-contents.mjs
+
+      - name: Verify candidate VSIX runtime & Restricted Mode (1.90.2 + 1.96.4)
+        run: |
+          xvfb-run -a node scripts/smoke-vsix.mjs
+          xvfb-run -a env VSCODE_TEST_VERSION=1.96.4 node scripts/smoke-vsix.mjs
 
       - name: Generate SHA256SUMS and provenance
         run: |
           VER="${GITHUB_REF_NAME#v}"
           cd dist
-          sha256sum "mdl-language-${VER}.vsix" "mdl-tools-lint-${VER}.tgz" "mdl-tools-language-server-${VER}.tgz" > SHA256SUMS
+          sha256sum "mdl-language-${VER}.vsix" "mdl-tools-lint-${VER}.tgz" "mdl-tools-language-server-${VER}.tgz" "mdl-tools-formatter-${VER}.tgz" > SHA256SUMS
           cd ..
-          node -e '
-            const fs = require("node:fs");
-            const lock = JSON.parse(fs.readFileSync("sources.lock.json", "utf8"));
-            fs.writeFileSync("dist/PROVENANCE.json", JSON.stringify({
-              tag: process.env.GITHUB_REF_NAME,
-              commit: process.env.GITHUB_SHA,
-              node: process.version,
-              sourcesLock: lock,
-              generatedAt: new Date().toISOString()
-            }, null, 2) + "\n");
-          '
+          node scripts/generate-provenance.mjs dist/PROVENANCE.json
 
       - name: Upload versioned release artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -187,6 +188,7 @@ jobs:
             dist/mdl-language-*.vsix
             dist/mdl-tools-lint-*.tgz
             dist/mdl-tools-language-server-*.tgz
+            dist/mdl-tools-formatter-*.tgz
             dist/SHA256SUMS
             dist/PROVENANCE.json
           retention-days: 30
@@ -233,6 +235,7 @@ jobs:
             "dist/mdl-language-${VER}.vsix" \
             "dist/mdl-tools-lint-${VER}.tgz" \
             "dist/mdl-tools-language-server-${VER}.tgz" \
+            "dist/mdl-tools-formatter-${VER}.tgz" \
             "dist/SHA256SUMS" \
             "dist/PROVENANCE.json"
           POST_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" --jq '.object.sha')

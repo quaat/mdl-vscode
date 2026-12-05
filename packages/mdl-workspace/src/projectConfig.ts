@@ -14,6 +14,11 @@ export interface WorkspaceLimits {
   maxTotalBytes?: number;
 }
 
+export interface FormatConfig {
+  indentSize?: number;
+  useTabs?: boolean;
+}
+
 export interface MdlProjectConfig {
   schemaVersion: 1;
   profile: AnalysisProfile;
@@ -26,6 +31,7 @@ export interface MdlProjectConfig {
   rules: Record<string, RuleSeverity>;
   styleRules: Record<string, RuleSeverity>;
   limits: WorkspaceLimits;
+  format?: FormatConfig;
 }
 
 export const DEFAULT_PROJECT_CONFIG: MdlProjectConfig = {
@@ -54,6 +60,7 @@ const ALLOWED_TOP_KEYS = new Set([
   "rules",
   "styleRules",
   "limits",
+  "format",
 ]);
 
 function isSafeRelativePath(p: string): boolean {
@@ -214,6 +221,40 @@ export function validateProjectConfig(raw: unknown): {
           config.limits[k] = v;
         }
       }
+    }
+  }
+
+  if (hasOwn.call(obj, "format") && obj.format !== undefined) {
+    if (obj.format === null || typeof obj.format !== "object" || Array.isArray(obj.format)) {
+      errors.push("'format' must be an object.");
+    } else {
+      const fmt = obj.format as Record<string, unknown>;
+      const fmtCfg: FormatConfig = {};
+      for (const k of Object.keys(fmt)) {
+        if (k !== "indentSize" && k !== "useTabs") {
+          errors.push(`Unknown format config key: '${k}'.`);
+        }
+      }
+      if (hasOwn.call(fmt, "indentSize") && fmt.indentSize !== undefined) {
+        if (
+          typeof fmt.indentSize !== "number" ||
+          !Number.isInteger(fmt.indentSize) ||
+          fmt.indentSize < 1 ||
+          fmt.indentSize > 8
+        ) {
+          errors.push("'format.indentSize' must be an integer between 1 and 8.");
+        } else {
+          fmtCfg.indentSize = fmt.indentSize;
+        }
+      }
+      if (hasOwn.call(fmt, "useTabs") && fmt.useTabs !== undefined) {
+        if (typeof fmt.useTabs !== "boolean") {
+          errors.push("'format.useTabs' must be a boolean.");
+        } else {
+          fmtCfg.useTabs = fmt.useTabs;
+        }
+      }
+      config.format = fmtCfg;
     }
   }
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 (2026-12-04) — M4 Conservative MDL Formatter
+
+- **`@mdl-tools/formatter` (`ADR-0013`)**: Added conservative, non-evaluating formatter built on `@mdl-tools/syntax` (`formatDocument`, `formatRange`, `validateFormatterConfig`), normalizing leading indentation and trailing line whitespace outside protected spans while preserving comments, strings, character literals (including EOL `!\ `), escapes, OBLIST trailers, CRLF/LF, UTF-8 BOM, and final newlines byte-for-byte.
+- **Safety & abstention guarantees**: Abstains on syntax/incomplete errors, `tooLarge` (pre-parse UTF-8 byte cap clamped to `HARD_MAX_FILE_SIZE`), `READ-TABLE`/`PARSE-TABLE` customization (`SET`/`SETG`/`BIND`/`PROG`/`REPEAT`/`PUT`), layout-sensitive `%`/`%%` read-time evaluation (`MDL-FMT-READ-EVAL`), and `mdl-racket` reader incompatibilities (`MDL-FMT-RACKET-UNSUPPORTED`). Post-edit validation enforces 1-to-1 non-trivia token equality, byte-exact comments, CST structural equality, `toRacketAst` equivalence, and idempotence.
+- **`mdl-fmt` standalone CLI**: Added `mdl-fmt` (`--check`, atomic `--write` with `O_NOFOLLOW`/`O_NONBLOCK` + pre-rename identity verification, `--diff`, `--stdin`, `--strict`, `--indent-size`, `--use-tabs`/`--no-tabs`, `mdl.project.json` discovery and project-relative globs).
+- **LSP & VS Code integration**: Added optional `format` (`indentSize`, `useTabs`) to `mdl.project.json` schema, `textDocument/formatting` & `textDocument/rangeFormatting` to `@mdl-tools/language-server` (with longest-root config resolution), and `mdl.format.indentSize` / `mdl.format.useTabs` settings to `quaat.mdl-language` (without enabling `editor.formatOnSave` by default).
+- **Corpus conformance & release gates**: Added `scripts/verify-formatter-corpus.mjs` (91.7% corpus coverage, 68/68 Racket `dump-ast.rkt` AST pairs with 0 mismatches), `scripts/bench-m4.mjs`, `scripts/smoke-fmt-pkg.mjs`, and `mdl-tools-formatter-<ver>.tgz` release verification.
+
 ## 0.3.1 (2026-12-04) — M3.1 Production Stabilization
 
 - **Unified filesystem admission & safe globs (`@mdl-tools/workspace`)**: Added `fsPolicy.ts` (canonical containment, per-segment `lstatSync` before `realpathSync`, `O_NOFOLLOW`/`O_NONBLOCK` + `fstatSync`, pre-allocation byte limits, fatal UTF-8 decoding, `HARD_MAX_CONFIG_BYTES`, `HARD_MAX_DIR_ENTRIES`) and `glob.ts` (linear-time non-backtracking DP glob matcher). Fixed `indexRoot` stale disk entry pruning, monotonic `scanGeneration` cancellation for `indexRootAsync`, reverse `FLOAD` dependency tracking, and modern `FLOAD` paths with spaces.

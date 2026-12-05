@@ -8,4 +8,4 @@
 | M2.1 | Semantic stabilization: case-sensitivity, eval contexts, registry v2, strict lint | `PASS` | Evidence: [M2.1 Report](evidence/M2.1/REPORT.md) |
 | M3 | Phase 3: `mdl-workspace`, `mdl-language-server` (LSP), `v0.3.0` VS Code client | `PASS` | Evidence: [M3 Report](evidence/M3/REPORT.md) |
 | M3.1 | Production stabilization (`0.3.1`): unified fsPolicy, config parity, nav/semantic fixes, release pipeline | `PASS` | Evidence: [M3.1 Report](evidence/M3.1/REPORT.md) |
-| M4 | Phase 4: Conservative formatter | `NOT STARTED` | Next milestone after M3.1 |
+| M4 | Phase 4 (`0.4.0`): Conservative formatter (`@mdl-tools/formatter`, `mdl-fmt`, LSP/VS Code formatting) | `PASS` | Evidence: [M4 Report](evidence/M4/REPORT.md) |

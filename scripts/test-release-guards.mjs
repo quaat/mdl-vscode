@@ -58,6 +58,10 @@ try {
     path.join(tmp, "dist", "mdl-tools-language-server-0.3.1.tgz"),
     zlib.gzipSync(tarBlock)
   );
+  fs.writeFileSync(
+    path.join(tmp, "dist", "mdl-tools-formatter-0.3.1.tgz"),
+    zlib.gzipSync(tarBlock)
+  );
   assert.throws(() => verifyPackageContents({ rootDir: tmp, version: "0.3.1" }));
 
   console.log("[test-release-guards] PASS: malformed tags, version mismatches, missing & unexpected artifacts rejected");

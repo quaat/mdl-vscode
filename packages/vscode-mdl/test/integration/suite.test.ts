@@ -134,6 +134,42 @@ describe("MDL VS Code Extension Integration Suite", () => {
       { tabSize: 2, insertSpaces: true }
     );
     assert.strictEqual(strEdits?.length ?? 0, 0);
+
+    // Must not alter indentation inside multiline comments or after escaped line breaks
+    const commentDoc = await vscode.workspace.openTextDocument({
+      language: "mdl",
+      content: '<DEFINE BAR ()\n;<LIST\n1>\nA\\\n  B>\n',
+    });
+    const commentEdits = await vscode.commands.executeCommand<vscode.TextEdit[]>(
+      "vscode.executeFormatOnTypeProvider",
+      commentDoc.uri,
+      new vscode.Position(2, 0),
+      "\n",
+      { tabSize: 2, insertSpaces: true }
+    );
+    assert.strictEqual(commentEdits?.length ?? 0, 0);
+    const escEdits = await vscode.commands.executeCommand<vscode.TextEdit[]>(
+      "vscode.executeFormatOnTypeProvider",
+      commentDoc.uri,
+      new vscode.Position(4, 0),
+      "\n",
+      { tabSize: 2, insertSpaces: true }
+    );
+    assert.strictEqual(escEdits?.length ?? 0, 0);
+
+    // Must not alter indentation at EOF right after an unterminated string literal
+    const eofStrDoc = await vscode.workspace.openTextDocument({
+      language: "mdl",
+      content: '<LIST "text\n',
+    });
+    const eofStrEdits = await vscode.commands.executeCommand<vscode.TextEdit[]>(
+      "vscode.executeFormatOnTypeProvider",
+      eofStrDoc.uri,
+      new vscode.Position(1, 0),
+      "\n",
+      { tabSize: 2, insertSpaces: true }
+    );
+    assert.strictEqual(eofStrEdits?.length ?? 0, 0);
   });
 
   it("provides LSP hover, completion (preserving . prefix), signature help, navigation, semantic tokens, and CLI diagnostic parity", async () => {
@@ -205,5 +241,41 @@ describe("MDL VS Code Extension Integration Suite", () => {
       doc.uri
     );
     assert.ok(semTokens && semTokens.data.length > 0);
+
+    // Formatting provider via LSP (M4)
+    const unformattedDoc = await vscode.workspace.openTextDocument({
+      language: "mdl",
+      content: "<DEFINE FMT-TEST (X)\n<+ .X 1>>\n",
+    });
+    await vscode.window.showTextDocument(unformattedDoc);
+    const fmtEdits = await vscode.commands.executeCommand<vscode.TextEdit[]>(
+      "vscode.executeFormatDocumentProvider",
+      unformattedDoc.uri,
+      { tabSize: 2, insertSpaces: true }
+    );
+    assert.ok(fmtEdits && fmtEdits.length === 1);
+    assert.strictEqual(fmtEdits[0].newText, "  ");
+
+    const rangeEdits = await vscode.commands.executeCommand<vscode.TextEdit[]>(
+      "vscode.executeFormatRangeProvider",
+      unformattedDoc.uri,
+      new vscode.Range(1, 0, 1, 9),
+      { tabSize: 2, insertSpaces: true }
+    );
+    assert.ok(rangeEdits && rangeEdits.length === 1);
+    assert.strictEqual(rangeEdits[0].newText, "  ");
+
+    // Formatting abstains on broken MDL
+    const brokenDoc = await vscode.workspace.openTextDocument({
+      language: "mdl",
+      content: "<DEFINE BROKEN (X)\n",
+    });
+    await vscode.window.showTextDocument(brokenDoc);
+    const brokenEdits = await vscode.commands.executeCommand<vscode.TextEdit[]>(
+      "vscode.executeFormatDocumentProvider",
+      brokenDoc.uri,
+      { tabSize: 2, insertSpaces: true }
+    );
+    assert.ok(!brokenEdits || brokenEdits.length === 0);
   });
 });

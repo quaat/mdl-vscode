@@ -315,6 +315,14 @@ export class WorkspaceIndex {
     return this.findRegisteredRoot(rootPath)?.configErrors ?? [];
   }
 
+  public getProjectConfigForFile(
+    filePath: string
+  ): { rootPath: string; config: MdlProjectConfig } | undefined {
+    const root = this.findRootForFile(filePath);
+    if (!root) return undefined;
+    return { rootPath: root.rootPath, config: root.projectConfig };
+  }
+
   private findRootForFile(filePath: string): RootEntry | undefined {
     if (isVirtualPath(filePath) || filePath.includes("\0")) return undefined;
     const resolved = path.resolve(filePath);

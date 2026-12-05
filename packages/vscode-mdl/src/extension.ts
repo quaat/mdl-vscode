@@ -51,6 +51,15 @@ function readExplicitMdlSettings(scopeUri?: vscode.Uri): Record<string, unknown>
       ...(styleRules !== undefined ? { styleRules } : {}),
     };
   }
+
+  const indentSize = explicit<number>("format.indentSize");
+  const useTabs = explicit<boolean>("format.useTabs");
+  if (indentSize !== undefined || useTabs !== undefined) {
+    out.format = {
+      ...(indentSize !== undefined ? { indentSize } : {}),
+      ...(useTabs !== undefined ? { useTabs } : {}),
+    };
+  }
   return out;
 }
 

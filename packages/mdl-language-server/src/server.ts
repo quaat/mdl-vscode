@@ -3,6 +3,12 @@ import {
   AnalysisConfig,
   validatePartialConfig,
 } from "@mdl-tools/analysis";
+import {
+  FormatterConfig,
+  formatDocument,
+  formatRange,
+  resolveEffectiveFormatterConfig,
+} from "@mdl-tools/formatter";
 import { loadRegistry } from "@mdl-tools/registry";
 import {
   HARD_MAX_DOCUMENT_SYMBOLS,
@@ -162,6 +168,8 @@ export function startLanguageServer(): void {
   let hasWorkspaceFolderCapability = false;
   let hasConfigurationCapability = false;
   let initialFolders: string[] = [];
+  let defaultFormatSettings: Partial<FormatterConfig> = {};
+  const rootFormatSettings = new Map<string, Partial<FormatterConfig>>();
 
   function trackUri(uriStr: string): string {
     const { fsPath } = uriToKey(uriStr);
@@ -328,6 +336,29 @@ export function startLanguageServer(): void {
     } else {
       workspace.setEditorSettings(partial);
     }
+    const parsedFmt: Partial<FormatterConfig> = {};
+    if (partial.profile !== undefined) parsedFmt.profile = partial.profile;
+    if (partial.maxFileSize !== undefined) parsedFmt.maxFileSize = partial.maxFileSize;
+    if (cfg.format && typeof cfg.format === "object" && !Array.isArray(cfg.format)) {
+      const fmt = cfg.format as Record<string, unknown>;
+      if (typeof fmt.indentSize === "number" && Number.isInteger(fmt.indentSize) && fmt.indentSize >= 1 && fmt.indentSize <= 8) {
+        parsedFmt.indentSize = fmt.indentSize;
+      }
+      if (typeof fmt.useTabs === "boolean") {
+        parsedFmt.useTabs = fmt.useTabs;
+      }
+    }
+    if (Object.keys(parsedFmt).length > 0) {
+      if (rootPath) {
+        rootFormatSettings.set(rootPath, parsedFmt);
+      } else {
+        defaultFormatSettings = parsedFmt;
+      }
+    } else if (rootPath) {
+      rootFormatSettings.delete(rootPath);
+    } else {
+      defaultFormatSettings = {};
+    }
   }
 
   async function refreshConfigFromClient(): Promise<void> {
@@ -391,6 +422,8 @@ export function startLanguageServer(): void {
         definitionProvider: true,
         referencesProvider: true,
         documentHighlightProvider: true,
+        documentFormattingProvider: true,
+        documentRangeFormattingProvider: true,
         semanticTokensProvider: {
           legend: {
             tokenTypes: SEMANTIC_TOKEN_TYPES,
@@ -437,6 +470,7 @@ export function startLanguageServer(): void {
           const { fsPath, isFile } = uriToKey(rem.uri);
           if (isFile) {
             workspace.removeRoot(fsPath);
+            rootFormatSettings.delete(fsPath);
             connection.sendDiagnostics({
               uri: URI.file(path.join(fsPath, "mdl.project.json")).toString(),
               diagnostics: [],
@@ -786,6 +820,69 @@ export function startLanguageServer(): void {
       // Return empty semantic tokens on error
     }
     return builder.build();
+  });
+
+  function resolveFormatOptions(
+    uri: string,
+    lspOptions: { tabSize?: number; insertSpaces?: boolean }
+  ): FormatterConfig {
+    const { fsPath, isFile } = uriToKey(uri);
+    const proj = isFile ? workspace.getProjectConfigForFile(fsPath) : undefined;
+    let editorFmt: Partial<FormatterConfig> = defaultFormatSettings;
+    if (isFile) {
+      if (proj && rootFormatSettings.has(proj.rootPath)) {
+        editorFmt = rootFormatSettings.get(proj.rootPath)!;
+      } else {
+        let bestLen = -1;
+        for (const [root, rootFmt] of rootFormatSettings.entries()) {
+          if ((fsPath === root || fsPath.startsWith(root + path.sep)) && root.length > bestLen) {
+            bestLen = root.length;
+            editorFmt = rootFmt;
+          }
+        }
+      }
+    }
+    return resolveEffectiveFormatterConfig({
+      lspOptions,
+      projectConfig: proj?.config,
+      editorSettings: editorFmt,
+    }).config;
+  }
+
+  connection.onDocumentFormatting((params, token: CancellationToken): TextEdit[] => {
+    try {
+      if (token.isCancellationRequested) return [];
+      const doc = documents.get(params.textDocument.uri);
+      if (!doc) return [];
+      const opts = resolveFormatOptions(doc.uri, params.options);
+      const res = formatDocument(doc.getText(), opts);
+      if (res.status !== "formatted" || !res.changed) return [];
+      return res.edits.map((e) => ({
+        range: Range.create(doc.positionAt(e.start), doc.positionAt(e.end)),
+        newText: e.newText,
+      }));
+    } catch {
+      return [];
+    }
+  });
+
+  connection.onDocumentRangeFormatting((params, token: CancellationToken): TextEdit[] => {
+    try {
+      if (token.isCancellationRequested) return [];
+      const doc = documents.get(params.textDocument.uri);
+      if (!doc) return [];
+      const opts = resolveFormatOptions(doc.uri, params.options);
+      const startOffset = doc.offsetAt(params.range.start);
+      const endOffset = doc.offsetAt(params.range.end);
+      const res = formatRange(doc.getText(), startOffset, endOffset, opts);
+      if (res.status !== "formatted" || !res.changed) return [];
+      return res.edits.map((e) => ({
+        range: Range.create(doc.positionAt(e.start), doc.positionAt(e.end)),
+        newText: e.newText,
+      }));
+    } catch {
+      return [];
+    }
   });
 
   connection.onExecuteCommand((params, token: CancellationToken) => {
