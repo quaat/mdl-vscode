@@ -312,9 +312,48 @@ jobs:
             echo "Tag ${GITHUB_REF_NAME} points to ${TAG_SHA}, expected ${PROV_SHA}" >&2
             exit 1
           fi
+          assets=(
+            "dist/mdl-language-${VER}.vsix"
+            "dist/mdl-tools-lint-${VER}.tgz"
+            "dist/mdl-tools-language-server-${VER}.tgz"
+            "dist/mdl-tools-formatter-${VER}.tgz"
+            "dist/SHA256SUMS"
+            "dist/PROVENANCE.json"
+          )
+
           if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            echo "Release ${GITHUB_REF_NAME} already exists (draft or published); inspect/clean up before re-running." >&2
-            exit 1
+            release=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${GITHUB_REF_NAME}")
+            if jq -e '.draft' <<< "${release}" >/dev/null; then
+              echo "Release ${GITHUB_REF_NAME} is a draft; inspect it before re-running." >&2
+              exit 1
+            fi
+
+            missing_assets=()
+            for asset in "${assets[@]}"; do
+              name="${asset##*/}"
+              checksum=$(sha256sum "${asset}")
+              expected_digest="sha256:${checksum%% *}"
+              remote_digest=$(jq -r --arg name "${name}" \
+                '.assets[] | select(.name == $name) | (.digest // "unavailable")' <<< "${release}")
+              if [ -z "${remote_digest}" ]; then
+                missing_assets+=("${asset}")
+              elif [ "${remote_digest}" != "${expected_digest}" ]; then
+                echo "Existing release asset ${name} does not match the verified artifact." >&2
+                exit 1
+              fi
+            done
+
+            if [ "${#missing_assets[@]}" -eq 0 ]; then
+              echo "Release ${GITHUB_REF_NAME} already has all verified assets."
+              exit 0
+            fi
+            if jq -e '.immutable' <<< "${release}" >/dev/null; then
+              echo "Release ${GITHUB_REF_NAME} is immutable and is missing verified assets." >&2
+              exit 1
+            fi
+
+            gh release upload "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" "${missing_assets[@]}"
+            exit 0
           fi
           cleanup_draft() {
             echo "Cleaning up partial draft release ${GITHUB_REF_NAME}..." >&2
@@ -327,12 +366,7 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --title "MDL Language Support ${GITHUB_REF_NAME}" \
             --generate-notes \
-            "dist/mdl-language-${VER}.vsix" \
-            "dist/mdl-tools-lint-${VER}.tgz" \
-            "dist/mdl-tools-language-server-${VER}.tgz" \
-            "dist/mdl-tools-formatter-${VER}.tgz" \
-            "dist/SHA256SUMS" \
-            "dist/PROVENANCE.json"
+            "${assets[@]}"
           POST_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" --jq '.object.sha')
           POST_TYPE=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" --jq '.object.type')
           if [ "${POST_TYPE}" = "tag" ]; then
