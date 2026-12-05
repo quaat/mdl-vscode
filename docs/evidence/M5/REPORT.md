@@ -1,11 +1,11 @@
 # Milestone M5 Evidence Report (`0.5.0` — Integrated MDL-Racket Developer Experience)
 
-- **Gate Result**: `READY FOR MAINTAINER ACCEPTANCE` (pending final PR #3 hosted CI run on latest hardening commit and formal PR #1 -> #2 -> #3 merge + `v0.5.0` tag authorization)
-- **Branch**: `m5-runtime-integration`
+- **Gate Result**: `ACCEPTED` (technical verification complete; formal maintainer acceptance granted for sequential PR #1 -> #2 -> #3 merge and `v0.5.0` GitHub Release publication)
+- **Branch**: `m5-runtime-integration` (`fe6ab6c` code-bearing revision; acceptance evidence appended)
 - **Base Branch**: `m4-conservative-formatter` (`c1f886d` merged into `m5-runtime-integration`)
 - **PR #1 (`m3.1-production-stabilization` -> `main`)**: `7ca4ceb` (hosted CI green)
 - **PR #2 (`m4-conservative-formatter` -> `m3.1-production-stabilization`)**: `c1f886d` (hosted CI 6/6 green, including `macos-15` after GC-isolated `ParseMetrics` fix)
-- **Prior PR #3 Green Baseline**: `15ea620` (hosted CI 10/10 green, including all 4 `real-runtime` matrix jobs)
+- **PR #3 (`m5-runtime-integration`) Hosted Baseline (`15ea620` & `fe6ab6c`)**: `10/10` checks green, including all 4 `real-runtime` matrix jobs
 - **Target Version**: `0.5.0`
 
 ## Upstream Provenance (`sources.lock.json`)
@@ -43,23 +43,39 @@ c024cd9db7e311131d3267dfc2c07b1198aee8965b11b10ff53fbbaee4723b2e  mdl-tools-lang
 
 ## 3. Hosted Verification
 
-- **PR #3 at `15ea620`** (`10/10 PASS`):
-  - CI (Ubuntu 20/22, Windows 2022, macOS 15, plus 4 `real-runtime` matrix jobs incl. `xvfb-run -a` VS Code `test:integration` & `smoke-vsix.mjs`): <https://github.com/quaat/mdl-vscode/actions/runs/47401089411>
-  - Differential Conformance (`8.10-bc`): <https://github.com/quaat/mdl-vscode/actions/runs/47401090326>
+- **PR #3 at `fe6ab6c`** (`10/10 PASS`):
+  - CI (Ubuntu 20/22, Windows 2022, macOS 15 + 4 `real-runtime` matrix jobs incl. `xvfb-run -a` VS Code `test:integration` & `smoke-vsix.mjs`): <https://github.com/quaat/mdl-vscode/actions/runs/47516655637>
+  - Differential Conformance (`8.10-bc`): <https://github.com/quaat/mdl-vscode/actions/runs/47516655705>
+  - MDL Lint Example: <https://github.com/quaat/mdl-vscode/actions/runs/47516655522>
+- **Historical PR #3 Baseline at `15ea620`** (`10/10 PASS`, preserved):
+  - CI: <https://github.com/quaat/mdl-vscode/actions/runs/47401089411>
+  - Differential Conformance: <https://github.com/quaat/mdl-vscode/actions/runs/47401090326>
   - MDL Lint Example: <https://github.com/quaat/mdl-vscode/actions/runs/47401092822>
-- **Final Hardening Commit**: Hosted CI triggered on final push (see PR #3 checks).
 
-## 4. Environment-Dependent Test Limitations
+## 4. Independent Review Disposition & Accepted Residual Limitations
 
-- **Screen-locked `wayland-0` bracket-navigation**: Locally under a screen-locked Wayland compositor (`WAYLAND_DISPLAY=wayland-0`, without `xvfb-run`), `editor.action.jumpToBracket` in `jumps to matching bracket skipping !\(` returned column `0` instead of `8` (`0 !== 8`) in both `suite.test.ts` and `smoke-vsix.mjs`. Hosted CI executes both suites under `xvfb-run -a` and passed at `15ea620`; hosted success demonstrates CI compatibility under Xvfb, while the local Wayland-locked timing/focus cause remains an environment limitation.
+- **Final §7 Independent Review (`fe6ab6c`)**: Codex CLI hit `401 Unauthorized` / rate limit; alternative read-only `M5 Release Readiness Reviewer` subagent reported **0 Critical, 0 High, 1 Medium, 3 Low**. Medium #1 (duplicate static `<DEFTEST>` ID collision) was resolved in `fe6ab6c`; the 3 non-blocking Low findings (POSIX `killProcessTree` `ESRCH` guard on `-pid`, conservative double-counting of open overlays in test discovery budget, and dedicated unit tests for `MAX_PROBE_OUTPUT_BYTES` / `generate-provenance.mjs`) are accepted into the post-`0.5.0` backlog.
+- **Accepted Residual Limitations**:
+  - Workspace Trust authorizes execution but is not an OS sandbox.
+  - Remote hosts and Windows UNC `file:` paths have documented filesystem locality limitations.
+  - Node.js filesystem APIs do not provide complete atomic traversal guarantees (`openat`/`O_DIRECTORY`).
+  - Test Explorer executes at file granularity.
+  - Automatic MDL task-provider functionality remains deferred (`taskDefinitions` omitted).
+  - Screen-locked `wayland-0` bracket-navigation (`jumps to matching bracket skipping !\(` failing locally `0 !== 8` while passing under hosted CI `xvfb-run -a`) remains an environment-dependent limitation.
 
-## 5. Formal Maintainer Acceptance Checklist
+## 5. Technical Verification vs. Formal Maintainer Acceptance & Release Publication
 
-- [x] PR #1 (`m3.1-production-stabilization` `7ca4ceb`) hosted CI green
-- [x] PR #2 (`m4-conservative-formatter` `c1f886d`) hosted CI 6/6 green (incl. `macos-15`)
-- [ ] PR #3 (`m5-runtime-integration`) final hosted CI 10/10 green
-- [ ] Maintainer sequential merge: PR #1 -> PR #2 -> PR #3 into `main`
-- [ ] Maintainer authorization & push of production tag `v0.5.0`
+1. **Technical Verification**: Completed locally and via hosted CI on `fe6ab6c` (`10/10` green) and PR #2 `c1f886d` (`6/6` green).
+2. **Formal Maintainer Acceptance**: Maintainer approved PR #1 (`7ca4ceb`), PR #2 (`c1f886d`), and PR #3 (`fe6ab6c`) for sequential normal-merge consolidation into `main`.
+3. **Release Publication**: Authorized for GitHub Releases (`v0.5.0`) only; npm, VS Code Marketplace, and Open VSX remain out of scope pending a separate maintainer decision.
+
+## 6. Formal Maintainer Acceptance Checklist
+
+- [x] PR #1 (`m3.1-production-stabilization` `7ca4ceb`) hosted CI green & maintainer-approved
+- [x] PR #2 (`m4-conservative-formatter` `c1f886d`) hosted CI 6/6 green (incl. `macos-15`) & maintainer-approved
+- [x] PR #3 (`m5-runtime-integration` `fe6ab6c`) hosted CI 10/10 green & maintainer-approved
+- [ ] Sequential merge: PR #1 -> PR #2 -> PR #3 into `main` & `main` CI green
+- [ ] Production tag `v0.5.0` pushed & GitHub Release assets verified
 
 ## Sub-Reports & Guides
 
