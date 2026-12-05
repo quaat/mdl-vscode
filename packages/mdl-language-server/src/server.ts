@@ -1,11 +1,12 @@
 import * as path from "node:path";
 import {
   AnalysisConfig,
-  DEFAULT_ANALYSIS_CONFIG,
-  validateConfig,
+  validatePartialConfig,
 } from "@mdl-tools/analysis";
 import { loadRegistry } from "@mdl-tools/registry";
 import {
+  HARD_MAX_DOCUMENT_SYMBOLS,
+  HARD_MAX_SYMBOL_DEPTH,
   SemanticTokenModifier,
   SemanticTokenType,
   WorkspaceIndex,
@@ -151,8 +152,13 @@ export function startLanguageServer(): void {
   const workspace = new WorkspaceIndex(registry);
 
   const docVersions = new Map<string, number>();
+  const dirtyDocs = new Map<string, TextDocument>();
+  const pendingAnalysis = new Map<string, ReturnType<typeof setTimeout>>();
   const pendingDiagnostics = new Map<string, ReturnType<typeof setTimeout>>();
   const uriByKey = new Map<string, string>();
+  const watchedQueue = new Map<string, FileChangeType>();
+  let watchedTimer: ReturnType<typeof setTimeout> | undefined;
+  let isShuttingDown = false;
   let hasWorkspaceFolderCapability = false;
   let hasConfigurationCapability = false;
   let initialFolders: string[] = [];
@@ -198,52 +204,156 @@ export function startLanguageServer(): void {
     });
   }
 
-  function scheduleDiagnostics(textDoc: TextDocument, immediate = false): void {
+  function ensureAnalyzed(textDoc: TextDocument, scheduleDiag = true): string {
     const uri = textDoc.uri;
-    const existing = pendingDiagnostics.get(uri);
-    if (existing) clearTimeout(existing);
-
-    const delay = immediate ? 0 : 75;
-    const timer = setTimeout(() => {
-      pendingDiagnostics.delete(uri);
-      publishDiagnosticsFor(textDoc);
-    }, delay);
-    pendingDiagnostics.set(uri, timer);
+    const key = trackUri(uri);
+    if (dirtyDocs.has(uri)) {
+      const timer = pendingAnalysis.get(uri);
+      if (timer) {
+        clearTimeout(timer);
+        pendingAnalysis.delete(uri);
+      }
+      dirtyDocs.delete(uri);
+      workspace.updateOverlay(key, textDoc.getText(), textDoc.version);
+      if (scheduleDiag && !isShuttingDown) {
+        const existingD = pendingDiagnostics.get(uri);
+        if (existingD) clearTimeout(existingD);
+        pendingDiagnostics.set(
+          uri,
+          setTimeout(() => {
+            pendingDiagnostics.delete(uri);
+            if (!isShuttingDown) publishDiagnosticsFor(textDoc);
+          }, 0)
+        );
+      }
+    }
+    return key;
   }
 
-  function reanalyzeOpenDocuments(): void {
+  function scheduleAnalysisAndDiagnostics(textDoc: TextDocument, immediate = false): void {
+    const uri = textDoc.uri;
+    const existingA = pendingAnalysis.get(uri);
+    if (existingA) clearTimeout(existingA);
+    const existingD = pendingDiagnostics.get(uri);
+    if (existingD) clearTimeout(existingD);
+
+    if (immediate) {
+      ensureAnalyzed(textDoc, false);
+      const timer = setTimeout(() => {
+        pendingDiagnostics.delete(uri);
+        if (!isShuttingDown) publishDiagnosticsFor(textDoc);
+      }, 0);
+      pendingDiagnostics.set(uri, timer);
+      return;
+    }
+
+    dirtyDocs.set(uri, textDoc);
+    const timer = setTimeout(() => {
+      pendingAnalysis.delete(uri);
+      if (isShuttingDown) return;
+      ensureAnalyzed(textDoc);
+      publishDiagnosticsFor(textDoc);
+    }, 75);
+    pendingAnalysis.set(uri, timer);
+  }
+
+  function reanalyzeOpenDocuments(onlyPaths?: Iterable<string>): void {
+    const targetSet = onlyPaths ? new Set(onlyPaths) : undefined;
     for (const doc of documents.all()) {
       const key = trackUri(doc.uri);
+      if (targetSet && !targetSet.has(key)) continue;
+      dirtyDocs.delete(doc.uri);
+      const t = pendingAnalysis.get(doc.uri);
+      if (t) {
+        clearTimeout(t);
+        pendingAnalysis.delete(doc.uri);
+      }
       workspace.openOverlay(key, doc.getText(), doc.version);
       publishDiagnosticsFor(doc);
     }
   }
 
-  function applyMdlSettings(cfg: Record<string, unknown>): void {
+  function publishRootConfigDiagnostics(rootPath: string): void {
+    const errors = workspace.getRootConfigErrors(rootPath);
+    const cfgUri = URI.file(path.join(rootPath, "mdl.project.json")).toString();
+    if (errors.length === 0) {
+      connection.sendDiagnostics({ uri: cfgUri, diagnostics: [] });
+      return;
+    }
+    connection.sendDiagnostics({
+      uri: cfgUri,
+      diagnostics: errors.map((msg) => ({
+        range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
+        severity: DiagnosticSeverity.Warning,
+        code: "MDL-WSP-003",
+        source: "mdl",
+        message: `${msg} [certainty: proven]`,
+      })),
+    });
+  }
+
+  function extractPartialSettings(cfg: Record<string, unknown>): Partial<AnalysisConfig> {
     const analysisSection = cfg.analysis as Record<string, unknown> | undefined;
     const diagSection = cfg.diagnostics as Record<string, unknown> | undefined;
-    const raw: Record<string, unknown> = {
-      profile: analysisSection?.profile ?? DEFAULT_ANALYSIS_CONFIG.profile,
-      rules: diagSection?.rules ?? {},
-      styleRules: diagSection?.styleRules ?? { "MDL-STY-001": "off" },
-    };
+    const raw: Record<string, unknown> = {};
+    if (analysisSection && analysisSection.profile !== undefined) {
+      raw.profile = analysisSection.profile;
+    } else if (cfg.profile !== undefined) {
+      raw.profile = cfg.profile;
+    }
+    if (diagSection?.rules !== undefined) {
+      raw.rules = diagSection.rules;
+    } else if (cfg.rules !== undefined) {
+      raw.rules = cfg.rules;
+    }
+    if (diagSection?.styleRules !== undefined) {
+      raw.styleRules = diagSection.styleRules;
+    } else if (cfg.styleRules !== undefined) {
+      raw.styleRules = cfg.styleRules;
+    }
     if (cfg.maxFileSize !== undefined) {
       raw.maxFileSize = cfg.maxFileSize;
     }
-    const validated = validateConfig(raw);
+    const validated = validatePartialConfig(raw);
     if (!validated.valid) {
       connection.console.warn(`MDL configuration warning: ${validated.errors.join("; ")}`);
     }
-    workspace.setEditorSettings(validated.config as AnalysisConfig);
-    reanalyzeOpenDocuments();
+    return validated.config;
+  }
+
+  function applyMdlSettings(cfg: Record<string, unknown>, rootPath?: string): void {
+    const partial = extractPartialSettings(cfg);
+    if (rootPath) {
+      workspace.setRootEditorSettings(rootPath, partial);
+    } else {
+      workspace.setEditorSettings(partial);
+    }
   }
 
   async function refreshConfigFromClient(): Promise<void> {
     if (!hasConfigurationCapability) return;
     try {
-      const cfg = (await connection.workspace.getConfiguration("mdl")) as Record<string, unknown> | null;
-      if (!cfg || typeof cfg !== "object") return;
-      applyMdlSettings(cfg);
+      const roots = workspace.getRoots();
+      const items = [
+        { section: "mdl" },
+        ...roots.map((r) => ({ scopeUri: URI.file(r).toString(), section: "mdl" })),
+      ];
+      const results = (await connection.workspace.getConfiguration(items)) as Array<
+        Record<string, unknown> | null | undefined
+      >;
+      if (Array.isArray(results)) {
+        const unscoped = results[0];
+        if (unscoped && typeof unscoped === "object") {
+          applyMdlSettings(unscoped);
+        }
+        for (let i = 0; i < roots.length; i++) {
+          const rCfg = results[i + 1];
+          if (rCfg && typeof rCfg === "object") {
+            applyMdlSettings(rCfg, roots[i]);
+          }
+        }
+      }
+      reanalyzeOpenDocuments();
     } catch {
       // Ignore configuration fetch failures
     }
@@ -288,6 +398,9 @@ export function startLanguageServer(): void {
           },
           full: true,
         },
+        executeCommandProvider: {
+          commands: ["mdl.inspectCandidates"],
+        },
         workspace: hasWorkspaceFolderCapability
           ? {
               workspaceFolders: {
@@ -301,33 +414,51 @@ export function startLanguageServer(): void {
   });
 
   connection.onInitialized(() => {
-    // Yield to event loop so initialize response is flushed immediately, then index roots
-    setImmediate(() => {
+    // Yield to event loop so initialize response is flushed immediately, then index roots asynchronously
+    setImmediate(async () => {
       for (const folder of initialFolders) {
+        if (isShuttingDown) return;
         try {
           workspace.addRoot(folder);
-          workspace.indexRoot(folder);
+          await workspace.indexRootAsync(folder, () => isShuttingDown);
+          if (!isShuttingDown) publishRootConfigDiagnostics(folder);
         } catch {
           // Ignore invalid root
         }
       }
-      void refreshConfigFromClient();
+      if (!isShuttingDown) {
+        void refreshConfigFromClient();
+      }
     });
 
     if (hasWorkspaceFolderCapability) {
-      connection.workspace.onDidChangeWorkspaceFolders((ev) => {
+      connection.workspace.onDidChangeWorkspaceFolders(async (ev) => {
         for (const rem of ev.removed) {
           const { fsPath, isFile } = uriToKey(rem.uri);
-          if (isFile) workspace.removeRoot(fsPath);
-        }
-        for (const add of ev.added) {
-          const { fsPath, isFile } = uriToKey(add.uri);
           if (isFile) {
-            workspace.addRoot(fsPath);
-            workspace.indexRoot(fsPath);
+            workspace.removeRoot(fsPath);
+            connection.sendDiagnostics({
+              uri: URI.file(path.join(fsPath, "mdl.project.json")).toString(),
+              diagnostics: [],
+            });
           }
         }
-        reanalyzeOpenDocuments();
+        for (const add of ev.added) {
+          if (isShuttingDown) return;
+          const { fsPath, isFile } = uriToKey(add.uri);
+          if (isFile) {
+            try {
+              workspace.addRoot(fsPath);
+              await workspace.indexRootAsync(fsPath, () => isShuttingDown);
+              if (!isShuttingDown) publishRootConfigDiagnostics(fsPath);
+            } catch {
+              // Ignore invalid root
+            }
+          }
+        }
+        if (!isShuttingDown) {
+          void refreshConfigFromClient();
+        }
       });
     }
   });
@@ -336,60 +467,99 @@ export function startLanguageServer(): void {
     const settings = change.settings as { mdl?: Record<string, unknown> } | undefined;
     if (settings?.mdl) {
       applyMdlSettings(settings.mdl);
+      reanalyzeOpenDocuments();
     } else {
       void refreshConfigFromClient();
     }
   });
 
-  connection.onDidChangeWatchedFiles((params) => {
-    let changed = false;
-    for (const ch of params.changes) {
-      const { fsPath, isFile } = uriToKey(ch.uri);
+  function flushWatchedFiles(): void {
+    if (isShuttingDown || watchedQueue.size === 0) return;
+    const batch = [...watchedQueue.entries()];
+    watchedQueue.clear();
+    const affectedKeys = new Set<string>();
+    for (const [uriStr, changeType] of batch) {
+      const { fsPath, isFile } = uriToKey(uriStr);
       if (!isFile) continue;
-      changed = true;
       if (path.basename(fsPath) === "mdl.project.json") {
         const dir = path.dirname(fsPath);
-        workspace.addRoot(dir);
-        workspace.indexRoot(dir);
-      } else if (ch.type === FileChangeType.Deleted) {
+        const rel = workspace.reloadRootConfig(dir);
+        if (rel.reloaded) {
+          publishRootConfigDiagnostics(dir);
+          for (const ov of rel.affectedOverlays) affectedKeys.add(ov);
+        }
+      } else if (changeType === FileChangeType.Deleted) {
+        for (const ov of workspace.getAffectedOpenFiles(fsPath)) affectedKeys.add(ov);
         workspace.removeFile(fsPath);
       } else {
         workspace.upsertDiskFile(fsPath);
+        for (const ov of workspace.getAffectedOpenFiles(fsPath)) affectedKeys.add(ov);
       }
     }
-    if (changed) {
-      reanalyzeOpenDocuments();
+    if (affectedKeys.size > 0) {
+      reanalyzeOpenDocuments(affectedKeys);
     }
+  }
+
+  connection.onDidChangeWatchedFiles((params) => {
+    for (const ch of params.changes) {
+      watchedQueue.set(ch.uri, ch.type);
+    }
+    if (watchedTimer) clearTimeout(watchedTimer);
+    watchedTimer = setTimeout(() => {
+      watchedTimer = undefined;
+      flushWatchedFiles();
+    }, 50);
   });
 
   documents.onDidOpen((e) => {
     docVersions.set(e.document.uri, e.document.version);
     const key = trackUri(e.document.uri);
     workspace.openOverlay(key, e.document.getText(), e.document.version);
-    scheduleDiagnostics(e.document, true);
+    scheduleAnalysisAndDiagnostics(e.document, true);
   });
 
   documents.onDidChangeContent((e) => {
     docVersions.set(e.document.uri, e.document.version);
-    const key = trackUri(e.document.uri);
-    workspace.updateOverlay(key, e.document.getText(), e.document.version);
-    scheduleDiagnostics(e.document, false);
+    scheduleAnalysisAndDiagnostics(e.document, false);
   });
 
   documents.onDidSave((e) => {
-    scheduleDiagnostics(e.document, true);
+    scheduleAnalysisAndDiagnostics(e.document, true);
   });
 
   documents.onDidClose((e) => {
-    const timer = pendingDiagnostics.get(e.document.uri);
-    if (timer) {
-      clearTimeout(timer);
+    const dTimer = pendingDiagnostics.get(e.document.uri);
+    if (dTimer) {
+      clearTimeout(dTimer);
       pendingDiagnostics.delete(e.document.uri);
     }
+    const aTimer = pendingAnalysis.get(e.document.uri);
+    if (aTimer) {
+      clearTimeout(aTimer);
+      pendingAnalysis.delete(e.document.uri);
+    }
+    dirtyDocs.delete(e.document.uri);
     docVersions.delete(e.document.uri);
     const key = trackUri(e.document.uri);
     workspace.closeOverlay(key);
+    if (!workspace.getDocument(key)) {
+      uriByKey.delete(key);
+    }
     connection.sendDiagnostics({ uri: e.document.uri, diagnostics: [] });
+  });
+
+  connection.onShutdown(() => {
+    isShuttingDown = true;
+    for (const t of pendingDiagnostics.values()) clearTimeout(t);
+    for (const t of pendingAnalysis.values()) clearTimeout(t);
+    if (watchedTimer) clearTimeout(watchedTimer);
+    pendingDiagnostics.clear();
+    pendingAnalysis.clear();
+    watchedQueue.clear();
+    dirtyDocs.clear();
+    docVersions.clear();
+    uriByKey.clear();
   });
 
   connection.onHover((params, token: CancellationToken): Hover | null => {
@@ -397,7 +567,7 @@ export function startLanguageServer(): void {
       if (token.isCancellationRequested) return null;
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return null;
-      const key = trackUri(doc.uri);
+      const key = ensureAnalyzed(doc);
       const indexed = workspace.getDocument(key);
       if (!indexed) return null;
       const offset = doc.offsetAt(params.position);
@@ -417,7 +587,7 @@ export function startLanguageServer(): void {
       if (token.isCancellationRequested) return [];
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return [];
-      const key = trackUri(doc.uri);
+      const key = ensureAnalyzed(doc);
       const indexed = workspace.getDocument(key);
       if (!indexed) return [];
       const offset = doc.offsetAt(params.position);
@@ -443,7 +613,7 @@ export function startLanguageServer(): void {
       if (token.isCancellationRequested) return null;
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return null;
-      const key = trackUri(doc.uri);
+      const key = ensureAnalyzed(doc);
       const offset = doc.offsetAt(params.position);
       const sig = workspace.getSignatureHelp(key, offset);
       if (!sig) return null;
@@ -468,19 +638,36 @@ export function startLanguageServer(): void {
       if (token.isCancellationRequested) return [];
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return [];
-      const key = trackUri(doc.uri);
+      const key = ensureAnalyzed(doc);
       const indexed = workspace.getDocument(key);
       if (!indexed) return [];
       const syms = workspace.getDocumentSymbols(key);
-      const mapNode = (s: ReturnType<WorkspaceIndex["getDocumentSymbols"]>[number]): DocumentSymbol => ({
-        name: s.name,
-        detail: s.detail,
-        kind: toSymbolKind(s.kind),
-        range: toLspRange(indexed.analysis, s.start, s.end),
-        selectionRange: toLspRange(indexed.analysis, s.selectionStart, s.selectionEnd),
-        children: s.children.map(mapNode),
-      });
-      return syms.map(mapNode);
+      type SrcNode = ReturnType<WorkspaceIndex["getDocumentSymbols"]>[number];
+      const out: DocumentSymbol[] = [];
+      let count = 0;
+      const stack: Array<{ src: SrcNode; target: DocumentSymbol[]; depth: number }> = [];
+      for (let i = syms.length - 1; i >= 0; i--) {
+        stack.push({ src: syms[i], target: out, depth: 0 });
+      }
+      while (stack.length > 0 && count < HARD_MAX_DOCUMENT_SYMBOLS) {
+        const { src, target, depth } = stack.pop()!;
+        const children: DocumentSymbol[] = [];
+        target.push({
+          name: src.name,
+          detail: src.detail,
+          kind: toSymbolKind(src.kind),
+          range: toLspRange(indexed.analysis, src.start, src.end),
+          selectionRange: toLspRange(indexed.analysis, src.selectionStart, src.selectionEnd),
+          children,
+        });
+        count += 1;
+        if (depth < HARD_MAX_SYMBOL_DEPTH) {
+          for (let i = src.children.length - 1; i >= 0; i--) {
+            stack.push({ src: src.children[i], target: children, depth: depth + 1 });
+          }
+        }
+      }
+      return out;
     } catch {
       return [];
     }
@@ -514,7 +701,7 @@ export function startLanguageServer(): void {
       if (token.isCancellationRequested) return [];
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return [];
-      const key = trackUri(doc.uri);
+      const key = ensureAnalyzed(doc);
       const offset = doc.offsetAt(params.position);
       const res = workspace.findDefinitions(key, offset);
       const locs: Location[] = [];
@@ -537,7 +724,7 @@ export function startLanguageServer(): void {
       if (token.isCancellationRequested) return [];
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return [];
-      const key = trackUri(doc.uri);
+      const key = ensureAnalyzed(doc);
       const offset = doc.offsetAt(params.position);
       const res = workspace.findReferences(key, offset, params.context.includeDeclaration);
       const locs: Location[] = [];
@@ -560,7 +747,7 @@ export function startLanguageServer(): void {
       if (token.isCancellationRequested) return [];
       const doc = documents.get(params.textDocument.uri);
       if (!doc) return [];
-      const key = trackUri(doc.uri);
+      const key = ensureAnalyzed(doc);
       const indexed = workspace.getDocument(key);
       if (!indexed) return [];
       const offset = doc.offsetAt(params.position);
@@ -583,7 +770,8 @@ export function startLanguageServer(): void {
     const builder = new SemanticTokensBuilder();
     try {
       if (token.isCancellationRequested) return builder.build();
-      const key = trackUri(params.textDocument.uri);
+      const doc = documents.get(params.textDocument.uri);
+      const key = doc ? ensureAnalyzed(doc) : trackUri(params.textDocument.uri);
       const entries = workspace.getSemanticTokens(key);
       for (const e of entries) {
         const typeIdx = TOKEN_TYPE_INDEX.get(e.tokenType);
@@ -598,6 +786,41 @@ export function startLanguageServer(): void {
       // Return empty semantic tokens on error
     }
     return builder.build();
+  });
+
+  connection.onExecuteCommand((params, token: CancellationToken) => {
+    if (token.isCancellationRequested) return null;
+    if (params.command === "mdl.inspectCandidates") {
+      const arg = (params.arguments?.[0] ?? {}) as {
+        uri?: string;
+        position?: { line: number; character: number };
+        includeDeclaration?: boolean;
+      };
+      if (!arg.uri || !arg.position) return null;
+      const doc = documents.get(arg.uri);
+      if (!doc) return null;
+      const key = ensureAnalyzed(doc);
+      const offset = doc.offsetAt(arg.position);
+      const definitions = workspace.findDefinitions(key, offset);
+      const references = workspace.findReferences(key, offset, arg.includeDeclaration ?? true);
+      return {
+        definitions: {
+          ...definitions,
+          candidates: definitions.candidates.map((c) => ({
+            ...c,
+            uri: resolveUriForFsPath(c.filePath, doc.uri),
+          })),
+        },
+        references: {
+          ...references,
+          references: references.references.map((r) => ({
+            ...r,
+            uri: resolveUriForFsPath(r.filePath, doc.uri),
+          })),
+        },
+      };
+    }
+    return null;
   });
 
   documents.listen(connection);

@@ -6,7 +6,7 @@ import { analyzeDocument, DEFAULT_ANALYSIS_CONFIG } from "@mdl-tools/analysis";
 import { LintReport, runCli } from "../src/cli";
 
 describe("@mdl-tools/lint CLI and Editor Parity (M2D / M2.1)", () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-lint-test-"));
+  const tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mdl-lint-test-")));
 
   after(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -135,5 +135,63 @@ describe("@mdl-tools/lint CLI and Editor Parity (M2D / M2.1)", () => {
       }));
 
     assert.deepStrictEqual(cliDiags, editorDiags);
+  });
+
+  it("auto-discovers mdl.project.json, enforces project include/exclude/profile, and respects CLI overrides", () => {
+    const projDir = path.join(tmpDir, "proj-auto");
+    fs.mkdirSync(path.join(projDir, "ignored"), { recursive: true });
+    fs.writeFileSync(
+      path.join(projDir, "mdl.project.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        profile: "mdl-racket",
+        exclude: ["ignored/**"],
+      }),
+      "utf8"
+    );
+    fs.writeFileSync(path.join(projDir, "ok.mdl"), '!"a\n', "utf8");
+    fs.writeFileSync(path.join(projDir, "ignored", "skip.mdl"), "<DEFINE BAD (X X) 1>\n", "utf8");
+
+    const autoRes = runCli(["--format", "json", "--fail-on", "none", projDir]);
+    assert.strictEqual(autoRes.exitCode, 0);
+    const autoReport = JSON.parse(autoRes.stdout) as LintReport;
+    assert.strictEqual(autoReport.profile, "mdl-racket");
+    assert.strictEqual(autoReport.summary.files, 1);
+    assert.ok(autoReport.results[0].diagnostics.some((d) => d.code === "MDL-CMP-002"));
+
+    // CLI --profile overrides mdl.project.json
+    const overrideRes = runCli([
+      "--profile",
+      "historical",
+      "--format",
+      "json",
+      "--fail-on",
+      "none",
+      projDir,
+    ]);
+    assert.strictEqual(overrideRes.exitCode, 0);
+    const overrideReport = JSON.parse(overrideRes.stdout) as LintReport;
+    assert.strictEqual(overrideReport.profile, "historical");
+    assert.strictEqual(overrideReport.results[0].diagnostics.some((d) => d.code === "MDL-CMP-002"), false);
+
+    // Invalid mdl.project.json fails with exit 2
+    const badProj = path.join(tmpDir, "proj-bad");
+    fs.mkdirSync(badProj, { recursive: true });
+    fs.writeFileSync(path.join(badProj, "mdl.project.json"), JSON.stringify({ schemaVersion: 99 }), "utf8");
+    fs.writeFileSync(path.join(badProj, "a.mdl"), "<+ 1 2>\n", "utf8");
+    assert.strictEqual(runCli([badProj]).exitCode, 2);
+
+    // M31-REV-02 & M31-REV-11: parent-dir symlink blocked and oversized glob returns exit 2
+    const symParentWs = path.join(tmpDir, "sym-parent-ws");
+    const symOutside = path.join(tmpDir, "sym-outside");
+    fs.mkdirSync(symParentWs, { recursive: true });
+    fs.mkdirSync(symOutside, { recursive: true });
+    fs.writeFileSync(path.join(symOutside, "leak.mdl"), "<NTH>\n", "utf8");
+    fs.symlinkSync(symOutside, path.join(symParentWs, "link"));
+    const leakRes = runCli(["--no-project", path.join(symParentWs, "link", "leak.mdl")]);
+    assert.strictEqual(leakRes.exitCode, 2);
+
+    const badGlobRes = runCli(["--no-project", "--include", "a".repeat(513), projDir]);
+    assert.strictEqual(badGlobRes.exitCode, 2);
   });
 });

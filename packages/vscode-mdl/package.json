@@ -2,7 +2,7 @@
   "name": "mdl-language",
   "displayName": "MDL Language Support",
   "description": "Syntax, editing, and language intelligence for historical MDL and MDL-Racket",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "quaat",
   "license": "MIT-0",
   "repository": {
@@ -24,7 +24,10 @@
     "untrustedWorkspaces": {
       "supported": true
     },
-    "virtualWorkspaces": true
+    "virtualWorkspaces": {
+      "supported": "limited",
+      "description": "Single-file syntax, diagnostics, hover, and editing work in virtual workspaces; workspace-wide indexing and FLOAD resolution require local filesystem roots."
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && node build.mjs",
@@ -32,9 +35,9 @@
     "test:integration": "vscode-test && node test/run-restricted.mjs"
   },
   "dependencies": {
-    "@mdl-tools/analysis": "0.3.0",
-    "@mdl-tools/registry": "0.3.0",
-    "@mdl-tools/syntax": "0.3.0",
+    "@mdl-tools/analysis": "0.3.1",
+    "@mdl-tools/registry": "0.3.1",
+    "@mdl-tools/syntax": "0.3.1",
     "vscode-languageclient": "9.0.1",
     "vscode-uri": "3.0.8"
   },
@@ -69,6 +72,12 @@
       {
         "language": "mdl",
         "path": "./snippets/mdl.code-snippets"
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": "mdl.project.json",
+        "url": "./schemas/mdl.project.schema.json"
       }
     ],
     "commands": [
@@ -112,7 +121,7 @@
           "type": "number",
           "default": 4194304,
           "minimum": 1024,
-          "description": "Maximum file size (in characters) parsed by MDL editor features."
+          "description": "Maximum file size (in bytes) parsed by MDL editor features."
         },
         "mdl.indentation.style": {
           "type": "string",

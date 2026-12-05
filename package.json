@@ -1,6 +1,6 @@
 {
   "name": "mdl-vscode-monorepo",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "license": "MIT-0",
   "engines": {
@@ -11,6 +11,8 @@
   ],
   "scripts": {
     "build": "npm run build --workspace=packages/mdl-syntax && npm run build --workspace=packages/mdl-registry && npm run build --workspace=packages/mdl-analysis && npm run build --workspace=packages/mdl-workspace && npm run build --workspace=packages/mdl-lint && npm run build --workspace=packages/mdl-language-server && npm run build --workspace=packages/vscode-mdl && node scripts/build-grammar.mjs",
+    "typecheck": "node scripts/lint-codebase.mjs",
+    "lint:codebase": "node scripts/lint-codebase.mjs",
     "test": "npm test --workspaces --if-present && node scripts/test-grammar-freshness.mjs && npm run test:grammar",
     "test:grammar": "node scripts/test-grammar.mjs",
     "test:integration": "npm run test:integration --workspace=packages/vscode-mdl",

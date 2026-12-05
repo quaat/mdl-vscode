@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 (2026-12-04) — M3.1 Production Stabilization
+
+- **Unified filesystem admission & safe globs (`@mdl-tools/workspace`)**: Added `fsPolicy.ts` (canonical containment, per-segment `lstatSync` before `realpathSync`, `O_NOFOLLOW`/`O_NONBLOCK` + `fstatSync`, pre-allocation byte limits, fatal UTF-8 decoding, `HARD_MAX_CONFIG_BYTES`, `HARD_MAX_DIR_ENTRIES`) and `glob.ts` (linear-time non-backtracking DP glob matcher). Fixed `indexRoot` stale disk entry pruning, monotonic `scanGeneration` cancellation for `indexRootAsync`, reverse `FLOAD` dependency tracking, and modern `FLOAD` paths with spaces.
+- **Shared configuration & CLI/LSP parity**: Added `validatePartialConfig` and `MDL-WSP-001`/`002`/`003` to `KNOWN_RULE_IDS`; contributed `schemas/mdl.project.schema.json`; added explicit-only `middleware.workspace.configuration` in VS Code client so implicit defaults never override `mdl.project.json`; added per-root configuration pulls and `MDL-WSP-003` diagnostics in `mdl-language-server`; added `mdl.project.json` auto-discovery and `--no-project` to `mdl-lint` using the shared admission and glob policy.
+- **Semantic & navigation correctness**: Added `trailerStartOffset` on `AtomToken`; fixed `GDECL`/`MANIFEST` declarations (`isManifest`); enforced local vs global isolation in `findDefinitions`/`findReferences`; fixed mutable globals not being marked `readonly`; fixed mid-token/trailer/case-sensitive completions and ambiguous hover signatures; added `mdl.inspectCandidates` LSP command and iterative bounded `DocumentSymbol`.
+- **Reliability, VS Code & release pipeline**: Added LSP `didChangeContent` debouncing with on-demand flush, `onDidChangeWatchedFiles` coalescing, `onShutdown` cleanup, `virtualWorkspaces: "limited"`, watcher disposal, OutputChannel + startup error notification, `scripts/lint-codebase.mjs`, `scripts/verify-release-version.mjs`, `scripts/verify-package-contents.mjs`, `.github/workflows/release.yml`, and [docs/INSTALL.md](docs/INSTALL.md).
+
 ## 0.3.0 (2026-12-03) — M2.1 Semantic Stabilization & M3 Language Server
 
 ### M2.1 — Semantic Stabilization

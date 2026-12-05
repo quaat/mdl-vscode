@@ -27,6 +27,9 @@ export const KNOWN_RULE_IDS = new Set<string>([
   "MDL-CMP-002",
   "MDL-DYN-001",
   "MDL-DYN-002",
+  "MDL-WSP-001",
+  "MDL-WSP-002",
+  "MDL-WSP-003",
   "MDL-STY-001",
 ]);
 
@@ -105,6 +108,88 @@ export function validateConfig(raw: unknown): {
   }
   if (hasOwn.call(obj, "styleRules")) {
     parseSeverityMap(obj.styleRules, "styleRules", config.styleRules);
+  }
+
+  if (hasOwn.call(obj, "maxFileSize") && obj.maxFileSize !== undefined) {
+    if (
+      typeof obj.maxFileSize !== "number" ||
+      !Number.isFinite(obj.maxFileSize) ||
+      obj.maxFileSize < 1024
+    ) {
+      errors.push("'maxFileSize' must be a number >= 1024.");
+    } else {
+      config.maxFileSize = obj.maxFileSize;
+    }
+  }
+
+  return { valid: errors.length === 0, config, errors };
+}
+
+/**
+ * Validates a partial configuration (such as explicit editor settings or CLI overrides),
+ * preserving omitted fields as `undefined` rather than filling them with defaults.
+ */
+export function validatePartialConfig(raw: unknown): {
+  valid: boolean;
+  config: Partial<AnalysisConfig>;
+  errors: string[];
+} {
+  const errors: string[] = [];
+  const config: Partial<AnalysisConfig> = {};
+
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    return { valid: false, config, errors: ["Configuration must be a JSON object."] };
+  }
+
+  const obj = raw as Record<string, unknown>;
+  for (const key of Object.keys(obj)) {
+    if (!ALLOWED_TOP_KEYS.has(key)) {
+      errors.push(`Unknown configuration key: '${key}'.`);
+    }
+  }
+
+  if (hasOwn.call(obj, "profile") && obj.profile !== undefined) {
+    if (typeof obj.profile !== "string" || !VALID_PROFILES.has(obj.profile)) {
+      errors.push(`Invalid profile '${String(obj.profile)}'; expected 'historical' or 'mdl-racket'.`);
+    } else {
+      config.profile = obj.profile as AnalysisProfile;
+    }
+  }
+
+  const parseSeverityMap = (
+    input: unknown,
+    fieldName: string
+  ): Record<string, RuleSeverity> | undefined => {
+    if (input === undefined) return undefined;
+    if (input === null || typeof input !== "object" || Array.isArray(input)) {
+      errors.push(`'${fieldName}' must be an object mapping rule IDs to severities.`);
+      return undefined;
+    }
+    const out: Record<string, RuleSeverity> = {};
+    for (const ruleId of Object.keys(input as Record<string, unknown>)) {
+      if (!KNOWN_RULE_IDS.has(ruleId)) {
+        errors.push(`Unknown rule ID '${ruleId}' in ${fieldName}.`);
+        continue;
+      }
+      const sev = (input as Record<string, unknown>)[ruleId];
+      if (typeof sev !== "string" || !VALID_SEVERITIES.has(sev)) {
+        errors.push(
+          `Invalid severity '${String(sev)}' for ${fieldName}['${ruleId}']; expected off|info|warning|error.`
+        );
+      } else {
+        out[ruleId] = sev as RuleSeverity;
+      }
+    }
+    return out;
+  };
+
+  if (hasOwn.call(obj, "rules") && obj.rules !== undefined) {
+    const r = parseSeverityMap(obj.rules, "rules");
+    if (r) config.rules = r;
+  }
+  if (hasOwn.call(obj, "styleRules") && obj.styleRules !== undefined) {
+    const sr = parseSeverityMap(obj.styleRules, "styleRules");
+    if (sr) config.styleRules = sr;
   }
 
   if (hasOwn.call(obj, "maxFileSize") && obj.maxFileSize !== undefined) {

@@ -1,0 +1,118 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/quaat/mdl-vscode/schemas/mdl.project.schema.json",
+  "title": "MDL Project Configuration",
+  "description": "Configuration file for MDL workspaces (mdl.project.json).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1,
+      "description": "Configuration schema version. Must be 1."
+    },
+    "profile": {
+      "type": "string",
+      "enum": ["historical", "mdl-racket"],
+      "default": "historical",
+      "description": "Semantic and reader compatibility profile."
+    },
+    "runtimeRevision": {
+      "type": "string",
+      "description": "Optional target runtime revision identifier."
+    },
+    "sourceRoots": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": ["."],
+      "description": "Relative directories searched for FLOAD dependencies."
+    },
+    "entryPoints": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": [],
+      "description": "Relative entry-point MDL/MUD files."
+    },
+    "include": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": ["**/*.mdl", "**/*.mud"],
+      "description": "Workspace-relative glob patterns of files to include."
+    },
+    "exclude": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": ["**/.git/**", "**/node_modules/**"],
+      "description": "Workspace-relative glob patterns of files to exclude."
+    },
+    "pathMappings": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "Explicit mapping from historical ITS FLOAD specs to workspace-relative paths."
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "MDL-SYN-001": { "$ref": "#/definitions/severity" },
+        "MDL-SYN-002": { "$ref": "#/definitions/severity" },
+        "MDL-SYN-003": { "$ref": "#/definitions/severity" },
+        "MDL-SYN-004": { "$ref": "#/definitions/severity" },
+        "MDL-SYN-005": { "$ref": "#/definitions/severity" },
+        "MDL-SYN-006": { "$ref": "#/definitions/severity" },
+        "MDL-SYN-007": { "$ref": "#/definitions/severity" },
+        "MDL-SYN-008": { "$ref": "#/definitions/severity" },
+        "MDL-LIM-001": { "$ref": "#/definitions/severity" },
+        "MDL-SEM-001": { "$ref": "#/definitions/severity" },
+        "MDL-SEM-002": { "$ref": "#/definitions/severity" },
+        "MDL-SEM-003": { "$ref": "#/definitions/severity" },
+        "MDL-SEM-004": { "$ref": "#/definitions/severity" },
+        "MDL-SEM-005": { "$ref": "#/definitions/severity" },
+        "MDL-CMP-001": { "$ref": "#/definitions/severity" },
+        "MDL-CMP-002": { "$ref": "#/definitions/severity" },
+        "MDL-DYN-001": { "$ref": "#/definitions/severity" },
+        "MDL-DYN-002": { "$ref": "#/definitions/severity" },
+        "MDL-WSP-001": { "$ref": "#/definitions/severity" },
+        "MDL-WSP-002": { "$ref": "#/definitions/severity" },
+        "MDL-WSP-003": { "$ref": "#/definitions/severity" }
+      },
+      "description": "Per-rule diagnostic severity overrides."
+    },
+    "styleRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "MDL-STY-001": { "$ref": "#/definitions/severity" }
+      },
+      "description": "Per-rule style diagnostic severity overrides."
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxFileSize": {
+          "type": "integer",
+          "minimum": 1024,
+          "description": "Maximum per-file size in bytes (capped by hard limit)."
+        },
+        "maxFiles": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Maximum indexed files per root (capped by hard limit)."
+        },
+        "maxTotalBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Maximum total indexed bytes per root (capped by hard limit)."
+        }
+      },
+      "description": "Resource budget limits (hard security limits always apply)."
+    }
+  },
+  "definitions": {
+    "severity": {
+      "type": "string",
+      "enum": ["off", "info", "warning", "error"]
+    }
+  }
+}

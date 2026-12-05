@@ -72,6 +72,7 @@ export interface AtomToken extends BaseToken {
   unterminatedEscape: boolean;
   pname: string;
   trailers: string[];
+  trailerStartOffset?: number;
 }
 
 export interface PrefixToken extends BaseToken {

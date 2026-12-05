@@ -8,33 +8,36 @@ A maintainable Visual Studio Code extension, Language Server (`mdl-language-serv
 - **M1 (Phase 1 Basic VS Code Extension & `mdl-syntax`)**: `PASS` (formally accepted) — [M1.1 Report](docs/evidence/M1.1/REPORT.md)
 - **M2 (Phase 2 Shared Language Intelligence & `mdl-lint`)**: `PASS` (`0.2.0` RC) — [M2 Report](docs/evidence/M2/REPORT.md)
 - **M2.1 (Semantic Stabilization)**: `PASS` (case-sensitive resolution, explicit `EvalContext`, registry v2, strict lint contract) — [M2.1 Report](docs/evidence/M2.1/REPORT.md)
-- **M3 (Phase 3 Workspace Intelligence & Language Server)**: `0.3.0` RC — [M3 Performance](docs/evidence/M3/PERFORMANCE.md) | [M3 Report](docs/evidence/M3/REPORT.md)
+- **M3 (Phase 3 Workspace Intelligence & Language Server)**: `PASS` (`0.3.0` RC) — [M3 Performance](docs/evidence/M3/PERFORMANCE.md) | [M3 Report](docs/evidence/M3/REPORT.md)
+- **M3.1 (Production Stabilization)**: `PASS` (`0.3.1` RC) — [M3.1 Report](docs/evidence/M3.1/REPORT.md) | [Install Guide](docs/INSTALL.md)
 - **Next Milestone**: **M4 (Conservative Formatter)** ([Development Plan](docs/DEVELOPMENT-PLAN.md)).
 
-## Supported and Unsupported Capabilities (`0.3.0`)
+## Supported and Unsupported Capabilities (`0.3.1`)
 
 - **Supported**:
-  - `.mdl`/`.mud` and `#lang mdl` detection, TextMate grammar generated from a single lexical spec, bracket matching, code folding, on-type indentation, object-aware commenting (`Ctrl+/` / `Cmd+/`), 14 snippets, offline Appendix 8 manual lookup, Restricted Mode (`untrustedWorkspaces: true`) & virtual workspaces.
+  - `.mdl`/`.mud` and `#lang mdl` detection, TextMate grammar generated from a single lexical spec, bracket matching, code folding, on-type indentation, object-aware commenting (`Ctrl+/` / `Cmd+/`), 14 snippets, offline Appendix 8 manual lookup, Restricted Mode (`untrustedWorkspaces: true`), limited virtual workspaces (`virtualWorkspaces: "limited"`), and `mdl.project.json` schema validation.
   - `@mdl-tools/registry` (schema v2: 275 subroutines, 63 predefined types, verification states, 50 curated primitives).
   - `@mdl-tools/analysis` (case-sensitive semantic resolution, explicit `EvalContext`, conservative certainty-tagged diagnostics).
-  - `@mdl-tools/workspace` (multi-root isolation, `mdl.project.json`, static `FLOAD` resolution with canonical containment checks, incremental invalidation, binding-candidate navigation).
-  - `@mdl-tools/language-server` (`mdl-language-server --stdio`: `hover`, `completion` with prefix preservation, `signatureHelp`, `documentSymbol`, `workspace/symbol`, `definition`, `references`, `documentHighlight`, `semanticTokens/full`, `publishDiagnostics`).
-  - `@mdl-tools/lint` (`text`, `json`, `sarif` 2.1.0, `--strict`, `--max-file-size`, `--quiet`, `--allow-empty`).
-- **Unsupported in Phase 3**: general code formatting beyond newline indentation (Phase 4), automated rename refactoring, and MDL code execution/debugger/REPL.
+  - `@mdl-tools/workspace` (multi-root isolation, `mdl.project.json`, static `FLOAD` resolution with unified `fsPolicy.ts` containment checks, ReDoS-safe `glob.ts`, incremental invalidation, reverse `FLOAD` deps, binding-candidate navigation).
+  - `@mdl-tools/language-server` (`mdl-language-server --stdio`: `hover`, `completion` with prefix preservation, `signatureHelp`, `documentSymbol`, `workspace/symbol`, `definition`, `references`, `documentHighlight`, `semanticTokens/full`, `publishDiagnostics`, `mdl.inspectCandidates`).
+  - `@mdl-tools/lint` (`text`, `json`, `sarif` 2.1.0, `--strict`, `--max-file-size`, `--quiet`, `--allow-empty`, `mdl.project.json` auto-discovery).
+- **Unsupported in Phase 3.1**: general code formatting beyond newline indentation (Phase 4), automated rename refactoring, and MDL code execution/debugger/REPL.
 
 See [docs/LANGUAGE-SUPPORT.md](docs/LANGUAGE-SUPPORT.md) for known limitations of static MDL resolution.
 
 ## Installation & Usage
 
-### VS Code Extension (`0.3.0`)
+See [docs/INSTALL.md](docs/INSTALL.md) for full GitHub Release artifact installation and SHA-256 checksum verification.
+
+### VS Code Extension (`0.3.1`)
 ```bash
-code --install-extension dist/mdl-language-0.3.0.vsix
+code --install-extension dist/mdl-language-0.3.1.vsix
 ```
 
 ### Standalone Language Server & Linter
 ```bash
 # Install from packed tarballs or workspace
-npm install -g ./dist/mdl-tools-language-server-0.3.0.tgz ./dist/mdl-tools-lint-0.3.0.tgz
+npm install -g ./dist/mdl-tools-language-server-0.3.1.tgz ./dist/mdl-tools-lint-0.3.1.tgz
 
 # Run stdio LSP server (for Neovim, Emacs eglot/lsp-mode, Helix, etc.)
 mdl-language-server --stdio

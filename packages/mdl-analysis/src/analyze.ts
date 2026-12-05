@@ -43,6 +43,7 @@ export interface SymbolDef {
   params?: string[];
   paramDetails?: ParamDetail[];
   regionId?: number;
+  isManifest?: boolean;
   certainty: DiagnosticCertainty;
 }
 
@@ -835,9 +836,61 @@ export function analyzeDocument(
               stack.push({ node: args[i], ctx: "quoted-data", regionId, inConditional });
             }
             continue;
-          } else if (headName === "GDECL" || headName === "MANIFEST") {
+          } else if (headName === "GDECL") {
+            // <GDECL (ATOM1 ATOM2 ...) TYPE ...>
+            for (let i = 0; i < args.length; i += 2) {
+              const varsNode = args[i];
+              const typeNode = args[i + 1];
+              if (varsNode?.kind === "List") {
+                for (const item of nonTriviaChildren(varsNode)) {
+                  const vAtom = atomInfo(item);
+                  if (vAtom) {
+                    recordOccurrence(vAtom, "declaration", "decl-syntax", regionId);
+                    symbols.push({
+                      name: vAtom.pname,
+                      rawSpelling: vAtom.text,
+                      pname: vAtom.pname,
+                      trailers: vAtom.trailers,
+                      kind: "global",
+                      start: vAtom.start,
+                      end: vAtom.end,
+                      regionId,
+                      isManifest: false,
+                      certainty: "likely",
+                    });
+                  } else {
+                    stack.push({ node: item, ctx: "decl-syntax", regionId, inConditional });
+                  }
+                }
+              } else if (varsNode) {
+                stack.push({ node: varsNode, ctx: "decl-syntax", regionId, inConditional });
+              }
+              if (typeNode) {
+                stack.push({ node: typeNode, ctx: "decl-syntax", regionId, inConditional });
+              }
+            }
+            continue;
+          } else if (headName === "MANIFEST") {
+            // <MANIFEST ATOM1 ATOM2 ...> declares constant global atoms
             for (let i = args.length - 1; i >= 0; i--) {
-              stack.push({ node: args[i], ctx: "decl-syntax", regionId, inConditional });
+              const mAtom = atomInfo(args[i]);
+              if (mAtom) {
+                recordOccurrence(mAtom, "declaration", "decl-syntax", regionId);
+                symbols.push({
+                  name: mAtom.pname,
+                  rawSpelling: mAtom.text,
+                  pname: mAtom.pname,
+                  trailers: mAtom.trailers,
+                  kind: "global",
+                  start: mAtom.start,
+                  end: mAtom.end,
+                  regionId,
+                  isManifest: true,
+                  certainty: "likely",
+                });
+              } else {
+                stack.push({ node: args[i], ctx: "decl-syntax", regionId, inConditional });
+              }
             }
             continue;
           } else if (headName === "COND") {
@@ -899,6 +952,8 @@ export function analyzeDocument(
     if (override === "off") continue;
     diagnostics.push(override ? { ...d, severity: override } : d);
   }
+
+  occurrences.sort((a, b) => a.start - b.start || a.end - b.end);
 
   return {
     doc,

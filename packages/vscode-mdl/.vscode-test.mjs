@@ -8,7 +8,7 @@ const commonLaunchArgs =
 export default defineConfig({
   label: "standard",
   files: "out/test/integration/suite.test.js",
-  version: "1.90.2",
+  version: process.env.VSCODE_TEST_VERSION || "1.90.2",
   mocha: { ui: "bdd", timeout: 20000 },
   launchArgs: commonLaunchArgs,
 });

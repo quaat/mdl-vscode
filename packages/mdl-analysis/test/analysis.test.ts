@@ -239,4 +239,22 @@ describe("@mdl-tools/analysis (M2B / M2.1)", () => {
     assert.ok(comps.some((c) => c.label === "XY" && c.kind === "variable"));
     assert.strictEqual(comps.some((c) => c.label === "DEFINE"), false);
   });
+
+  it("validatePartialConfig preserves omitted fields and recognizes MDL-WSP-* rules", () => {
+    const { KNOWN_RULE_IDS, validatePartialConfig } = require("../src/index");
+    assert.ok(KNOWN_RULE_IDS.has("MDL-WSP-001"));
+    assert.ok(KNOWN_RULE_IDS.has("MDL-WSP-002"));
+    assert.ok(KNOWN_RULE_IDS.has("MDL-WSP-003"));
+
+    const empty = validatePartialConfig({});
+    assert.strictEqual(empty.valid, true);
+    assert.strictEqual(empty.config.profile, undefined);
+    assert.strictEqual(empty.config.rules, undefined);
+    assert.strictEqual(empty.config.maxFileSize, undefined);
+
+    const partial = validatePartialConfig({ rules: { "MDL-WSP-002": "off" } });
+    assert.strictEqual(partial.valid, true);
+    assert.strictEqual(partial.config.profile, undefined);
+    assert.strictEqual(partial.config.rules?.["MDL-WSP-002"], "off");
+  });
 });

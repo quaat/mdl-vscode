@@ -48,6 +48,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Codebase lint, typecheck, and release guards
+        run: npm run lint:codebase && node scripts/test-release-guards.mjs
+
       - name: Run unit, grammar, and corpus tests
         run: npm test
 
@@ -63,7 +66,7 @@ jobs:
         run: npm run test:integration
 
       - name: Package VSIX and smoke test standalone packages
-        run: npm run package && node scripts/smoke-lint-pkg.mjs && node scripts/smoke-lsp-pkg.mjs
+        run: npm run package && node scripts/smoke-lint-pkg.mjs && node scripts/smoke-lsp-pkg.mjs && node scripts/verify-package-contents.mjs
 
       - name: Upload VSIX artifact
         if: matrix.upload-vsix

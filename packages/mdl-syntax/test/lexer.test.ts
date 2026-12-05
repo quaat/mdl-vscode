@@ -150,4 +150,29 @@ describe("MDL Lexer (traceability)", () => {
     const hashAtom = bareHash.tokens.find((t) => t.text === "#");
     assert.strictEqual(hashAtom?.kind, "atom");
   });
+
+  it("records exact trailerStartOffset even with backslash escapes and preserves ! prefix on !-FOO", () => {
+    const res = lex("!-FOO FOO!-OB A\\!-B");
+    const prefixTok = res.tokens[0];
+    assert.strictEqual(prefixTok.kind, "prefix");
+    const atoms = res.tokens.filter((t) => t.kind === "atom");
+    assert.strictEqual(atoms.length, 3);
+    if (
+      atoms[0].kind === "atom" &&
+      atoms[1].kind === "atom" &&
+      atoms[2].kind === "atom"
+    ) {
+      assert.strictEqual(atoms[0].pname, "-FOO");
+      assert.deepStrictEqual(atoms[0].trailers, []);
+      assert.strictEqual(atoms[0].trailerStartOffset, undefined);
+
+      assert.strictEqual(atoms[1].pname, "FOO");
+      assert.deepStrictEqual(atoms[1].trailers, ["OB"]);
+      assert.strictEqual(atoms[1].trailerStartOffset, atoms[1].start + 3);
+
+      assert.strictEqual(atoms[2].pname, "A");
+      assert.deepStrictEqual(atoms[2].trailers, ["B"]);
+      assert.strictEqual(atoms[2].trailerStartOffset, atoms[2].start + 1);
+    }
+  });
 });

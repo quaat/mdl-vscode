@@ -171,6 +171,18 @@ describe("@mdl-tools/language-server stdio LSP protocol (M3A / M3C / M3D)", () =
     assert.strictEqual(defs.length, 1);
     assert.strictEqual(defs[0].uri, URI.file(defsFile).toString());
 
+    // Explicit mdl.inspectCandidates preserves certainty, matchKind, and ambiguity
+    const inspected = await client.request<{
+      definitions: { candidates: Array<{ certainty: string; uri: string }>; ambiguous: boolean };
+      references: { references: Array<{ matchKind: string; certainty: string }>; hasDynamicCaveat: boolean };
+    }>("workspace/executeCommand", {
+      command: "mdl.inspectCandidates",
+      arguments: [{ uri: mainUri, position: { line: 2, character: add1Char } }],
+    });
+    assert.strictEqual(inspected.definitions.candidates[0].certainty, "likely");
+    assert.strictEqual(inspected.references.hasDynamicCaveat, true);
+    assert.ok(inspected.references.references.some((r) => r.matchKind === "exact-binding"));
+
     // References & DocumentHighlights
     const refs = await client.request<Array<{ uri: string }>>("textDocument/references", {
       textDocument: { uri: mainUri },

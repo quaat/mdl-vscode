@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { FloadCall } from "@mdl-tools/analysis";
+import { canonicalizeRootPath, checkPathWithinRoot } from "./fsPolicy";
 
 export type FloadStatus =
   | "resolved"
@@ -25,54 +26,16 @@ export interface FloadEdge {
 export const HARD_MAX_DEPENDENCY_DEPTH = 32;
 const hasOwn = Object.prototype.hasOwnProperty;
 
-function isInsideRoot(canonicalRoot: string, canonicalCandidate: string): boolean {
-  const rel = path.relative(canonicalRoot, canonicalCandidate);
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
-}
-
-function realpathSafe(targetPath: string): string | undefined {
-  try {
-    return fs.realpathSync(targetPath);
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * Resolves the canonical path of `candidate`, even if the leaf file does not exist yet,
- * by canonicalizing its deepest existing ancestor directory.
- * Returns undefined if any symlink/junction check fails or escapes `canonicalRoot`.
- */
-function canonicalizeWithinRoot(canonicalRoot: string, candidate: string): string | undefined {
-  const resolved = path.resolve(candidate);
-  const direct = realpathSafe(resolved);
-  if (direct) {
-    return isInsideRoot(canonicalRoot, direct) ? direct : undefined;
-  }
-
-  // Walk up until an existing ancestor is found (handles parent-directory symlinks/junctions)
-  let cur = resolved;
-  const suffix: string[] = [];
-  while (true) {
-    const parent = path.dirname(cur);
-    const rp = realpathSafe(cur);
-    if (rp) {
-      if (!isInsideRoot(canonicalRoot, rp)) {
-        return undefined;
-      }
-      return path.join(rp, ...suffix.reverse());
-    }
-    if (parent === cur) {
-      return undefined;
-    }
-    suffix.push(path.basename(cur));
-    cur = parent;
-  }
-}
-
 function looksLikeHistoricalItsSpec(spec: string): boolean {
-  // ITS filenames typically have space-separated FN1 FN2, device colons (DSK:), semicolons (DIR;), or angle brackets
-  return /[\s;:<>]/.test(spec);
+  // ITS device/dir punctuation (DSK:, DIR;, <DIR>) is always historical ITS
+  if (/[;:<>]/.test(spec)) return true;
+  // Space-separated FN1 FN2 (e.g. "PRIM NBIN") without path separators or modern extensions
+  if (/\s/.test(spec)) {
+    const hasSlash = spec.includes("/") || spec.includes("\\");
+    const hasModernExt = /\.(mdl|mud)$/i.test(spec.trim());
+    return !hasSlash && !hasModernExt;
+  }
+  return false;
 }
 
 export function resolveFloadEdge(
@@ -99,7 +62,7 @@ export function resolveFloadEdge(
   }
 
   const rawSpec = call.literalPath;
-  const canonicalRoot = realpathSafe(path.resolve(rootPath));
+  const canonicalRoot = canonicalizeRootPath(rootPath);
   if (!canonicalRoot) {
     return {
       ...baseEdge,
@@ -116,12 +79,12 @@ export function resolveFloadEdge(
 
   const specToResolve = mappedSpec ?? rawSpec;
 
-  // 2. Reject URLs, absolute paths, and parent-directory escapes ('..')
-  if (/^[a-zA-Z]+:\/\//.test(specToResolve)) {
+  // 2. Reject URLs, NUL bytes, absolute paths, and parent-directory escapes ('..')
+  if (specToResolve.includes("\0") || /^[a-zA-Z]+:\/\//.test(specToResolve)) {
     return {
       ...baseEdge,
       status: "external-blocked",
-      reason: "Network or URI schemes are blocked in static FLOAD resolution.",
+      reason: "Network, URI schemes, or NUL bytes are blocked in static FLOAD resolution.",
     };
   }
 
@@ -164,42 +127,22 @@ export function resolveFloadEdge(
 
   for (const baseDir of baseDirs) {
     const candidate = path.resolve(baseDir, normalized);
-    // Reject symlinks on the candidate or its intermediate relative components before realpathSync
-    let candidateBlocked = false;
-    const relFromRoot = path.relative(canonicalRoot, candidate);
-    if (!relFromRoot.startsWith("..") && !path.isAbsolute(relFromRoot)) {
-      let cur = canonicalRoot;
-      for (const part of relFromRoot.split(path.sep)) {
-        if (!part || part === ".") continue;
-        cur = path.join(cur, part);
-        try {
-          if (fs.lstatSync(cur).isSymbolicLink()) {
-            candidateBlocked = true;
-            break;
-          }
-        } catch {
-          break;
-        }
-      }
-    }
-    if (candidateBlocked) {
+    const check = checkPathWithinRoot(canonicalRoot, candidate, rootPath);
+    if (!check.ok) {
       anyBlocked = true;
       continue;
     }
-
-    const canonical = canonicalizeWithinRoot(canonicalRoot, candidate);
-    if (!canonical) {
-      anyBlocked = true;
+    if (!check.exists) {
       continue;
     }
     try {
-      const st = fs.lstatSync(canonical);
+      const st = fs.lstatSync(check.canonicalPath);
       if (st.isSymbolicLink()) {
         anyBlocked = true;
         continue;
       }
       if (st.isFile()) {
-        existingTargets.add(canonical);
+        existingTargets.add(check.canonicalPath);
       }
     } catch {
       // File does not exist at this candidate
@@ -254,30 +197,38 @@ export function traverseDependencies(
   const cycles: string[][] = [];
   let depthExceeded = false;
 
-  const visit = (file: string, stack: string[]) => {
-    if (stack.length >= depthLimit) {
+  interface StackItem {
+    file: string;
+    pathStack: string[];
+  }
+
+  const work: StackItem[] = [];
+  for (let i = entryFiles.length - 1; i >= 0; i--) {
+    work.push({ file: path.resolve(entryFiles[i]), pathStack: [] });
+  }
+
+  while (work.length > 0) {
+    const { file, pathStack } = work.pop()!;
+    if (pathStack.length >= depthLimit) {
       depthExceeded = true;
-      return;
+      continue;
     }
-    const idx = stack.indexOf(file);
+    const idx = pathStack.indexOf(file);
     if (idx !== -1) {
-      cycles.push([...stack.slice(idx), file]);
-      return;
+      cycles.push([...pathStack.slice(idx), file]);
+      continue;
     }
-    if (reachable.has(file)) return;
+    if (reachable.has(file)) continue;
     reachable.add(file);
 
     const edges = edgesByFile.get(file) ?? [];
-    const nextStack = [...stack, file];
-    for (const edge of edges) {
+    const nextStack = [...pathStack, file];
+    for (let i = edges.length - 1; i >= 0; i--) {
+      const edge = edges[i];
       if ((edge.status === "resolved" || edge.status === "conditional") && edge.targetPath) {
-        visit(edge.targetPath, nextStack);
+        work.push({ file: edge.targetPath, pathStack: nextStack });
       }
     }
-  };
-
-  for (const entry of entryFiles) {
-    visit(path.resolve(entry), []);
   }
 
   return {
