@@ -29,8 +29,8 @@ try {
   // Valid tag passes
   assert.strictEqual(verifyReleaseVersion({ rootDir: tmp, tag: "v0.3.1" }), "0.3.1");
 
-  // Malformed tags must fail
-  for (const badTag of ["0.3.1", "v0.3", "v0.3.1-beta.1", "release-0.3.1", ""]) {
+  // Malformed and leading-zero tags must fail
+  for (const badTag of ["0.3.1", "v0.3", "v0.3.1-beta.1", "release-0.3.1", "v01.0.0", "v0.01.0", "v0.1.00", ""]) {
     assert.throws(() => verifyReleaseVersion({ rootDir: tmp, tag: badTag }));
   }
 

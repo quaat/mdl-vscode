@@ -19,6 +19,33 @@ export interface FormatConfig {
   useTabs?: boolean;
 }
 
+export interface ExecutionConfig {
+  entryPoint?: string;
+  workingDirectory?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  testPattern?: string;
+}
+
+export const FORBIDDEN_PROJECT_ENV_KEYS = new Set([
+  "PATH",
+  "PATHEXT",
+  "LD_PRELOAD",
+  "LD_LIBRARY_PATH",
+  "LD_AUDIT",
+  "DYLD_INSERT_LIBRARIES",
+  "DYLD_LIBRARY_PATH",
+  "DYLD_FRAMEWORK_PATH",
+  "PLTCOLLECTS",
+  "PLTADDONDIR",
+  "PLTUSERHOME",
+  "PLTCONFIGDIR",
+  "PLTCOMPILEDROOTS",
+  "PLT_EXTENSION_LIB_PATHS",
+  "PLTPLANETDIR",
+  "RACKET_EXE",
+]);
+
 export interface MdlProjectConfig {
   schemaVersion: 1;
   profile: AnalysisProfile;
@@ -32,6 +59,7 @@ export interface MdlProjectConfig {
   styleRules: Record<string, RuleSeverity>;
   limits: WorkspaceLimits;
   format?: FormatConfig;
+  execution?: ExecutionConfig;
 }
 
 export const DEFAULT_PROJECT_CONFIG: MdlProjectConfig = {
@@ -61,6 +89,7 @@ const ALLOWED_TOP_KEYS = new Set([
   "styleRules",
   "limits",
   "format",
+  "execution",
 ]);
 
 function isSafeRelativePath(p: string): boolean {
@@ -255,6 +284,88 @@ export function validateProjectConfig(raw: unknown): {
         }
       }
       config.format = fmtCfg;
+    }
+  }
+
+  if (hasOwn.call(obj, "execution") && obj.execution !== undefined) {
+    if (obj.execution === null || typeof obj.execution !== "object" || Array.isArray(obj.execution)) {
+      errors.push("'execution' must be an object.");
+    } else {
+      const ex = obj.execution as Record<string, unknown>;
+      const exCfg: ExecutionConfig = {};
+      const allowedExecKeys = new Set(["entryPoint", "workingDirectory", "args", "env", "testPattern"]);
+      for (const k of Object.keys(ex)) {
+        if (!allowedExecKeys.has(k)) {
+          errors.push(`Unknown execution config key: '${k}'.`);
+        }
+      }
+      if (hasOwn.call(ex, "entryPoint") && ex.entryPoint !== undefined) {
+        if (typeof ex.entryPoint !== "string" || !isSafeRelativePath(ex.entryPoint)) {
+          errors.push("'execution.entryPoint' must be a safe workspace-relative path.");
+        } else {
+          exCfg.entryPoint = ex.entryPoint;
+        }
+      }
+      if (hasOwn.call(ex, "workingDirectory") && ex.workingDirectory !== undefined) {
+        if (typeof ex.workingDirectory !== "string" || !isSafeRelativePath(ex.workingDirectory)) {
+          errors.push("'execution.workingDirectory' must be a safe workspace-relative path.");
+        } else {
+          exCfg.workingDirectory = ex.workingDirectory;
+        }
+      }
+      if (hasOwn.call(ex, "args") && ex.args !== undefined) {
+        if (
+          !Array.isArray(ex.args) ||
+          ex.args.length > 128 ||
+          !ex.args.every((a) => typeof a === "string" && a.length <= 4096 && !a.includes("\0"))
+        ) {
+          errors.push("'execution.args' must be an array of at most 128 strings (<= 4096 chars, no NUL bytes).");
+        } else {
+          exCfg.args = [...ex.args];
+        }
+      }
+      if (hasOwn.call(ex, "env") && ex.env !== undefined) {
+        if (ex.env === null || typeof ex.env !== "object" || Array.isArray(ex.env)) {
+          errors.push("'execution.env' must be an object mapping variable names to strings.");
+        } else {
+          const envMap: Record<string, string> = {};
+          const rawEnv = ex.env as Record<string, unknown>;
+          for (const k of Object.keys(rawEnv)) {
+            if (k === "__proto__" || k === "constructor" || k === "prototype") {
+              errors.push(`Invalid execution.env key: '${k}'.`);
+              continue;
+            }
+            if (k.length === 0 || k.includes("=") || k.includes("\0")) {
+              errors.push(`Invalid execution.env key '${k}' (empty, '=', or NUL byte).`);
+              continue;
+            }
+            if (FORBIDDEN_PROJECT_ENV_KEYS.has(k.toUpperCase())) {
+              errors.push(`Forbidden execution.env key '${k}' (loader/executable hijacking risk).`);
+              continue;
+            }
+            const v = rawEnv[k];
+            if (typeof v !== "string" || v.length > 4096 || v.includes("\0")) {
+              errors.push(`'execution.env.${k}' must be a string (<= 4096 chars, no NUL bytes).`);
+              continue;
+            }
+            envMap[k] = v;
+          }
+          exCfg.env = envMap;
+        }
+      }
+      if (hasOwn.call(ex, "testPattern") && ex.testPattern !== undefined) {
+        if (typeof ex.testPattern !== "string" || ex.testPattern.length === 0) {
+          errors.push("'execution.testPattern' must be a valid non-empty glob pattern.");
+        } else {
+          try {
+            compileGlob(ex.testPattern);
+            exCfg.testPattern = ex.testPattern;
+          } catch {
+            errors.push("'execution.testPattern' must be a valid non-empty glob pattern.");
+          }
+        }
+      }
+      config.execution = exCfg;
     }
   }
 

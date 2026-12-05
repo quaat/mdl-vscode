@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 (2026-12-04) — M5 Integrated MDL-Racket Developer Experience
+
+- **`@mdl-tools/runtime` (`packages/mdl-runtime`, `ADR-0014`, `ADR-0015`)**: Added host-side MDL-Racket runtime adapter with bounded capability probing (`probeRuntime`), `#lang mdl` and historical `FLOAD` (`mdl/loader`) execution without shell interpolation (`MdlRuntimeRunner`), process-tree cancellation, bounded output buffers, structured runtime diagnostic translation (`parseRuntimeDiagnostics` without fabricating missing positions), and static test discovery + bounded test execution (`discoverTestsStatic`, `runMdlTests`).
+- **Workspace Trust & Security (`ADR-0014`)**: Declared `untrustedWorkspaces.supported: "limited"` with `restrictedConfigurations` for `mdl.runtime.racketPath` / `mdl.runtime.mdlRacketPath`; gated all execution, runtime probing, tasks, and tests on `vscode.workspace.isTrusted` + local `file:` scheme; rejected executable overrides, path traversal, and loader-hijacking `env` keys in `mdl.project.json` `execution`.
+- **VS Code Execution, Diagnostics, Tasks & Testing**: Added `MDL: Check Runtime Installation`, `MDL: Run Current File`, `MDL: Run Project`, `MDL: Stop Execution`, `MDL: Create Project`, interactive `Pseudoterminal` I/O, dedicated `mdl-runtime` `DiagnosticCollection`, `mdl` `TaskProvider` (`ProcessExecution`), and `TestController` (`mdl-tests`).
+- **Examples, Feasibility & Docs**: Added 5 verified examples under `examples/` + `mdl_websrv/src/hello_check.mdl` check (`scripts/verify-examples.mjs`), `docs/RUNNING-MDL.md`, `docs/TESTING-MDL.md`, `docs/M6-DEBUGGER-FEASIBILITY.md`, and `docs/proposals/mdl-racket-runtime-contract.md`.
+
 ## 0.4.0 (2026-12-04) — M4 Conservative MDL Formatter
 
 - **`@mdl-tools/formatter` (`ADR-0013`)**: Added conservative, non-evaluating formatter built on `@mdl-tools/syntax` (`formatDocument`, `formatRange`, `validateFormatterConfig`), normalizing leading indentation and trailing line whitespace outside protected spans while preserving comments, strings, character literals (including EOL `!\ `), escapes, OBLIST trailers, CRLF/LF, UTF-8 BOM, and final newlines byte-for-byte.

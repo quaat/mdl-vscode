@@ -1,0 +1,6 @@
+#lang mdl
+
+<DEFINE DIV-ZERO ()
+  </ 1 0>>
+
+<DIV-ZERO>

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "profile": "mdl-racket",
+  "sourceRoots": ["tests"],
+  "entryPoints": ["tests/math.test.mdl"],
+  "execution": {
+    "entryPoint": "tests/math.test.mdl",
+    "workingDirectory": ".",
+    "testPattern": "tests/*.mdl"
+  }
+}

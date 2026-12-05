@@ -49,6 +49,11 @@ export async function run(): Promise<void> {
   const cmds = await vscode.commands.getCommands(true);
   assert.ok(cmds.includes("mdl.openManual"));
   assert.ok(cmds.includes("mdl.toggleObjectComment"));
+  assert.ok(cmds.includes("mdl.checkRuntime"));
+  assert.ok(cmds.includes("mdl.runCurrentFile"));
+  assert.ok(cmds.includes("mdl.runProject"));
+  assert.ok(cmds.includes("mdl.stopExecution"));
+  assert.ok(cmds.includes("mdl.createProject"));
 
   const folder = vscode.workspace.workspaceFolders?.[0];
   assert.ok(folder, "Expected workspace folder");
@@ -141,7 +146,86 @@ export async function run(): Promise<void> {
   assert.strictEqual(bracketEditor.selection.active.line, 0);
   assert.strictEqual(bracketEditor.selection.active.character, 8);
 
+  // 5. Verify no mdl task provider is registered (folderOpen automatic-task protection)
+  const mdlTasks = await vscode.tasks.fetchTasks({ type: "mdl" });
+  assert.strictEqual(mdlTasks.length, 0, "Expected zero contributed mdl tasks in packaged VSIX");
+
+  // 6. Real MDL-Racket execution via installed VSIX public commands (fail-closed when MDL_REQUIRE_RACKET=1)
+  const requireRacket = process.env.MDL_REQUIRE_RACKET === "1";
+  const mdlRacketDir = process.env.MDL_RACKET_DIR;
+  let hasRacket = false;
+  if (mdlRacketDir && fs.existsSync(mdlRacketDir)) {
+    const { execFileSync } = await import("node:child_process");
+    try {
+      execFileSync("racket", ["--version"], { stdio: "ignore" });
+      hasRacket = true;
+    } catch {
+      hasRacket = false;
+    }
+  }
+  if (requireRacket && !hasRacket) {
+    throw new Error("MDL_REQUIRE_RACKET=1 is set but racket or MDL_RACKET_DIR is missing");
+  }
+  if (hasRacket) {
+    const probe = await vscode.commands.executeCommand<{ ok: boolean; message: string }>(
+      "mdl.checkRuntime"
+    );
+    assert.ok(probe && probe.ok, `Packaged VSIX mdl.checkRuntime failed: ${probe?.message}`);
+
+    // #lang mdl execution
+    const langPath = path.join(folder.uri.fsPath, "vsix_hello.mdl");
+    fs.writeFileSync(langPath, '#lang mdl\n<PRINC "VSIX-HELLO">\n<CRLF>\n', "utf8");
+    const langDoc = await vscode.workspace.openTextDocument(langPath);
+    await vscode.window.showTextDocument(langDoc);
+    const langRes = await vscode.commands.executeCommand<{ status: string; stdout: string }>(
+      "mdl.runCurrentFile"
+    );
+    assert.ok(langRes && langRes.status === "success", `Expected #lang mdl success, got ${langRes?.status}`);
+    assert.strictEqual(langRes.stdout.trim(), "VSIX-HELLO");
+
+    // Historical .mud FLOAD execution
+    fs.writeFileSync(path.join(folder.uri.fsPath, "vsix_lib.mud"), "<DEFINE VSIX-FN (N) <* .N 2>>\n", "utf8");
+    const mudPath = path.join(folder.uri.fsPath, "vsix_app.mud");
+    fs.writeFileSync(mudPath, '<FLOAD "vsix_lib.mud">\n<PRIN1 <VSIX-FN 21>>\n<CRLF>\n', "utf8");
+    const mudDoc = await vscode.workspace.openTextDocument(mudPath);
+    await vscode.window.showTextDocument(mudDoc);
+    const mudRes = await vscode.commands.executeCommand<{ status: string; stdout: string }>(
+      "mdl.runCurrentFile"
+    );
+    assert.ok(mudRes && mudRes.status === "success", `Expected FLOAD success, got ${mudRes?.status}`);
+    assert.strictEqual(mudRes.stdout.trim(), "42");
+
+    // Failing program runtime diagnostics
+    const failPath = path.join(folder.uri.fsPath, "vsix_fail.mdl");
+    fs.writeFileSync(failPath, "#lang mdl\n<DEFINE B () </ 1 0>>\n<B>\n", "utf8");
+    const failDoc = await vscode.workspace.openTextDocument(failPath);
+    await vscode.window.showTextDocument(failDoc);
+    const failRes = await vscode.commands.executeCommand<{ status: string }>("mdl.runCurrentFile");
+    assert.ok(failRes && failRes.status === "runtime-failure");
+    const rtDiags = vscode.languages
+      .getDiagnostics(failDoc.uri)
+      .filter((d) => d.source === "mdl-runtime");
+    assert.ok(rtDiags.length >= 1, "Expected mdl-runtime diagnostic in packaged VSIX");
+
+    // Project execution (mdl.runProject)
+    fs.writeFileSync(
+      path.join(folder.uri.fsPath, "vsix_proj.mdl"),
+      '#lang mdl\n<PRINC "VSIX-PROJECT">\n<CRLF>\n',
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(folder.uri.fsPath, "mdl.project.json"),
+      JSON.stringify({ execution: { entryPoint: "vsix_proj.mdl" } }),
+      "utf8"
+    );
+    const projRes = await vscode.commands.executeCommand<{ status: string; stdout: string }>(
+      "mdl.runProject"
+    );
+    assert.ok(projRes && projRes.status === "success", `Expected VSIX mdl.runProject success, got ${projRes?.status}`);
+    assert.strictEqual(projRes.stdout.trim(), "VSIX-PROJECT");
+  }
+
   console.log(
-    `[packaged-vsix] PASS: ${ext.id}@${expectedVersion} verified from ${realExtPath}`
+    `[packaged-vsix] PASS: ${ext.id}@${expectedVersion} verified from ${realExtPath}${hasRacket ? " (with real MDL-Racket execution)" : ""}`
   );
 }

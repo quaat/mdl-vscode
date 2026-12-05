@@ -37,5 +37,15 @@ export async function runRestrictedChecks(): Promise<void> {
     await new Promise((r) => setTimeout(r, 100));
   }
   assert.ok(hovers && hovers.length >= 1);
-  console.log("[restricted-mode] PASS: isTrusted=false, folding, commenting & LSP hover verified");
+
+  // Verify runtime execution and probing refuse cleanly in Restricted Mode
+  const checkRes = await vscode.commands.executeCommand("mdl.checkRuntime");
+  assert.strictEqual(checkRes, undefined, "Expected mdl.checkRuntime to return undefined in Restricted Mode");
+  const runRes = await vscode.commands.executeCommand("mdl.runCurrentFile");
+  assert.strictEqual(runRes, undefined, "Expected mdl.runCurrentFile to return undefined in Restricted Mode");
+  const runProjRes = await vscode.commands.executeCommand("mdl.runProject");
+  assert.strictEqual(runProjRes, undefined, "Expected mdl.runProject to return undefined in Restricted Mode");
+  await vscode.commands.executeCommand("mdl.stopExecution");
+
+  console.log("[restricted-mode] PASS: isTrusted=false, folding, commenting, LSP hover, and execution refusal verified");
 }

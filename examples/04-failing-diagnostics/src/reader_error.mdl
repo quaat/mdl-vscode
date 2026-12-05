@@ -1,0 +1,4 @@
+#lang mdl
+
+<DEFINE UNCLOSED (X)
+  <+ .X 1>

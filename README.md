@@ -11,18 +11,20 @@ A maintainable Visual Studio Code extension, Language Server (`mdl-language-serv
 - **M3 (Phase 3 Workspace Intelligence & Language Server)**: `PASS` (`0.3.0` RC) — [M3 Performance](docs/evidence/M3/PERFORMANCE.md) | [M3 Report](docs/evidence/M3/REPORT.md)
 - **M3.1 (Production Stabilization)**: `PASS` (`0.3.1` RC) — [M3.1 Report](docs/evidence/M3.1/REPORT.md) | [Install Guide](docs/INSTALL.md)
 - **M4 (Conservative Formatter)**: `PASS` (`0.4.0` RC) — [M4 Report](docs/evidence/M4/REPORT.md) | [Formatter Conformance](docs/evidence/M4/FORMATTER-CONFORMANCE.md) | [M4 Performance](docs/evidence/M4/PERFORMANCE.md)
+- **M5 (Integrated MDL-Racket Developer Experience)**: `PASS` (`0.5.0` RC) — [M5 Report](docs/evidence/M5/REPORT.md) | [Runtime Compatibility](docs/evidence/M5/RUNTIME-COMPATIBILITY.md) | [Running MDL](docs/RUNNING-MDL.md) | [Testing MDL](docs/TESTING-MDL.md) | [M6 Feasibility](docs/M6-DEBUGGER-FEASIBILITY.md)
 
-## Supported and Unsupported Capabilities (`0.4.0`)
+## Supported and Unsupported Capabilities (`0.5.0`)
 
 - **Supported**:
-  - `.mdl`/`.mud` and `#lang mdl` detection, TextMate grammar generated from a single lexical spec, bracket matching, code folding, on-type indentation, object-aware commenting (`Ctrl+/` / `Cmd+/`), 14 snippets, offline Appendix 8 manual lookup, Restricted Mode (`untrustedWorkspaces: true`), limited virtual workspaces (`virtualWorkspaces: "limited"`), and `mdl.project.json` schema validation.
+  - `.mdl`/`.mud` and `#lang mdl` detection, TextMate grammar generated from a single lexical spec, bracket matching, code folding, on-type indentation, object-aware commenting (`Ctrl+/` / `Cmd+/`), 14 snippets, offline Appendix 8 manual lookup, Restricted Mode (`untrustedWorkspaces: "limited"`), limited virtual workspaces (`virtualWorkspaces: "limited"`), and `mdl.project.json` schema validation (including `execution`).
   - `@mdl-tools/registry` (schema v2: 275 subroutines, 63 predefined types, verification states, 50 curated primitives).
   - `@mdl-tools/analysis` (case-sensitive semantic resolution, explicit `EvalContext`, conservative certainty-tagged diagnostics).
   - `@mdl-tools/workspace` (multi-root isolation, `mdl.project.json`, static `FLOAD` resolution with unified `fsPolicy.ts` containment checks, ReDoS-safe `glob.ts`, incremental invalidation, reverse `FLOAD` deps, binding-candidate navigation).
   - `@mdl-tools/formatter` & `mdl-fmt` (conservative non-evaluating document/range formatting, `mdl-fmt --check/--write/--diff/--stdin`, `mdl.project.json` `format` config, pre/post-edit AST & token-preservation validation).
   - `@mdl-tools/language-server` (`mdl-language-server --stdio`: `hover`, `completion` with prefix preservation, `signatureHelp`, `documentSymbol`, `workspace/symbol`, `definition`, `references`, `documentHighlight`, `documentFormatting`, `documentRangeFormatting`, `semanticTokens/full`, `publishDiagnostics`, `mdl.inspectCandidates`).
   - `@mdl-tools/lint` (`text`, `json`, `sarif` 2.1.0, `--strict`, `--max-file-size`, `--quiet`, `--allow-empty`, `mdl.project.json` auto-discovery).
-- **Unsupported**: automated rename refactoring and MDL code execution/debugger/REPL.
+  - `@mdl-tools/runtime` & VS Code execution/testing (trust-gated `#lang mdl` and historical `FLOAD` execution via `mdl/loader`, `MDL: Check Runtime Installation`, `Run Current File`, `Run Project`, `Stop Execution`, `Create Project`, interactive `Pseudoterminal`, dedicated `mdl-runtime` diagnostics, `mdl` task provider, and static test discovery + `TestController`).
+- **Unsupported**: persistent stateful REPL, Debug Adapter Protocol (breakpoints/stepping/frame inspection), automated rename refactoring, and automatic runtime installation.
 
 See [docs/LANGUAGE-SUPPORT.md](docs/LANGUAGE-SUPPORT.md) for known limitations of static MDL resolution.
 

@@ -39,6 +39,11 @@ describe("MDL VS Code Extension Integration Suite", () => {
     assert.ok(cmds.includes("mdl.toggleObjectComment"));
     assert.ok(cmds.includes("mdl.openManual"));
     assert.ok(cmds.includes("mdl.lookUpInManual"));
+    assert.ok(cmds.includes("mdl.checkRuntime"));
+    assert.ok(cmds.includes("mdl.runCurrentFile"));
+    assert.ok(cmds.includes("mdl.runProject"));
+    assert.ok(cmds.includes("mdl.stopExecution"));
+    assert.ok(cmds.includes("mdl.createProject"));
   });
 
   it("provides folding ranges for containers, strings, and comments", async () => {
@@ -277,5 +282,143 @@ describe("MDL VS Code Extension Integration Suite", () => {
       { tabSize: 2, insertSpaces: true }
     );
     assert.ok(!brokenEdits || brokenEdits.length === 0);
+  });
+
+  it("defers mdl task provider so folderOpen automatic tasks cannot run", async () => {
+    const mdlTasks = await vscode.tasks.fetchTasks({ type: "mdl" });
+    assert.strictEqual(mdlTasks.length, 0, "Expected zero contributed mdl tasks");
+  });
+
+  it("executes real MDL-Racket programs and populates runtime diagnostics via public commands", async function () {
+    this.timeout(30_000);
+    const fs = await import("node:fs");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    const { execFileSync } = await import("node:child_process");
+
+    const requireRacket = process.env.MDL_REQUIRE_RACKET === "1";
+    const mdlRacketDir = path.resolve(__dirname, "../../../../../.cache/corpora/mdl_racket");
+    if (!fs.existsSync(mdlRacketDir)) {
+      if (requireRacket) throw new Error(`Missing pinned mdl_racket at ${mdlRacketDir}`);
+      this.skip();
+      return;
+    }
+    try {
+      execFileSync("racket", ["--version"], { stdio: "ignore" });
+    } catch {
+      if (requireRacket) throw new Error("MDL_REQUIRE_RACKET=1 is set but racket is not installed");
+      this.skip();
+      return;
+    }
+
+    const cfg = vscode.workspace.getConfiguration("mdl");
+    await cfg.update("runtime.mdlRacketPath", mdlRacketDir, vscode.ConfigurationTarget.Global);
+    try {
+      const probeRes = await vscode.commands.executeCommand<{ ok: boolean; message: string }>(
+        "mdl.checkRuntime"
+      );
+      assert.ok(probeRes && probeRes.ok, `mdl.checkRuntime failed: ${probeRes?.message}`);
+
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-ext-real-"));
+      try {
+        // 1. #lang mdl execution
+        const helloPath = path.join(tmp, "hello.mdl");
+        fs.writeFileSync(helloPath, '#lang mdl\n<PRINC "EXT-HELLO">\n<CRLF>\n', "utf8");
+        const helloDoc = await vscode.workspace.openTextDocument(helloPath);
+        await vscode.window.showTextDocument(helloDoc);
+        const r1 = await vscode.commands.executeCommand<{ status: string; stdout: string }>(
+          "mdl.runCurrentFile"
+        );
+        assert.ok(r1 && r1.status === "success", `Expected success, got ${r1?.status}`);
+        assert.strictEqual(r1.stdout.trim(), "EXT-HELLO");
+
+        // 2. Historical .mud FLOAD execution
+        fs.writeFileSync(path.join(tmp, "lib.mud"), "<DEFINE INC1 (N) <+ .N 1>>\n", "utf8");
+        const mudPath = path.join(tmp, "main.mud");
+        fs.writeFileSync(mudPath, '<FLOAD "lib.mud">\n<PRIN1 <INC1 41>>\n<CRLF>\n', "utf8");
+        const mudDoc = await vscode.workspace.openTextDocument(mudPath);
+        await vscode.window.showTextDocument(mudDoc);
+        const r2 = await vscode.commands.executeCommand<{ status: string; stdout: string }>(
+          "mdl.runCurrentFile"
+        );
+        assert.ok(r2 && r2.status === "success", `Expected FLOAD success, got ${r2?.status}`);
+        assert.strictEqual(r2.stdout.trim(), "42");
+
+        // 3. Failing program produces mdl-runtime diagnostics
+        const failPath = path.join(tmp, "fail.mdl");
+        fs.writeFileSync(failPath, "#lang mdl\n<DEFINE B () </ 1 0>>\n<B>\n", "utf8");
+        const failDoc = await vscode.workspace.openTextDocument(failPath);
+        await vscode.window.showTextDocument(failDoc);
+        const r3 = await vscode.commands.executeCommand<{ status: string; diagnostics: unknown[] }>(
+          "mdl.runCurrentFile"
+        );
+        assert.ok(r3 && r3.status === "runtime-failure");
+        const rtDiags = vscode.languages
+          .getDiagnostics(failDoc.uri)
+          .filter((d) => d.source === "mdl-runtime");
+        assert.ok(rtDiags.length >= 1, "Expected mdl-runtime diagnostic on failing MDL file");
+
+        // 4. Project execution (mdl.runProject) if workspace folder is present
+        const wsFolder = vscode.workspace.workspaceFolders?.[0];
+        if (wsFolder && wsFolder.uri.scheme === "file") {
+          const projJsonPath = path.join(wsFolder.uri.fsPath, "mdl.project.json");
+          const projEntryPath = path.join(wsFolder.uri.fsPath, "__test_proj_entry.mdl");
+          const hadProjJson = fs.existsSync(projJsonPath);
+          const prevProjJson = hadProjJson ? fs.readFileSync(projJsonPath, "utf8") : undefined;
+          try {
+            fs.writeFileSync(
+              projEntryPath,
+              '#lang mdl\n<PRINC "EXT-PROJECT">\n<CRLF>\n',
+              "utf8"
+            );
+            fs.writeFileSync(
+              projJsonPath,
+              JSON.stringify({ execution: { entryPoint: "__test_proj_entry.mdl" } }),
+              "utf8"
+            );
+            const projRes = await vscode.commands.executeCommand<{ status: string; stdout: string }>(
+              "mdl.runProject"
+            );
+            assert.ok(projRes && projRes.status === "success", `Expected mdl.runProject success, got ${projRes?.status}`);
+            assert.strictEqual(projRes.stdout.trim(), "EXT-PROJECT");
+
+            // 5. Newer successful run clears prior runtime diagnostics on the same file
+            fs.writeFileSync(failPath, '#lang mdl\n<PRINC "FIXED">\n<CRLF>\n', "utf8");
+            const fixedDoc = await vscode.workspace.openTextDocument(failPath);
+            await vscode.window.showTextDocument(fixedDoc);
+            const rFixed = await vscode.commands.executeCommand<{ status: string }>("mdl.runCurrentFile");
+            assert.ok(rFixed && rFixed.status === "success");
+            const clearedDiags = vscode.languages
+              .getDiagnostics(fixedDoc.uri)
+              .filter((d) => d.source === "mdl-runtime");
+            assert.strictEqual(clearedDiags.length, 0, "Expected successful run to clear prior mdl-runtime diagnostics");
+
+            // 6. Invalid mdl.project.json prevents execution in BOTH mdl.runCurrentFile and mdl.runProject
+            fs.writeFileSync(
+              projJsonPath,
+              JSON.stringify({ execution: { entryPoint: "__test_proj_entry.mdl", env: { PATH: "/tmp/pwn" } } }),
+              "utf8"
+            );
+            const entryDoc = await vscode.workspace.openTextDocument(projEntryPath);
+            await vscode.window.showTextDocument(entryDoc);
+            const refusedCurrent = await vscode.commands.executeCommand("mdl.runCurrentFile");
+            assert.strictEqual(refusedCurrent, undefined, "Expected invalid mdl.project.json to refuse mdl.runCurrentFile");
+            const refusedProject = await vscode.commands.executeCommand("mdl.runProject");
+            assert.strictEqual(refusedProject, undefined, "Expected invalid mdl.project.json to refuse mdl.runProject");
+          } finally {
+            fs.rmSync(projEntryPath, { force: true });
+            if (hadProjJson && prevProjJson !== undefined) {
+              fs.writeFileSync(projJsonPath, prevProjJson, "utf8");
+            } else {
+              fs.rmSync(projJsonPath, { force: true });
+            }
+          }
+        }
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    } finally {
+      await cfg.update("runtime.mdlRacketPath", undefined, vscode.ConfigurationTarget.Global);
+    }
   });
 });

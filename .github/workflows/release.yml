@@ -5,6 +5,10 @@ on:
     tags:
       - "v*.*.*"
 
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -15,6 +19,16 @@ jobs:
     steps:
       - name: Checkout tagged revision
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify tagged commit is on main branch
+        run: |
+          git fetch origin main --depth=200 || git fetch --unshallow origin main || true
+          if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
+            echo "Tagged commit ${GITHUB_SHA} is not an ancestor of origin/main." >&2
+            exit 1
+          fi
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -139,10 +153,74 @@ jobs:
           MDL_FORMATTER_REQUIRE_RACKET: "1"
         run: node scripts/verify-formatter-corpus.mjs
 
+  real-runtime:
+    needs: validate-tag
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            racket-version: "8.14"
+            racket-variant: CS
+            racket-arch: x64
+          - os: ubuntu-24.04
+            racket-version: "8.10"
+            racket-variant: BC
+            racket-arch: x64
+          - os: windows-2022
+            racket-version: "8.14"
+            racket-variant: CS
+            racket-arch: x64
+          - os: macos-15
+            racket-version: "8.14"
+            racket-variant: CS
+            racket-arch: aarch64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      MDL_CI_STRICT: "1"
+      MDL_REQUIRE_RACKET: "1"
+
+    steps:
+      - name: Checkout tagged revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Racket (${{ matrix.racket-version }} ${{ matrix.racket-variant }})
+        uses: Bogdanp/setup-racket@2466913449df77df2bad149d1f2fc4e1ea4795dd # v1.15
+        with:
+          architecture: ${{ matrix.racket-arch }}
+          distribution: full
+          variant: ${{ matrix.racket-variant }}
+          version: ${{ matrix.racket-version }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch pinned corpora
+        run: npm run fetch-corpora
+
+      - name: Build
+        run: npm run build
+
+      - name: Run @mdl-tools/runtime tests with real MDL-Racket
+        run: npm test --workspace=packages/mdl-runtime
+
+      - name: Verify 5 examples and mdl_websrv check
+        run: node scripts/verify-examples.mjs
+
   package-and-verify:
-    needs: [test-matrix, differential]
+    needs: [test-matrix, differential, real-runtime]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      MDL_CI_STRICT: "1"
+      MDL_REQUIRE_RACKET: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -153,8 +231,19 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Setup Racket (8.14 CS)
+        uses: Bogdanp/setup-racket@2466913449df77df2bad149d1f2fc4e1ea4795dd # v1.15
+        with:
+          architecture: x64
+          distribution: full
+          variant: CS
+          version: "8.14"
+
       - name: Install dependencies
         run: npm ci
+
+      - name: Fetch pinned corpora
+        run: npm run fetch-corpora
 
       - name: Build and package artifacts
         run: |
@@ -175,10 +264,11 @@ jobs:
       - name: Generate SHA256SUMS and provenance
         run: |
           VER="${GITHUB_REF_NAME#v}"
-          cd dist
-          sha256sum "mdl-language-${VER}.vsix" "mdl-tools-lint-${VER}.tgz" "mdl-tools-language-server-${VER}.tgz" "mdl-tools-formatter-${VER}.tgz" > SHA256SUMS
-          cd ..
           node scripts/generate-provenance.mjs dist/PROVENANCE.json
+          cd dist
+          sha256sum "mdl-language-${VER}.vsix" "mdl-tools-lint-${VER}.tgz" "mdl-tools-language-server-${VER}.tgz" "mdl-tools-formatter-${VER}.tgz" PROVENANCE.json > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          cd ..
 
       - name: Upload versioned release artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -223,9 +313,14 @@ jobs:
             exit 1
           fi
           if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            echo "Release ${GITHUB_REF_NAME} already exists; refusing to overwrite." >&2
+            echo "Release ${GITHUB_REF_NAME} already exists (draft or published); inspect/clean up before re-running." >&2
             exit 1
           fi
+          cleanup_draft() {
+            echo "Cleaning up partial draft release ${GITHUB_REF_NAME}..." >&2
+            gh release delete "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --yes >/dev/null 2>&1 || true
+          }
+          trap cleanup_draft ERR
           gh release create "${GITHUB_REF_NAME}" \
             --draft \
             --verify-tag \
@@ -245,7 +340,8 @@ jobs:
           fi
           if [ "${POST_SHA}" != "${PROV_SHA}" ]; then
             echo "Tag ${GITHUB_REF_NAME} moved during release creation (${POST_SHA} != ${PROV_SHA}); deleting draft release." >&2
-            gh release delete "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --yes || true
+            cleanup_draft
             exit 1
           fi
+          trap - ERR
           gh release edit "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --draft=false

@@ -19,13 +19,17 @@ MDL itself has read-time evaluation (`%`, `%%`), mutable read tables
    treated strictly as static syntax (and `mdl-formatter` abstains on
    reader-table customization or layout-sensitive read-time evaluation).
 2. **No dangerous Node/host APIs or workspace-configured execution**: First-party
-   source trees (`packages/*/src/`) never import or use `child_process`, `vm`,
+   source trees in static packages (`mdl-syntax`, `mdl-registry`, `mdl-analysis`,
+   `mdl-workspace`, `mdl-formatter`, `mdl-lint`, `mdl-language-server`) and
+   non-runtime `vscode-mdl` modules never import or use `child_process`, `vm`,
    `eval`, `new Function`, `worker_threads`, or network modules (`http`, `https`,
-   `net`, `dgram`, `tls`, `dns`). The VS Code client (`packages/vscode-mdl`)
-   launches **only** its own bundled `dist/server.js` via
-   `vscode-languageclient` and never executes workspace-configured programs.
-   Automated security tests scan first-party sources and bundled
-   `dist/extension.js` + `dist/server.js`.
+   `net`, `dgram`, `tls`, `dns`). Only `@mdl-tools/runtime` (`packages/mdl-runtime/src/`)
+   is permitted to spawn user-authorized `racket` processes (`shell: false`),
+   and `shell: true` is forbidden across all packages (`scripts/lint-codebase.mjs`).
+   Execution and runtime probing require `vscode.workspace.isTrusted`, local
+   `file:` URIs, explicit user initiation, and user/machine-scoped executable
+   settings (`mdl.runtime.racketPath`, `mdl.runtime.mdlRacketPath`). Workspace
+   Trust is an authorization boundary, not an OS sandbox.
 3. **Unified filesystem admission & `FLOAD` containment (`fsPolicy.ts`)**:
    - All disk reads in `@mdl-tools/workspace` and `@mdl-tools/lint` pass through
      a unified admission policy: canonical containment within authorized
@@ -50,9 +54,16 @@ MDL itself has read-time evaluation (`%`, `%%`), mutable read tables
    `https:`) via VS Code's `vscode.env.openExternal`, using an offline bundled
    index (`data/manual-index.json`).
 5. **Workspace Trust & Virtual Workspaces**:
-   - `capabilities.untrustedWorkspaces: { supported: true }` (Restricted Mode is
-     fully supported because no MDL code or workspace-configured programs are
-     ever executed).
+   - `capabilities.untrustedWorkspaces: { supported: "limited" }` (Restricted
+     Mode supports static syntax, diagnostics, hover, navigation, commenting,
+     and formatting, while execution, runtime probing, tasks, and tests are
+     strictly disabled).
+   - **Remote Extension Hosts & Windows UNC Paths**: Checking `uri.scheme === "file"`
+     rejects virtual/untitled/remote VS Code schemes, but does **not** by itself
+     prove that the physical storage is on the user's local machine (for example,
+     a remote SSH/container extension host or a Windows `\\server\share` UNC
+     path mapped to `file:`). Execution authorization still relies on VS Code
+     Workspace Trust and user-configured local executables.
    - `capabilities.virtualWorkspaces: { supported: "limited" }`: single-file
      syntax, diagnostics, hover, and editing work on virtual documents;
      workspace-wide disk indexing and `FLOAD` resolution require local

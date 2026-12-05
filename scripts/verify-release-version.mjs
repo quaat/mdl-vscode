@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = path.resolve(__dirname, "..");
 
-const SEMVER_TAG_RE = /^v([0-9]+\.[0-9]+\.[0-9]+)$/;
+const STRICT_SEMVER_RE = /^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$/;
+const SEMVER_TAG_RE = /^v((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))$/;
 
 export function verifyReleaseVersion({
   rootDir = DEFAULT_ROOT,
@@ -14,7 +15,7 @@ export function verifyReleaseVersion({
 } = {}) {
   const rootPkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
   const expectedVersion = rootPkg.version;
-  if (!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(expectedVersion)) {
+  if (!STRICT_SEMVER_RE.test(expectedVersion)) {
     throw new Error(`Root package.json version '${expectedVersion}' is not valid X.Y.Z semver.`);
   }
 

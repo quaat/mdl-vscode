@@ -276,6 +276,104 @@ export function readBoundedRegularFileWithinRoot(
   return res;
 }
 
+/**
+ * Reads up to `maxBytes` from a regular file within `canonicalRoot` without rejecting
+ * files whose total size exceeds `maxBytes`. Uses O_NOFOLLOW/O_NONBLOCK and re-verifies
+ * that the canonical path stayed inside `canonicalRoot`.
+ */
+export function readBoundedFilePrefixWithinRoot(
+  canonicalRoot: string,
+  relPath: string,
+  maxBytes: number
+): BoundedReadResult {
+  const target = path.join(canonicalRoot, ...relPath.split("/"));
+  const check = checkPathWithinRoot(canonicalRoot, target);
+  if (!check.ok || !check.exists) {
+    return {
+      ok: false,
+      code: check.ok ? "io-error" : "symlink",
+      reason: check.ok ? "File no longer exists." : check.reason,
+    };
+  }
+  let lst: fs.Stats;
+  try {
+    lst = fs.lstatSync(check.canonicalPath);
+  } catch (err) {
+    return { ok: false, code: "io-error", reason: (err as Error).message };
+  }
+  if (lst.isSymbolicLink()) {
+    return { ok: false, code: "symlink", reason: "Refusing to read symbolic link." };
+  }
+  if (!lst.isFile()) {
+    return { ok: false, code: "not-file", reason: "Target is not a regular file." };
+  }
+
+  const noFollowFlag = (fs.constants as Record<string, number>).O_NOFOLLOW ?? 0;
+  const nonBlockFlag = (fs.constants as Record<string, number>).O_NONBLOCK ?? 0;
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(check.canonicalPath, fs.constants.O_RDONLY | noFollowFlag | nonBlockFlag);
+    const fst = fs.fstatSync(fd);
+    if (!fst.isFile()) {
+      return { ok: false, code: "not-file", reason: "Opened descriptor is not a regular file." };
+    }
+    const toRead = Math.max(0, Math.min(maxBytes, fst.size));
+    const buf = Buffer.allocUnsafe(toRead);
+    let offset = 0;
+    while (offset < toRead) {
+      const n = fs.readSync(fd, buf, offset, toRead - offset, null);
+      if (n === 0) break;
+      offset += n;
+    }
+    const slice = offset === toRead ? buf : buf.subarray(0, offset);
+    // Trim any incomplete trailing UTF-8 sequence if truncated at maxBytes
+    let end = slice.length;
+    if (end === maxBytes && fst.size > maxBytes) {
+      let i = end - 1;
+      while (i >= 0 && i >= end - 4 && (slice[i]! & 0xc0) === 0x80) {
+        i--;
+      }
+      if (i >= 0 && slice[i]! >= 0xc0) {
+        const b = slice[i]!;
+        const expectedLen = (b & 0xe0) === 0xc0 ? 2 : (b & 0xf0) === 0xe0 ? 3 : (b & 0xf8) === 0xf0 ? 4 : 1;
+        if (end - i < expectedLen) {
+          end = i;
+        }
+      }
+    }
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    let text: string;
+    try {
+      text = decoder.decode(slice.subarray(0, end));
+    } catch {
+      return { ok: false, code: "invalid-utf8", reason: "File prefix is not valid UTF-8." };
+    }
+    try {
+      const rp = fs.realpathSync(check.canonicalPath);
+      if (!isInsideRoot(canonicalRoot, rp)) {
+        return { ok: false, code: "symlink", reason: "Canonical path escaped workspace root during read." };
+      }
+    } catch {
+      return { ok: false, code: "io-error", reason: "Failed to re-verify canonical path." };
+    }
+    return { ok: true, text, byteLength: offset };
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "ELOOP") {
+      return { ok: false, code: "symlink", reason: "Refusing to follow symbolic link (ELOOP)." };
+    }
+    return { ok: false, code: "io-error", reason: (err as Error).message };
+  } finally {
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // Ignore close failure
+      }
+    }
+  }
+}
+
 export type DiskAdmissionResult =
   | {
       admitted: true;

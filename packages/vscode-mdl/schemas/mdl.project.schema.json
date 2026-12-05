@@ -126,6 +126,39 @@
         }
       },
       "description": "Conservative formatter options."
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "entryPoint": {
+          "type": "string",
+          "description": "Workspace-relative entry-point MDL/MUD file to run."
+        },
+        "workingDirectory": {
+          "type": "string",
+          "default": ".",
+          "description": "Workspace-relative working directory for execution."
+        },
+        "args": {
+          "type": "array",
+          "items": { "type": "string" },
+          "maxItems": 128,
+          "default": [],
+          "description": "Default CLI arguments passed to the MDL program."
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Explicit environment variable overrides (loader/PATH hijacking keys rejected)."
+        },
+        "testPattern": {
+          "type": "string",
+          "default": "**/*test*.mdl",
+          "description": "Workspace-relative glob pattern for discovering MDL test files."
+        }
+      },
+      "description": "Trusted MDL-Racket execution configuration (executable paths are user-scoped only)."
     }
   },
   "definitions": {

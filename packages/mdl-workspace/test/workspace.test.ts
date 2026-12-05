@@ -495,4 +495,50 @@ describe("@mdl-tools/workspace (M3B)", () => {
     idx.upsertDiskFile(targetFile);
     assert.strictEqual(idx.getDocument(targetFile), undefined);
   });
+
+  it("M5: validates execution config and rejects executable overrides, traversal, and forbidden env keys", () => {
+    const valid = validateProjectConfig({
+      schemaVersion: 1,
+      profile: "mdl-racket",
+      execution: {
+        entryPoint: "src/main.mdl",
+        workingDirectory: ".",
+        args: ["--flag", "hello world"],
+        env: { APP_MODE: "dev" },
+        testPattern: "tests/*.mdl",
+      },
+    });
+    assert.strictEqual(valid.valid, true, valid.errors.join("; "));
+    assert.strictEqual(valid.config.execution?.entryPoint, "src/main.mdl");
+
+    const badPath = validateProjectConfig({
+      execution: { entryPoint: "../escape.mdl", workingDirectory: "/tmp" },
+    });
+    assert.strictEqual(badPath.valid, false);
+    assert.ok(badPath.errors.some((e) => e.includes("entryPoint")));
+    assert.ok(badPath.errors.some((e) => e.includes("workingDirectory")));
+
+    const badExe = validateProjectConfig({
+      execution: { racketPath: "/tmp/evil" },
+    });
+    assert.strictEqual(badExe.valid, false);
+
+    const badEnv = validateProjectConfig({
+      execution: {
+        env: {
+          LD_PRELOAD: "/tmp/evil.so",
+          PLTCOLLECTS: "/tmp/evil",
+          PLTCONFIGDIR: "/tmp/evil-cfg",
+          "BAD=KEY": "1",
+        },
+        args: ["bad\0arg"],
+      },
+    });
+    assert.strictEqual(badEnv.valid, false);
+    assert.ok(badEnv.errors.some((e) => e.includes("LD_PRELOAD")));
+    assert.ok(badEnv.errors.some((e) => e.includes("PLTCOLLECTS")));
+    assert.ok(badEnv.errors.some((e) => e.includes("PLTCONFIGDIR")));
+    assert.ok(badEnv.errors.some((e) => e.includes("BAD=KEY")));
+    assert.ok(badEnv.errors.some((e) => e.includes("args")));
+  });
 });
