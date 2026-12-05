@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1
+
+- **Preserve MDL Execution Terminal Output**:
+  - Updated `runInTerminal` / `createExecutionPty` (`packages/vscode-mdl/src/runtime/terminal.ts`, `terminalPty.ts`) so subprocess exit and launch failures leave the integrated terminal open with all stdout/stderr, execution summary, and a manual-close hint instead of firing `onDidClose`.
+  - Added explicit `"pending" | "running" | "completed" | "closed"` terminal lifecycle state so completed terminals ignore keyboard input, closing an active terminal cancels its subprocess, and closing a completed terminal disposes emitters cleanly.
+  - Documented terminal retention and explicit MDL output requirements (`PRIN1`/`PRINC`/`PRINT`) in `docs/RUNNING-MDL.md`.
+
 ## 0.2.0
 
 - **M2 Shared Language Intelligence**:
