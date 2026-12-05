@@ -113,8 +113,14 @@ export function registerMdlTestController(
       path.basename(entry.filePath),
       uri
     );
+    const seenChildIds = new Set<string>();
     for (const tc of entry.cases) {
-      const child = testController.createTestItem(tc.id, tc.name, uri);
+      let childId = tc.id;
+      if (seenChildIds.has(childId)) {
+        childId = `${tc.id}#${tc.line}:${tc.column}`;
+      }
+      seenChildIds.add(childId);
+      const child = testController.createTestItem(childId, tc.name, uri);
       const line0 = Math.max(0, tc.line - 1);
       child.range = new vscode.Range(line0, 0, line0, 0);
       fileItem.children.add(child);

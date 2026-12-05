@@ -40,4 +40,9 @@
 - Named-test runs (`TestController`) execute the containing test file rather than filtering individual cases inside Racket.
 - A successful run that discovers and reports zero tests yields `no-tests` (never `passed`).
 
-*(Final acceptance independent review appended after commit.)*
+## §7 Final Acceptance Review (`feec8bc`)
+
+- **Codex CLI Blocker**: `codex exec --sandbox read-only` failed with `401 Unauthorized` ("Failed to refresh token: Your access token could not be refreshed") / rate limit.
+- **Alternative Independent Reviewer**: Read-only `research` subagent (`M5 Release Readiness Reviewer`) reviewing `15ea620..feec8bc` across all 7 §7 areas (**0 Critical, 0 High, 1 Medium, 3 Low**).
+- **Medium #1 Disposition**: Duplicate static `<DEFTEST>` names colliding on `TestItem.id` in `packages/vscode-mdl/src/runtime/testing.ts` (`reconcileTestItem`) were disambiguated with `#line:col` so `discoveredNames` preserves duplicates and `aggregateTestSuite` rejects them cleanly.
+- **Low (Non-Blocking)**: (1) POSIX `killProcessTree` `ESRCH` guard on `-pid`, (2) conservative double-counting of open overlays in the 200-file/10 MiB budget, (3) dedicated unit tests for `MAX_PROBE_OUTPUT_BYTES` and `generate-provenance.mjs` (`generate-provenance.mjs` is exercised in packaging & CI `package-and-verify`).
