@@ -2,7 +2,7 @@
   "name": "mdl-language",
   "displayName": "MDL Language Support",
   "description": "Syntax, editing, and language intelligence for historical MDL and MDL-Racket",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "publisher": "quaat",
   "license": "MIT-0",
   "repository": {
@@ -23,7 +23,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "Syntax, diagnostics, hover, navigation, and formatting work in Restricted Mode; running MDL programs, probing runtimes, and running MDL tests require a trusted workspace.",
+      "description": "Syntax, diagnostics, hover, navigation, and formatting work in Restricted Mode; running MDL programs, starting or evaluating in the interactive listener, probing runtimes, and running MDL tests require a trusted workspace.",
       "restrictedConfigurations": [
         "mdl.runtime.racketPath",
         "mdl.runtime.mdlRacketPath"
@@ -40,11 +40,11 @@
     "test:integration": "vscode-test && node test/run-restricted.mjs"
   },
   "dependencies": {
-    "@mdl-tools/analysis": "0.5.1",
-    "@mdl-tools/registry": "0.5.1",
-    "@mdl-tools/runtime": "0.5.1",
-    "@mdl-tools/syntax": "0.5.1",
-    "@mdl-tools/workspace": "0.5.1",
+    "@mdl-tools/analysis": "0.6.0",
+    "@mdl-tools/registry": "0.6.0",
+    "@mdl-tools/runtime": "0.6.0",
+    "@mdl-tools/syntax": "0.6.0",
+    "@mdl-tools/workspace": "0.6.0",
     "vscode-languageclient": "9.0.1",
     "vscode-uri": "3.0.8"
   },
@@ -128,6 +128,46 @@
         "command": "mdl.createProject",
         "title": "Create Project",
         "category": "MDL"
+      },
+      {
+        "command": "mdl.startListener",
+        "title": "Start Listener",
+        "category": "MDL"
+      },
+      {
+        "command": "mdl.showListener",
+        "title": "Show Listener",
+        "category": "MDL"
+      },
+      {
+        "command": "mdl.evaluateSelection",
+        "title": "Evaluate Selection",
+        "category": "MDL"
+      },
+      {
+        "command": "mdl.evaluateCurrentForm",
+        "title": "Evaluate Current Form",
+        "category": "MDL"
+      },
+      {
+        "command": "mdl.loadFileIntoListener",
+        "title": "Load File into Listener",
+        "category": "MDL"
+      },
+      {
+        "command": "mdl.interruptEvaluation",
+        "title": "Interrupt Evaluation",
+        "category": "MDL"
+      },
+      {
+        "command": "mdl.resetListener",
+        "title": "Reset Listener",
+        "category": "MDL"
+      },
+      {
+        "command": "mdl.stopListener",
+        "title": "Stop Listener",
+        "category": "MDL"
       }
     ],
     "keybindings": [
@@ -151,6 +191,21 @@
           "command": "mdl.lookUpInManual",
           "when": "editorLangId == mdl",
           "group": "navigation"
+        },
+        {
+          "command": "mdl.evaluateSelection",
+          "when": "editorLangId == mdl && editorHasSelection",
+          "group": "1_modification"
+        },
+        {
+          "command": "mdl.evaluateCurrentForm",
+          "when": "editorLangId == mdl",
+          "group": "1_modification"
+        },
+        {
+          "command": "mdl.loadFileIntoListener",
+          "when": "editorLangId == mdl",
+          "group": "1_modification"
         }
       ]
     },

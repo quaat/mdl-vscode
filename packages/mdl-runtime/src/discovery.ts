@@ -1,5 +1,6 @@
 import * as path from "node:path";
 import { StringDecoder } from "node:string_decoder";
+import type { ListenerCapabilities } from "./protocol";
 import { ProcessAdapter, ProbeResult, RuntimeConfig, RuntimeVmKind } from "./types";
 import { ExecutableResolutionError, buildSafeSpawnEnv, defaultProcessAdapter, resolveTrustedExecutable, sliceUtf8Safe } from "./runner";
 
@@ -203,6 +204,26 @@ export async function probeRuntime(
     };
   }
 
+  let listenerSupported = false;
+  let listenerCapabilities: ListenerCapabilities | undefined;
+  const capArgs: string[] = [];
+  if (mdlRacketPath) {
+    capArgs.push("-S", mdlRacketPath);
+  }
+  capArgs.push("-l", "mdl/capabilities");
+  const capRes = await runBoundedProbeCommand(adapter, racketPath, capArgs, env, timeoutMs);
+  if (!capRes.timedOut && !capRes.spawnError && capRes.exitCode === 0) {
+    try {
+      const parsed = JSON.parse(capRes.stdout.trim()) as Partial<ListenerCapabilities>;
+      if (parsed && parsed.persistentSession === true && Array.isArray(parsed.protocolVersions)) {
+        listenerSupported = true;
+        listenerCapabilities = parsed as ListenerCapabilities;
+      }
+    } catch {
+      // Older or non-conforming mdl-racket installation; keep listenerSupported = false
+    }
+  }
+
   return {
     ok: true,
     capabilities: {
@@ -212,6 +233,8 @@ export async function probeRuntime(
       mdlRacketPath,
       langMdlSupported: true,
       loaderSupported: true,
+      listenerSupported,
+      listenerCapabilities,
     },
     message: `Racket v${version} (${vmKind}) with MDL-Racket ready.`,
   };

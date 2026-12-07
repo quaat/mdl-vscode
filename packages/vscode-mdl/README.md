@@ -15,5 +15,6 @@ object-aware commenting, snippets, and manual lookup for historical MDL
 - Alignment-based on-type indentation (preserving multi-line string contents).
 - Code folding for multi-line containers, strings, and comments.
 - Snippets and direct lookup in *The MDL Programming Language* manual.
+- Integrated MDL-Racket execution, testing, and persistent interactive listener (`MDL: Start Listener`, `Evaluate Selection`, `Evaluate Current Form`, `Load File into Listener`, `Interrupt Evaluation`, `Reset Listener`, `Stop Listener`) in trusted workspaces.
 
-Works completely offline without requiring Racket or MDL-Racket.
+Syntax, diagnostics, navigation, and formatting work completely offline without requiring Racket or MDL-Racket; runtime execution, testing, and the interactive listener require a trusted workspace and a local Racket / MDL-Racket installation.

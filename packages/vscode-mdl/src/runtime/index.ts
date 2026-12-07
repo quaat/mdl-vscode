@@ -17,6 +17,7 @@ import {
   validateExecutionDirectory,
 } from "./config";
 import { RuntimeDiagnosticManager } from "./diagnostics";
+import { disposeListenerFeatures, registerListenerFeatures } from "./listenerFrontend";
 import { registerCreateProjectCommand } from "./scaffold";
 import { runInTerminal } from "./terminal";
 import { registerMdlTestController } from "./testing";
@@ -35,6 +36,7 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
 
   registerMdlTestController(context, runner, diags, channel);
   registerCreateProjectCommand(context);
+  registerListenerFeatures(context, diags, channel);
 
   context.subscriptions.push(
     diags,
@@ -54,6 +56,7 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
         }
         channel.appendLine(`  #lang mdl: ${res.capabilities.langMdlSupported}`);
         channel.appendLine(`  mdl/loader (FLOAD): ${res.capabilities.loaderSupported}`);
+        channel.appendLine(`  listener (persistent): ${res.capabilities.listenerSupported ?? false}`);
       } else if (res.stderr) {
         channel.appendLine(res.stderr);
       }
@@ -222,6 +225,7 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
 }
 
 export async function disposeRuntimeFeatures(): Promise<void> {
+  await disposeListenerFeatures();
   await activeRunner?.disposeAll(5000);
   activeRunner = undefined;
   diagManager?.dispose();

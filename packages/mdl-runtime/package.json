@@ -1,6 +1,6 @@
 {
   "name": "@mdl-tools/runtime",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Trusted MDL-Racket runtime discovery, execution, diagnostic translation, and test runner",
   "license": "MIT-0",
   "main": "./out/src/index.js",
@@ -10,6 +10,6 @@
     "test": "mocha out/test/*.test.js"
   },
   "dependencies": {
-    "@mdl-tools/syntax": "0.5.1"
+    "@mdl-tools/syntax": "0.6.0"
   }
 }

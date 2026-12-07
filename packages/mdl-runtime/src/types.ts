@@ -1,3 +1,5 @@
+import type { ListenerCapabilities } from "./protocol";
+
 export interface RuntimeConfig {
   /** Path or command name for Racket executable (default: "racket"). User-scoped only. */
   racketPath?: string;
@@ -25,6 +27,8 @@ export interface RuntimeCapabilities {
   mdlRacketPath?: string;
   langMdlSupported: boolean;
   loaderSupported: boolean;
+  listenerSupported?: boolean;
+  listenerCapabilities?: ListenerCapabilities;
 }
 
 export interface ProbeResult {

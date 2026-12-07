@@ -497,6 +497,56 @@ describe("MDL VS Code Extension Integration Suite", () => {
           t.dispose();
         }
       }
+
+      // 8. M6A Interactive Listener registration & end-to-end evaluation (when listenerSupported)
+      const allCommands = await vscode.commands.getCommands(true);
+      for (const cmd of [
+        "mdl.startListener",
+        "mdl.showListener",
+        "mdl.evaluateSelection",
+        "mdl.evaluateCurrentForm",
+        "mdl.loadFileIntoListener",
+        "mdl.interruptEvaluation",
+        "mdl.resetListener",
+        "mdl.stopListener",
+      ]) {
+        assert.ok(allCommands.includes(cmd), `Expected command '${cmd}' to be registered`);
+      }
+
+      const listenerProbe = await vscode.commands.executeCommand<{
+        capabilities?: { listenerSupported?: boolean };
+      }>("mdl.checkRuntime");
+      if (listenerProbe?.capabilities?.listenerSupported) {
+        const wsFolder = vscode.workspace.workspaceFolders?.[0];
+        if (wsFolder) {
+          const mudFile = path.join(wsFolder.uri.fsPath, "__test_listener.mud");
+          fs.writeFileSync(mudFile, "<SETG LIS-VAL 40>\n<+ ,LIS-VAL 2>\n", "utf8");
+          try {
+            const startRes = await vscode.commands.executeCommand<{ started: boolean }>("mdl.startListener");
+            assert.strictEqual(startRes?.started, true);
+
+            const lDoc = await vscode.workspace.openTextDocument(mudFile);
+            const lEd = await vscode.window.showTextDocument(lDoc);
+            lEd.selection = new vscode.Selection(0, 0, 0, 16);
+            const selRes = await vscode.commands.executeCommand<{ status: string; results: Array<{ value: string }> }>(
+              "mdl.evaluateSelection"
+            );
+            assert.strictEqual(selRes?.status, "ok");
+
+            lEd.selection = new vscode.Selection(1, 2, 1, 2);
+            const formRes = await vscode.commands.executeCommand<{ status: string; results: Array<{ value: string }> }>(
+              "mdl.evaluateCurrentForm"
+            );
+            assert.strictEqual(formRes?.status, "ok");
+            assert.strictEqual(formRes?.results[0]?.value, "42");
+
+            const stopRes = await vscode.commands.executeCommand<{ stopped: boolean }>("mdl.stopListener");
+            assert.strictEqual(stopRes?.stopped, true);
+          } finally {
+            fs.rmSync(mudFile, { force: true });
+          }
+        }
+      }
     } finally {
       await cfg.update("runtime.mdlRacketPath", undefined, vscode.ConfigurationTarget.Global);
     }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 (Unreleased) — M5.2 Stabilization & M6A Interactive MDL Listener
+
+- **Persistent Interactive MDL Listener (`M6A`, `ADR-0016`, `ADR-0017`)**:
+  - Added `@mdl-tools/runtime` framed stdio listener transport (`protocol.ts`), session lifecycle state machine (`MdlListenerSession` with `evalInFlight`-aware interrupt, bounded queue, and 1 MiB output cap), multi-root session isolation (`MdlListenerManager`), and `mdl/capabilities` probing (`probeRuntime`).
+  - Added VS Code interactive listener frontend (`listenerFrontend.ts`, `listenerTerminal.ts`, `formExtractor.ts`) with 8 commands: `MDL: Start Listener`, `MDL: Show Listener`, `MDL: Evaluate Selection`, `MDL: Evaluate Current Form`, `MDL: Load File into Listener`, `MDL: Interrupt Evaluation`, `MDL: Reset Listener`, and `MDL: Stop Listener`.
+  - Enforced Workspace Trust (`Restricted Mode` refusal), local `file:` root confinement, conservative CST form extraction (refusing `READ-TABLE`/`PARSE-TABLE` customization), and `#lang mdl` `UNSUPPORTED_MODE` handling in persistent sessions.
+  - Added [examples/06-interactive-listener](examples/06-interactive-listener/README.md) and [docs/INTERACTIVE-MDL.md](docs/INTERACTIVE-MDL.md).
+- **M5.2 Stabilization**:
+  - Recovered `v0.5.1` release assets, extracted testable `scripts/lib/publish-release.mjs` (11 test scenarios), added `schemaVersion: 1` + strict inventory checks to `scripts/generate-provenance.mjs`, fixed `mdl.runProject` dirty-document save ordering, and added split-CRLF + terminal object-identity tests.
+
 ## 0.5.1 (2026-12-05) — Terminal Output Retention Bug Fix
 
 - **Preserve MDL Execution Terminal Output**: Fixed `runInTerminal` (`packages/vscode-mdl/src/runtime/terminal.ts`, `terminalPty.ts`) so the integrated terminal remains open after subprocess completion or runtime launch failures, preserving stdout, stderr, execution summary, and manual-close guidance without blocking command resolution. Completed terminals ignore further keyboard input and dispose emitters cleanly on manual close; closing an active terminal still cancels its subprocess.
