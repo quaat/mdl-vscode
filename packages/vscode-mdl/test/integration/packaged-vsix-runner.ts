@@ -243,6 +243,10 @@ export async function run(): Promise<void> {
       assert.ok(vsixCmds.includes(cmd), `Expected VSIX command '${cmd}'`);
     }
     const caps = (probe as { capabilities?: { listenerSupported?: boolean } }).capabilities;
+    const requireListener = process.env.MDL_REQUIRE_LISTENER === "1";
+    if (requireListener && !caps?.listenerSupported) {
+      assert.fail("MDL_REQUIRE_LISTENER=1 is set in packaged VSIX test but listenerSupported !== true");
+    }
     if (caps?.listenerSupported) {
       const lisPath = path.join(folder.uri.fsPath, "vsix_listener.mud");
       fs.writeFileSync(lisPath, "<SETG VSIX-L 20>\n<+ ,VSIX-L 22>\n", "utf8");

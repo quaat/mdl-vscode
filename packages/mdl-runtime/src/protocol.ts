@@ -1,6 +1,9 @@
 export const LISTENER_PROTOCOL_VERSION = "1.0";
+export const MAX_HEADER_BYTES = 16 * 1024; // 16 KiB
 export const MAX_REQUEST_BYTES = 1024 * 1024; // 1 MiB
 export const MAX_FRAME_BYTES = 4 * 1024 * 1024; // 4 MiB
+export const MAX_PENDING_INPUT_BYTES = 64 * 1024; // 64 KiB
+export const MAX_PENDING_CONTROL_REQUESTS = 8;
 
 export type ListenerState =
   | "starting"
@@ -11,6 +14,32 @@ export type ListenerState =
   | "stopping"
   | "stopped"
   | "failed";
+
+const VALID_LISTENER_STATES = new Set<string>([
+  "starting",
+  "ready",
+  "evaluating",
+  "waiting-for-input",
+  "interrupting",
+  "stopping",
+  "stopped",
+  "failed",
+]);
+
+export function isValidListenerState(v: unknown): v is ListenerState {
+  return typeof v === "string" && VALID_LISTENER_STATES.has(v);
+}
+
+export interface SourceDescriptor {
+  uri?: string;
+  version?: number;
+  sourceName: string;
+  startLine?: number;
+  startColumn?: number;
+  endLine?: number;
+  endColumn?: number;
+  saved?: boolean;
+}
 
 export interface ListenerCapabilities {
   packageVersion?: string;
@@ -23,11 +52,14 @@ export interface ListenerCapabilities {
   structuredDiagnostics: boolean;
   interruptSupported: boolean;
   programInputSupported: boolean;
+  requestCorrelatedInput?: boolean;
+  limits?: Record<string, number>;
 }
 
 export interface ListenerEvalEntry {
   value: string;
   type: string;
+  truncated?: boolean;
 }
 
 export interface ListenerStructuredError {
@@ -54,6 +86,11 @@ export interface ListenerOutputEvent {
   requestId?: string;
 }
 
+export interface ListenerWaitingForInputEvent {
+  event: "waitingForInput";
+  requestId?: string;
+}
+
 export interface ListenerStateEvent {
   event: "state";
   state: ListenerState;
@@ -71,11 +108,12 @@ export interface ListenerResponseMessage {
 
 export type ListenerIncomingMessage =
   | ListenerOutputEvent
+  | ListenerWaitingForInputEvent
   | ListenerStateEvent
   | ListenerResponseMessage;
 
 export interface FrameParseError {
-  code: "INVALID_FRAME" | "FRAME_TOO_LARGE";
+  code: "INVALID_FRAME" | "FRAME_TOO_LARGE" | "HEADER_TOO_LARGE";
   message: string;
 }
 
@@ -84,6 +122,118 @@ export class RequestTooLargeError extends Error {
     super(`Listener request payload (${bytes} bytes) exceeds ${limit}-byte limit.`);
     this.name = "RequestTooLargeError";
   }
+}
+
+export function validateCapabilities(raw: unknown): ListenerCapabilities | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  if (
+    !Array.isArray(obj.protocolVersions) ||
+    !obj.protocolVersions.every((v) => typeof v === "string") ||
+    typeof obj.persistentSession !== "boolean" ||
+    !Array.isArray(obj.supportedLoadModes) ||
+    !obj.supportedLoadModes.every((v) => typeof v === "string") ||
+    typeof obj.structuredResults !== "boolean" ||
+    typeof obj.structuredDiagnostics !== "boolean" ||
+    typeof obj.interruptSupported !== "boolean" ||
+    typeof obj.programInputSupported !== "boolean"
+  ) {
+    return null;
+  }
+
+  let limits: Record<string, number> | undefined;
+  if (obj.limits !== undefined) {
+    if (!obj.limits || typeof obj.limits !== "object" || Array.isArray(obj.limits)) {
+      return null;
+    }
+    limits = {};
+    for (const [k, v] of Object.entries(obj.limits as Record<string, unknown>)) {
+      if (typeof v !== "number" || !Number.isFinite(v)) return null;
+      limits[k] = v;
+    }
+  }
+
+  return {
+    packageVersion: typeof obj.packageVersion === "string" ? obj.packageVersion : undefined,
+    racketVersion: typeof obj.racketVersion === "string" ? obj.racketVersion : undefined,
+    racketVm: typeof obj.racketVm === "string" ? obj.racketVm : undefined,
+    protocolVersions: obj.protocolVersions,
+    persistentSession: obj.persistentSession,
+    supportedLoadModes: obj.supportedLoadModes,
+    structuredResults: obj.structuredResults,
+    structuredDiagnostics: obj.structuredDiagnostics,
+    interruptSupported: obj.interruptSupported,
+    programInputSupported: obj.programInputSupported,
+    requestCorrelatedInput:
+      typeof obj.requestCorrelatedInput === "boolean" ? obj.requestCorrelatedInput : undefined,
+    limits,
+  };
+}
+
+const VALID_EVAL_STATUSES = new Set(["ok", "error", "interrupted", "unsupported"]);
+
+export function validateEvalResult(raw: unknown): ListenerEvalResult | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.status !== "string" || !VALID_EVAL_STATUSES.has(obj.status)) {
+    return null;
+  }
+  if (!Array.isArray(obj.results)) return null;
+
+  const results: ListenerEvalEntry[] = [];
+  for (const item of obj.results) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+    const entry = item as Record<string, unknown>;
+    if (typeof entry.value !== "string" || typeof entry.type !== "string") return null;
+    if (entry.truncated !== undefined && typeof entry.truncated !== "boolean") return null;
+    results.push({
+      value: entry.value,
+      type: entry.type,
+      ...(entry.truncated !== undefined ? { truncated: entry.truncated } : {}),
+    });
+  }
+
+  let error: ListenerStructuredError | undefined;
+  if (obj.error !== undefined) {
+    if (!obj.error || typeof obj.error !== "object" || Array.isArray(obj.error)) return null;
+    const errObj = obj.error as Record<string, unknown>;
+    if (
+      typeof errObj.stage !== "string" ||
+      typeof errObj.code !== "string" ||
+      typeof errObj.message !== "string"
+    ) {
+      return null;
+    }
+    if (errObj.file !== undefined && typeof errObj.file !== "string") return null;
+    if (errObj.line !== undefined && typeof errObj.line !== "number") return null;
+    if (errObj.column !== undefined && typeof errObj.column !== "number") return null;
+    error = {
+      stage: errObj.stage,
+      code: errObj.code,
+      message: errObj.message,
+      ...(errObj.file !== undefined ? { file: errObj.file } : {}),
+      ...(errObj.line !== undefined ? { line: errObj.line } : {}),
+      ...(errObj.column !== undefined ? { column: errObj.column } : {}),
+    };
+  }
+
+  if (obj.quit !== undefined && typeof obj.quit !== "boolean") return null;
+  if (
+    obj.completedExpressions !== undefined &&
+    typeof obj.completedExpressions !== "number"
+  ) {
+    return null;
+  }
+
+  return {
+    status: obj.status as ListenerEvalResult["status"],
+    results,
+    ...(error ? { error } : {}),
+    ...(obj.quit !== undefined ? { quit: obj.quit } : {}),
+    ...(obj.completedExpressions !== undefined
+      ? { completedExpressions: obj.completedExpressions }
+      : {}),
+  };
 }
 
 export function encodeFrame(
@@ -134,7 +284,8 @@ export class FrameParser {
   constructor(
     private readonly onFrame: (frame: Record<string, unknown>) => void,
     private readonly onError: (error: FrameParseError) => void,
-    private readonly maxFrameBytes: number = MAX_FRAME_BYTES
+    private readonly maxFrameBytes: number = MAX_FRAME_BYTES,
+    private readonly maxHeaderBytes: number = MAX_HEADER_BYTES
   ) {}
 
   feed(chunk: Buffer): void {
@@ -144,13 +295,22 @@ export class FrameParser {
     while (this.buffer.length > 0) {
       const delim = findHeaderDelimiter(this.buffer);
       if (!delim) {
-        if (this.buffer.length > 16 * 1024) {
+        if (this.buffer.length > this.maxHeaderBytes) {
           this.buffer = Buffer.alloc(0);
           this.onError({
-            code: "INVALID_FRAME",
-            message: "Listener frame header exceeded 16 KiB without delimiter.",
+            code: "HEADER_TOO_LARGE",
+            message: `Listener frame header exceeded ${this.maxHeaderBytes}-byte limit without delimiter.`,
           });
         }
+        return;
+      }
+
+      if (delim.index > this.maxHeaderBytes) {
+        this.buffer = Buffer.alloc(0);
+        this.onError({
+          code: "HEADER_TOO_LARGE",
+          message: `Listener frame header (${delim.index} bytes) exceeds ${this.maxHeaderBytes}-byte limit.`,
+        });
         return;
       }
 

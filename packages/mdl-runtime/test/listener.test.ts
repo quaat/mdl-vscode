@@ -75,10 +75,14 @@ describe("@mdl-tools/runtime live listener session & manager", function () {
   this.timeout(30_000);
 
   const mdlRacketDir = process.env.MDL_RACKET_DIR?.trim();
+  const requireListener = process.env.MDL_REQUIRE_LISTENER === "1";
 
   it("reports MdlListenerCompatibilityError when mdl/listener-protocol is missing", async function () {
     const probe = await probeRuntime();
     if (!probe.ok && probe.errorCode === "RACKET_NOT_FOUND") {
+      if (requireListener) {
+        assert.fail("MDL_REQUIRE_LISTENER=1 is set but Racket was not found");
+      }
       this.skip();
       return;
     }
@@ -99,6 +103,9 @@ describe("@mdl-tools/runtime live listener session & manager", function () {
 
   it("probeRuntime detects listenerSupported and capabilities when MDL_RACKET_DIR is set", async function () {
     if (!mdlRacketDir) {
+      if (requireListener) {
+        assert.fail("MDL_REQUIRE_LISTENER=1 is set but MDL_RACKET_DIR is missing");
+      }
       this.skip();
       return;
     }
@@ -107,10 +114,14 @@ describe("@mdl-tools/runtime live listener session & manager", function () {
     assert.strictEqual(probe.capabilities?.listenerSupported, true);
     assert.ok(probe.capabilities?.listenerCapabilities?.protocolVersions.includes("1.0"));
     assert.strictEqual(probe.capabilities?.listenerCapabilities?.persistentSession, true);
+    assert.strictEqual(probe.capabilities?.listenerCapabilities?.requestCorrelatedInput, true);
   });
 
   it("maintains persistent state, streams output, recovers from errors, interrupts loops, and loads files", async function () {
     if (!mdlRacketDir) {
+      if (requireListener) {
+        assert.fail("MDL_REQUIRE_LISTENER=1 is set but MDL_RACKET_DIR is missing");
+      }
       this.skip();
       return;
     }
@@ -177,6 +188,40 @@ describe("@mdl-tools/runtime live listener session & manager", function () {
       assert.strictEqual(loadUnsupported.status, "unsupported");
       assert.strictEqual(loadUnsupported.error?.code, "UNSUPPORTED_MODE");
 
+      // Incremental % read-time eval & sourceDescriptor coordinate mapping
+      const incRes = await session.evaluate("<SETG K 10> %<+ ,K 5>");
+      assert.strictEqual(incRes.status, "ok");
+      assert.deepStrictEqual(
+        incRes.results.map((r) => r.value),
+        ["10", "15"]
+      );
+
+      const descErr = await session.evaluate("<+ 1", {
+        sourceName: "sel.mud",
+        startLine: 10,
+        startColumn: 5,
+      });
+      assert.strictEqual(descErr.status, "error");
+      assert.strictEqual(descErr.error?.line, 10);
+
+      // Request-correlated input with READSTRING and non-leaking EOF
+      let sawWaiting = false;
+      const offWait = session.onWaitingForInput((ev) => {
+        sawWaiting = true;
+        void session.sendInput("hi", true, ev.requestId);
+      });
+      const read1 = await session.evaluate("<READSTRING <ISTRING 2> ,INCHAN>");
+      offWait();
+      assert.strictEqual(sawWaiting, true);
+      assert.strictEqual(read1.status, "ok");
+
+      const offWait2 = session.onWaitingForInput((ev) => {
+        void session.sendInput("ok", false, ev.requestId);
+      });
+      const read2 = await session.evaluate("<READSTRING <ISTRING 2> ,INCHAN>");
+      offWait2();
+      assert.strictEqual(read2.status, "ok");
+
       await session.shutdown();
       assert.strictEqual(session.getState(), "stopped");
     });
@@ -184,6 +229,9 @@ describe("@mdl-tools/runtime live listener session & manager", function () {
 
   it("MdlListenerManager isolates sessions across workspace roots and supports reset/stop/disposeAll", async function () {
     if (!mdlRacketDir) {
+      if (requireListener) {
+        assert.fail("MDL_REQUIRE_LISTENER=1 is set but MDL_RACKET_DIR is missing");
+      }
       this.skip();
       return;
     }

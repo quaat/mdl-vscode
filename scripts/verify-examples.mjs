@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  MdlListenerSession,
   MdlRuntimeRunner,
   discoverTestsStatic,
   probeRuntime,
@@ -11,8 +12,10 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
-const mdlRacketDir = path.join(ROOT, ".cache", "corpora", "mdl_racket");
+const mdlRacketDir =
+  process.env.MDL_RACKET_DIR?.trim() || path.join(ROOT, ".cache", "corpora", "mdl_racket");
 const strict = process.env.MDL_CI_STRICT === "1";
+const requireListener = process.env.MDL_REQUIRE_LISTENER === "1";
 
 async function main() {
   if (!fs.existsSync(mdlRacketDir)) {
@@ -177,8 +180,33 @@ async function main() {
     throw new Error(`[verify-examples] Missing mdl_websrv fixture: ${websrvHello}`);
   }
 
+  // 7. Interactive listener example (mandatory when MDL_REQUIRE_LISTENER=1)
+  if (requireListener && !probe.capabilities?.listenerSupported) {
+    throw new Error("[verify-examples] MDL_REQUIRE_LISTENER=1 is set but listenerSupported !== true");
+  }
+  let listenerChecked = false;
+  if (probe.capabilities?.listenerSupported) {
+    const ex6Root = path.join(ROOT, "examples/06-interactive-listener");
+    const session = new MdlListenerSession({ rootDir: ex6Root, config: runtime });
+    try {
+      await session.start();
+      const loadRes = await session.load("defs.mud");
+      assert.strictEqual(loadRes.status, "ok");
+      const rSq = await session.evaluate("<SQUARE 7>");
+      assert.strictEqual(rSq.status, "ok");
+      assert.strictEqual(rSq.results[0]?.value, "49");
+      const rSum = await session.evaluate("<SUM-TO 10>");
+      assert.strictEqual(rSum.status, "ok");
+      assert.strictEqual(rSum.results[0]?.value, "55");
+      listenerChecked = true;
+      console.log("[verify-examples] examples/06-interactive-listener PASS");
+    } finally {
+      await session.shutdown().catch(() => session.dispose());
+    }
+  }
+
   console.log(
-    `[verify-examples] PASS: all 5 examples verified${websrvChecked ? " + mdl_websrv check" : ""}`
+    `[verify-examples] PASS: all examples verified${websrvChecked ? " + mdl_websrv check" : ""}${listenerChecked ? " + interactive listener" : ""}`
   );
 }
 

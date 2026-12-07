@@ -110,7 +110,8 @@ try {
     }),
     "utf8"
   );
-  const mdlRacketDir = path.join(ROOT, ".cache", "corpora", "mdl_racket");
+  const mdlRacketDir =
+    process.env.MDL_RACKET_DIR?.trim() || path.join(ROOT, ".cache", "corpora", "mdl_racket");
   const hasMdlRacketDir = fs.existsSync(mdlRacketDir);
 
   // Install actual candidate VSIX into isolated extensions directory

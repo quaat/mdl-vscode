@@ -2,7 +2,7 @@
 
 - **Branch (`mdl-vscode`)**: `m6a-interactive-listener` (based on `m5.2-stabilization` `9904aa2`)
 - **Upstream Issue (`quaat/mdl-racket`)**: <https://github.com/quaat/mdl-racket/issues/238>
-- **Upstream PR (`quaat/mdl-racket`)**: <https://github.com/quaat/mdl-racket/pull/239> (`feat/m6a-listener` @ `d53abe72e5b7e362d7171a5cf60ec4bc8ff7a7a5`)
+- **Upstream PR (`quaat/mdl-racket`)**: <https://github.com/quaat/mdl-racket/pull/239> (`feat/m6a-listener` @ `9f9780326ec2d1f46f76c1d7d7a38dd75e8236aa`)
 - **Target Version**: `0.6.0`
 
 ## Stages

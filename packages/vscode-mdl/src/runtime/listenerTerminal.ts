@@ -1,6 +1,10 @@
 import { ListenerState } from "@mdl-tools/runtime";
 import { isIncompleteMdlInput } from "./formExtractor";
 
+export const MAX_TERMINAL_INPUT_BYTES = 64 * 1024;
+export const MAX_PRE_OPEN_BUFFER_BYTES = 256 * 1024;
+export const MAX_TRANSCRIPT_BYTES = 2 * 1024 * 1024;
+
 export interface ListenerTerminalCallbacks {
   onWrite: (data: string) => void;
   onClose: (code?: number) => void;
@@ -11,11 +15,10 @@ export interface ListenerTerminalCallbacks {
 }
 
 function normalizeCrLf(text: string, pendingCr: boolean): { out: string; pendingCr: boolean } {
-  let s = text;
   let out = "";
   let cr = pendingCr;
-  for (let i = 0; i < s.length; i++) {
-    const ch = s[i];
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
     if (cr) {
       cr = false;
       if (ch === "\n") {
@@ -37,16 +40,37 @@ function normalizeCrLf(text: string, pendingCr: boolean): { out: string; pending
 
 export class ListenerTerminalController {
   private inputBuffer = "";
+  private inputLimitWarned = false;
   private pendingCr = false;
   private opened = false;
   private preOpenBuffer = "";
+  private preOpenTruncated = false;
+  private transcript = "";
   private closed = false;
 
   constructor(private readonly callbacks: ListenerTerminalCallbacks) {}
 
+  private appendTranscript(data: string): void {
+    this.transcript += data;
+    if (this.transcript.length > MAX_TRANSCRIPT_BYTES) {
+      this.transcript = this.transcript.slice(this.transcript.length - MAX_TRANSCRIPT_BYTES);
+    }
+  }
+
+  getTranscriptPreview(): string {
+    return this.transcript;
+  }
+
   private emit(data: string): void {
     if (this.closed || data.length === 0) return;
+    this.appendTranscript(data);
     if (!this.opened) {
+      if (this.preOpenTruncated) return;
+      if (Buffer.byteLength(this.preOpenBuffer + data, "utf8") > MAX_PRE_OPEN_BUFFER_BYTES) {
+        this.preOpenTruncated = true;
+        this.preOpenBuffer += "\r\n[pre-open terminal buffer truncated]\r\n";
+        return;
+      }
       this.preOpenBuffer += data;
       return;
     }
@@ -104,8 +128,9 @@ export class ListenerTerminalController {
 
       // Ctrl+C
       if (ch === "\x03") {
-        this.callbacks.onWrite("^C\r\n");
+        this.emit("^C\r\n");
         this.inputBuffer = "";
+        this.inputLimitWarned = false;
         if (state === "evaluating" || state === "waiting-for-input" || state === "interrupting") {
           void this.callbacks.onInterrupt();
         } else {
@@ -119,6 +144,7 @@ export class ListenerTerminalController {
         if (state === "evaluating" || state === "waiting-for-input") {
           void this.callbacks.onSendInput(this.inputBuffer, true);
           this.inputBuffer = "";
+          this.inputLimitWarned = false;
         }
         continue;
       }
@@ -130,7 +156,8 @@ export class ListenerTerminalController {
           lastNl === -1 ? this.inputBuffer.length : this.inputBuffer.length - lastNl - 1;
         if (currentLineLen > 0) {
           this.inputBuffer = this.inputBuffer.slice(0, -1);
-          this.callbacks.onWrite("\b \b");
+          this.inputLimitWarned = false;
+          this.emit("\b \b");
         }
         continue;
       }
@@ -140,11 +167,12 @@ export class ListenerTerminalController {
         if (ch === "\r" && data[i + 1] === "\n") {
           i++;
         }
-        this.callbacks.onWrite("\r\n");
+        this.emit("\r\n");
 
         if (state === "evaluating" || state === "waiting-for-input") {
           const line = `${this.inputBuffer}\n`;
           this.inputBuffer = "";
+          this.inputLimitWarned = false;
           void this.callbacks.onSendInput(line, false);
           continue;
         }
@@ -152,6 +180,7 @@ export class ListenerTerminalController {
         const candidate = this.inputBuffer;
         if (candidate.trim().length === 0) {
           this.inputBuffer = "";
+          this.inputLimitWarned = false;
           this.writePrompt();
           continue;
         }
@@ -163,14 +192,22 @@ export class ListenerTerminalController {
         }
 
         this.inputBuffer = "";
+        this.inputLimitWarned = false;
         void this.callbacks.onEvaluate(candidate);
         continue;
       }
 
       // Printable / tab characters
       if (ch >= " " || ch === "\t") {
+        if (Buffer.byteLength(this.inputBuffer + ch, "utf8") > MAX_TERMINAL_INPUT_BYTES) {
+          if (!this.inputLimitWarned) {
+            this.inputLimitWarned = true;
+            this.emit(`\r\n[terminal input limit (${MAX_TERMINAL_INPUT_BYTES} bytes) reached]\r\n`);
+          }
+          continue;
+        }
         this.inputBuffer += ch;
-        this.callbacks.onWrite(ch);
+        this.emit(ch);
       }
     }
   }

@@ -516,6 +516,10 @@ describe("MDL VS Code Extension Integration Suite", () => {
       const listenerProbe = await vscode.commands.executeCommand<{
         capabilities?: { listenerSupported?: boolean };
       }>("mdl.checkRuntime");
+      const requireListener = process.env.MDL_REQUIRE_LISTENER === "1";
+      if (requireListener && !listenerProbe?.capabilities?.listenerSupported) {
+        assert.fail("MDL_REQUIRE_LISTENER=1 is set but probeRuntime reported listenerSupported !== true");
+      }
       if (listenerProbe?.capabilities?.listenerSupported) {
         const wsFolder = vscode.workspace.workspaceFolders?.[0];
         if (wsFolder) {
@@ -540,8 +544,31 @@ describe("MDL VS Code Extension Integration Suite", () => {
             assert.strictEqual(formRes?.status, "ok");
             assert.strictEqual(formRes?.results[0]?.value, "42");
 
+            // Reset clears prior globals and rebinds terminal callbacks to the new session
+            const resetRes = await vscode.commands.executeCommand<{ reset: boolean }>("mdl.resetListener");
+            assert.strictEqual(resetRes?.reset, true);
+            const afterResetTerm = await vscode.commands.executeCommand<{ sent: boolean; transcript: string }>(
+              "mdl._testSendListenerInput",
+              "<+ 20 22>\r"
+            );
+            assert.strictEqual(afterResetTerm?.sent, true);
+            assert.ok(
+              afterResetTerm?.transcript.includes("42"),
+              `Expected rebound terminal evaluation after reset, got: ${afterResetTerm?.transcript}`
+            );
+
+            // Stop and restart rebinds terminal cleanly
             const stopRes = await vscode.commands.executeCommand<{ stopped: boolean }>("mdl.stopListener");
             assert.strictEqual(stopRes?.stopped, true);
+            const restartRes = await vscode.commands.executeCommand<{ started: boolean }>("mdl.startListener");
+            assert.strictEqual(restartRes?.started, true);
+            const afterRestartTerm = await vscode.commands.executeCommand<{ sent: boolean; transcript: string }>(
+              "mdl._testSendListenerInput",
+              "<* 6 7>\r"
+            );
+            assert.strictEqual(afterRestartTerm?.sent, true);
+            assert.ok(afterRestartTerm?.transcript.includes("42"));
+            await vscode.commands.executeCommand("mdl.stopListener");
           } finally {
             fs.rmSync(mudFile, { force: true });
           }
