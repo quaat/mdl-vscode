@@ -326,4 +326,37 @@ describe("Terminal Output Retention & Lifecycle (0.5.1)", () => {
       assert.strictEqual(writeEm.disposed, true);
     }
   });
+
+  it("handles split CRLF chunks without double newlines", async () => {
+    const h = createHarness((emit) => {
+      emit.stdout("line1\r");
+      emit.stdout("\nline2\r\n");
+      emit.exit(0);
+    });
+    const writeEm = makeMockEmitter<string>();
+    const closeEm = makeMockEmitter<number | void>();
+    const handle = createExecutionPty(
+      h.runner,
+      "/ws/split.mdl",
+      "/ws",
+      "lang-mdl",
+      [],
+      undefined,
+      makeStubDiagSink(),
+      {
+        isTrusted: () => true,
+        readRuntimeConfig: () => ({}),
+        createFileUri: (p) => ({ fsPath: p } as vscode.Uri),
+        createWriteEmitter: () => writeEm,
+        createCloseEmitter: () => closeEm,
+      }
+    );
+    handle.pty.open(undefined);
+    const out = await handle.outcome;
+    assert.strictEqual(out.status, "success");
+    const joined = writeEm.items.join("");
+    assert.ok(joined.includes("line1\r\nline2\r\n"), `Unexpected CRLF output: ${JSON.stringify(joined)}`);
+    assert.ok(!joined.includes("line1\r\r\n"), "Split CRLF must not produce \\r\\r\\n");
+    handle.pty.close();
+  });
 });

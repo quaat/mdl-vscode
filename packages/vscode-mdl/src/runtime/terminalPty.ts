@@ -70,10 +70,33 @@ export function createExecutionPty(
   let lineBuf = "";
   let settled = false;
   let disposed = false;
+  let pendingCr = false;
 
   const setState = (next: TerminalLifecycleState): void => {
     state = next;
     hooks.onStateChange?.(next);
+  };
+
+  const emitChunk = (chunk: string): void => {
+    let text = chunk;
+    if (pendingCr) {
+      pendingCr = false;
+      text = "\r" + text;
+    }
+    if (text.endsWith("\r")) {
+      pendingCr = true;
+      text = text.slice(0, -1);
+    }
+    if (text.length > 0) {
+      emitWrite(toTerminalLines(text));
+    }
+  };
+
+  const flushPendingCr = (): void => {
+    if (pendingCr) {
+      pendingCr = false;
+      emitWrite("\r");
+    }
   };
 
   const emitWrite = (text: string): void => {
@@ -134,8 +157,8 @@ export function createExecutionPty(
           args,
           env,
           runtime: runtimeCfg,
-          onStdout: (chunk: string) => emitWrite(toTerminalLines(chunk)),
-          onStderr: (chunk: string) => emitWrite(toTerminalLines(chunk)),
+          onStdout: emitChunk,
+          onStderr: emitChunk,
         });
         setState("running");
       } catch (err) {
@@ -158,6 +181,7 @@ export function createExecutionPty(
       }
 
       void session.done.then((outcome: ExecutionOutcome) => {
+        flushPendingCr();
         session = undefined;
         lineBuf = "";
         diagManager.publishIfCurrent(

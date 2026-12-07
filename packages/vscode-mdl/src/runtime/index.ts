@@ -152,17 +152,24 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
         );
         return undefined;
       }
-      const entryCheck = readFirstLineWithinRoot(
+      const preCheck = readFirstLineWithinRoot(
         proj.canonicalRoot,
         path.resolve(proj.canonicalRoot, relEntry)
       );
+      if (!preCheck.ok) {
+        void vscode.window.showErrorMessage(`Invalid project entry point '${relEntry}': ${preCheck.error}`);
+        return undefined;
+      }
+      const absEntry = preCheck.canonicalPath;
+      const openDoc = vscode.workspace.textDocuments.find((d) => d.fileName === absEntry);
+      if (openDoc && !(await ensureSavedIfDirty(openDoc))) return undefined;
+
+      // Re-read after any dirty-document save so execution mode reflects the saved source
+      const entryCheck = openDoc ? readFirstLineWithinRoot(proj.canonicalRoot, absEntry) : preCheck;
       if (!entryCheck.ok) {
         void vscode.window.showErrorMessage(`Invalid project entry point '${relEntry}': ${entryCheck.error}`);
         return undefined;
       }
-      const absEntry = entryCheck.canonicalPath;
-      const openDoc = vscode.workspace.textDocuments.find((d) => d.fileName === absEntry);
-      if (openDoc && !(await ensureSavedIfDirty(openDoc))) return undefined;
 
       let cwd = proj.canonicalRoot;
       if (proj.execution?.workingDirectory) {

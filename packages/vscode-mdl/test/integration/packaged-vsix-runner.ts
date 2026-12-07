@@ -172,16 +172,20 @@ export async function run(): Promise<void> {
     );
     assert.ok(probe && probe.ok, `Packaged VSIX mdl.checkRuntime failed: ${probe?.message}`);
 
-    // #lang mdl execution
+    // #lang mdl execution + terminal object-identity retention
     const langPath = path.join(folder.uri.fsPath, "vsix_hello.mdl");
     fs.writeFileSync(langPath, '#lang mdl\n<PRINC "VSIX-HELLO">\n<CRLF>\n', "utf8");
     const langDoc = await vscode.workspace.openTextDocument(langPath);
     await vscode.window.showTextDocument(langDoc);
+    const beforeTermSet = new Set(vscode.window.terminals);
     const langRes = await vscode.commands.executeCommand<{ status: string; stdout: string }>(
       "mdl.runCurrentFile"
     );
     assert.ok(langRes && langRes.status === "success", `Expected #lang mdl success, got ${langRes?.status}`);
     assert.strictEqual(langRes.stdout.trim(), "VSIX-HELLO");
+    const langTerms = vscode.window.terminals.filter((t) => !beforeTermSet.has(t));
+    assert.strictEqual(langTerms.length, 1, "Expected 1 retained VSIX execution terminal");
+    langTerms[0].dispose();
 
     // Historical .mud FLOAD execution
     fs.writeFileSync(path.join(folder.uri.fsPath, "vsix_lib.mud"), "<DEFINE VSIX-FN (N) <* .N 2>>\n", "utf8");
