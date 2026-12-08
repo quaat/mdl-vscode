@@ -214,8 +214,81 @@ jobs:
       - name: Verify 5 examples and mdl_websrv check
         run: node scripts/verify-examples.mjs
 
+  real-listener:
+    needs: validate-tag
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            racket-version: "8.14"
+            racket-variant: CS
+            racket-arch: x64
+          - os: ubuntu-24.04
+            racket-version: "8.10"
+            racket-variant: BC
+            racket-arch: x64
+          - os: windows-2022
+            racket-version: "8.14"
+            racket-variant: CS
+            racket-arch: x64
+          - os: macos-15
+            racket-version: "8.14"
+            racket-variant: CS
+            racket-arch: aarch64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      MDL_CI_STRICT: "1"
+      MDL_REQUIRE_RACKET: "1"
+      MDL_REQUIRE_LISTENER: "1"
+
+    steps:
+      - name: Checkout tagged revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Racket (${{ matrix.racket-version }} ${{ matrix.racket-variant }})
+        uses: Bogdanp/setup-racket@2466913449df77df2bad149d1f2fc4e1ea4795dd # v1.15
+        with:
+          architecture: ${{ matrix.racket-arch }}
+          distribution: full
+          variant: ${{ matrix.racket-variant }}
+          version: ${{ matrix.racket-version }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch pinned corpora
+        run: npm run fetch-corpora
+
+      - name: Checkout listener-enabled mdl-racket candidate (PR #239)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: quaat/mdl-racket
+          ref: 9f9780326ec2d1f46f76c1d7d7a38dd75e8236aa
+          path: .cache/corpora/mdl_racket_listener
+
+      - name: Build
+        run: npm run build
+
+      - name: Run @mdl-tools/runtime tests with mandatory real listener
+        env:
+          MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_listener
+        run: npm test --workspace=packages/mdl-runtime
+
+      - name: Verify examples including interactive listener
+        env:
+          MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_listener
+        run: node scripts/verify-examples.mjs
+
   package-and-verify:
-    needs: [test-matrix, differential, real-runtime]
+    needs: [test-matrix, differential, real-runtime, real-listener]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -290,92 +363,21 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout release scripts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
       - name: Download verified release artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: mdl-release-${{ github.ref_name }}
           path: dist
 
-      - name: Verify checksums, tag immutability, and create GitHub Release
+      - name: Verify checksums, tag immutability, and publish/reconcile GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          VER="${GITHUB_REF_NAME#v}"
-          (cd dist && sha256sum -c SHA256SUMS)
-          PROV_SHA=$(node -e 'console.log(JSON.parse(require("node:fs").readFileSync("dist/PROVENANCE.json","utf8")).commit)')
-          TAG_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" --jq '.object.sha')
-          TAG_TYPE=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" --jq '.object.type')
-          if [ "${TAG_TYPE}" = "tag" ]; then
-            TAG_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${TAG_SHA}" --jq '.object.sha')
-          fi
-          if [ "${TAG_SHA}" != "${PROV_SHA}" ]; then
-            echo "Tag ${GITHUB_REF_NAME} points to ${TAG_SHA}, expected ${PROV_SHA}" >&2
-            exit 1
-          fi
-          assets=(
-            "dist/mdl-language-${VER}.vsix"
-            "dist/mdl-tools-lint-${VER}.tgz"
-            "dist/mdl-tools-language-server-${VER}.tgz"
-            "dist/mdl-tools-formatter-${VER}.tgz"
-            "dist/SHA256SUMS"
-            "dist/PROVENANCE.json"
-          )
-
-          if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            release=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${GITHUB_REF_NAME}")
-            if jq -e '.draft' <<< "${release}" >/dev/null; then
-              echo "Release ${GITHUB_REF_NAME} is a draft; inspect it before re-running." >&2
-              exit 1
-            fi
-
-            missing_assets=()
-            for asset in "${assets[@]}"; do
-              name="${asset##*/}"
-              checksum=$(sha256sum "${asset}")
-              expected_digest="sha256:${checksum%% *}"
-              remote_digest=$(jq -r --arg name "${name}" \
-                '.assets[] | select(.name == $name) | (.digest // "unavailable")' <<< "${release}")
-              if [ -z "${remote_digest}" ]; then
-                missing_assets+=("${asset}")
-              elif [ "${remote_digest}" != "${expected_digest}" ]; then
-                echo "Existing release asset ${name} does not match the verified artifact." >&2
-                exit 1
-              fi
-            done
-
-            if [ "${#missing_assets[@]}" -eq 0 ]; then
-              echo "Release ${GITHUB_REF_NAME} already has all verified assets."
-              exit 0
-            fi
-            if jq -e '.immutable' <<< "${release}" >/dev/null; then
-              echo "Release ${GITHUB_REF_NAME} is immutable and is missing verified assets." >&2
-              exit 1
-            fi
-
-            gh release upload "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" "${missing_assets[@]}"
-            exit 0
-          fi
-          cleanup_draft() {
-            echo "Cleaning up partial draft release ${GITHUB_REF_NAME}..." >&2
-            gh release delete "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --yes >/dev/null 2>&1 || true
-          }
-          trap cleanup_draft ERR
-          gh release create "${GITHUB_REF_NAME}" \
-            --draft \
-            --verify-tag \
-            --repo "${GITHUB_REPOSITORY}" \
-            --title "MDL Language Support ${GITHUB_REF_NAME}" \
-            --generate-notes \
-            "${assets[@]}"
-          POST_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" --jq '.object.sha')
-          POST_TYPE=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" --jq '.object.type')
-          if [ "${POST_TYPE}" = "tag" ]; then
-            POST_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${POST_SHA}" --jq '.object.sha')
-          fi
-          if [ "${POST_SHA}" != "${PROV_SHA}" ]; then
-            echo "Tag ${GITHUB_REF_NAME} moved during release creation (${POST_SHA} != ${PROV_SHA}); deleting draft release." >&2
-            cleanup_draft
-            exit 1
-          fi
-          trap - ERR
-          gh release edit "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --draft=false
+        run: node scripts/publish-release.mjs

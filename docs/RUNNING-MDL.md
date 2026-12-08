@@ -18,7 +18,7 @@ MDL Language Support integrates with an external, user-installed [MDL-Racket](ht
   - If line 1 begins with `#lang mdl`, executes `racket [-S <mdlRacketPath>] <file> [...args]`. Note that `#lang mdl` modules do not automatically print top-level expression values; use explicit MDL output operations (`PRIN1`, `PRINC`, `PRINT`, `CRLF`) to display results.
   - Otherwise, executes via `mdl/loader` (`make-mdl-session` + `mdl-session-load!`) for historical `.mud`/`.mdl` `FLOAD` chains without rewriting or prepending `#lang mdl`.
   - Execution terminals remain open after a program finishes (including runtime errors and launch failures) so you can inspect output and status, and can be closed manually when finished.
-- **`MDL: Run Project`** (`mdl.runProject`): runs `execution.entryPoint` (or `entryPoints[0]`) from `mdl.project.json`.
+- **`MDL: Run Project`** (`mdl.runProject`): runs `execution.entryPoint` (or `entryPoints[0]`) from `mdl.project.json`, prompting to save unsaved edits before detecting `#lang mdl` vs `FLOAD` mode.
 - **`MDL: Stop Execution`** (`mdl.stopExecution`): terminates active MDL execution sessions and process groups.
 - **`MDL: Create Project`** (`mdl.createProject`): scaffolds a new `mdl.project.json`, `#lang mdl` entry point, test file, and `README.md` without overwriting existing files.
 

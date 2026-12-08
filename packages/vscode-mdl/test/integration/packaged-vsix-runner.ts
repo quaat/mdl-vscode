@@ -172,16 +172,20 @@ export async function run(): Promise<void> {
     );
     assert.ok(probe && probe.ok, `Packaged VSIX mdl.checkRuntime failed: ${probe?.message}`);
 
-    // #lang mdl execution
+    // #lang mdl execution + terminal object-identity retention
     const langPath = path.join(folder.uri.fsPath, "vsix_hello.mdl");
     fs.writeFileSync(langPath, '#lang mdl\n<PRINC "VSIX-HELLO">\n<CRLF>\n', "utf8");
     const langDoc = await vscode.workspace.openTextDocument(langPath);
     await vscode.window.showTextDocument(langDoc);
+    const beforeTermSet = new Set(vscode.window.terminals);
     const langRes = await vscode.commands.executeCommand<{ status: string; stdout: string }>(
       "mdl.runCurrentFile"
     );
     assert.ok(langRes && langRes.status === "success", `Expected #lang mdl success, got ${langRes?.status}`);
     assert.strictEqual(langRes.stdout.trim(), "VSIX-HELLO");
+    const langTerms = vscode.window.terminals.filter((t) => !beforeTermSet.has(t));
+    assert.strictEqual(langTerms.length, 1, "Expected 1 retained VSIX execution terminal");
+    langTerms[0].dispose();
 
     // Historical .mud FLOAD execution
     fs.writeFileSync(path.join(folder.uri.fsPath, "vsix_lib.mud"), "<DEFINE VSIX-FN (N) <* .N 2>>\n", "utf8");
@@ -223,6 +227,45 @@ export async function run(): Promise<void> {
     );
     assert.ok(projRes && projRes.status === "success", `Expected VSIX mdl.runProject success, got ${projRes?.status}`);
     assert.strictEqual(projRes.stdout.trim(), "VSIX-PROJECT");
+
+    // Interactive listener in packaged VSIX (when listenerSupported)
+    const vsixCmds = await vscode.commands.getCommands(true);
+    for (const cmd of [
+      "mdl.startListener",
+      "mdl.showListener",
+      "mdl.evaluateSelection",
+      "mdl.evaluateCurrentForm",
+      "mdl.loadFileIntoListener",
+      "mdl.interruptEvaluation",
+      "mdl.resetListener",
+      "mdl.stopListener",
+    ]) {
+      assert.ok(vsixCmds.includes(cmd), `Expected VSIX command '${cmd}'`);
+    }
+    const caps = (probe as { capabilities?: { listenerSupported?: boolean } }).capabilities;
+    const requireListener = process.env.MDL_REQUIRE_LISTENER === "1";
+    if (requireListener && !caps?.listenerSupported) {
+      assert.fail("MDL_REQUIRE_LISTENER=1 is set in packaged VSIX test but listenerSupported !== true");
+    }
+    if (caps?.listenerSupported) {
+      const lisPath = path.join(folder.uri.fsPath, "vsix_listener.mud");
+      fs.writeFileSync(lisPath, "<SETG VSIX-L 20>\n<+ ,VSIX-L 22>\n", "utf8");
+      const lisStart = await vscode.commands.executeCommand<{ started: boolean }>("mdl.startListener");
+      assert.strictEqual(lisStart?.started, true);
+      const lisDoc = await vscode.workspace.openTextDocument(lisPath);
+      const lisEd = await vscode.window.showTextDocument(lisDoc);
+      lisEd.selection = new vscode.Selection(0, 0, 0, 16);
+      const rSel = await vscode.commands.executeCommand<{ status: string }>("mdl.evaluateSelection");
+      assert.strictEqual(rSel?.status, "ok");
+      lisEd.selection = new vscode.Selection(1, 2, 1, 2);
+      const rForm = await vscode.commands.executeCommand<{ status: string; results: Array<{ value: string }> }>(
+        "mdl.evaluateCurrentForm"
+      );
+      assert.strictEqual(rForm?.status, "ok");
+      assert.strictEqual(rForm?.results[0]?.value, "42");
+      const rStop = await vscode.commands.executeCommand<{ stopped: boolean }>("mdl.stopListener");
+      assert.strictEqual(rStop?.stopped, true);
+    }
   }
 
   console.log(

@@ -1,41 +1,70 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
-const lockPath = path.join(ROOT, "sources.lock.json");
-const rootPkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-const ver = rootPkg.version;
-const outPath = process.argv[2]
-  ? path.resolve(ROOT, process.argv[2])
-  : path.join(ROOT, "dist", "PROVENANCE.json");
+const DEFAULT_ROOT = path.resolve(import.meta.dirname, "..");
 
-const expectedArtifacts = [
-  `mdl-language-${ver}.vsix`,
-  `mdl-tools-lint-${ver}.tgz`,
-  `mdl-tools-language-server-${ver}.tgz`,
-  `mdl-tools-formatter-${ver}.tgz`,
-];
-const artifacts = {};
-for (const name of expectedArtifacts) {
-  const full = path.join(ROOT, "dist", name);
-  if (fs.existsSync(full)) {
-    const hash = crypto.createHash("sha256").update(fs.readFileSync(full)).digest("hex");
-    artifacts[name] = { sha256: hash, bytes: fs.statSync(full).size };
+export function generateProvenance({
+  rootDir = DEFAULT_ROOT,
+  distDir = path.join(rootDir, "dist"),
+  outPath = path.join(distDir, "PROVENANCE.json"),
+  env = process.env,
+} = {}) {
+  const lockPath = path.join(rootDir, "sources.lock.json");
+  const rootPkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
+  const ver = rootPkg.version;
+
+  const expectedArtifacts = [
+    `mdl-language-${ver}.vsix`,
+    `mdl-tools-lint-${ver}.tgz`,
+    `mdl-tools-language-server-${ver}.tgz`,
+    `mdl-tools-formatter-${ver}.tgz`,
+  ];
+
+  const artifacts = {};
+  for (const name of expectedArtifacts) {
+    const full = path.join(distDir, name);
+    if (!fs.existsSync(full)) {
+      throw new Error(`Missing expected release artifact for provenance: ${full}`);
+    }
+    const buf = fs.readFileSync(full);
+    const hash = crypto.createHash("sha256").update(buf).digest("hex");
+    artifacts[name] = { sha256: hash, bytes: buf.length };
   }
+
+  const sourcesLock = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+  const repo = env.GITHUB_REPOSITORY ?? null;
+  const runId = env.GITHUB_RUN_ID ?? null;
+  const provenance = {
+    schemaVersion: 1,
+    version: ver,
+    tag: env.GITHUB_REF_NAME ?? null,
+    commit: env.GITHUB_SHA ?? null,
+    workflowRun: runId
+      ? {
+          id: runId,
+          attempt: env.GITHUB_RUN_ATTEMPT ?? null,
+          url: repo ? `https://github.com/${repo}/actions/runs/${runId}` : null,
+        }
+      : null,
+    toolchains: {
+      node: process.version,
+      platform: process.platform,
+      arch: process.arch,
+    },
+    artifacts,
+    sourcesLock,
+    generatedAt: new Date().toISOString(),
+  };
+
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, `${JSON.stringify(provenance, null, 2)}\n`, "utf8");
+  return provenance;
 }
 
-const sourcesLock = JSON.parse(fs.readFileSync(lockPath, "utf8"));
-const provenance = {
-  version: ver,
-  tag: process.env.GITHUB_REF_NAME ?? null,
-  commit: process.env.GITHUB_SHA ?? null,
-  node: process.version,
-  artifacts,
-  sourcesLock,
-  generatedAt: new Date().toISOString(),
-};
-
-fs.mkdirSync(path.dirname(outPath), { recursive: true });
-fs.writeFileSync(outPath, `${JSON.stringify(provenance, null, 2)}\n`, "utf8");
-console.log(`[generate-provenance] Wrote ${path.relative(ROOT, outPath)}`);
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const outArg = process.argv[2] ? path.resolve(DEFAULT_ROOT, process.argv[2]) : undefined;
+  generateProvenance(outArg ? { outPath: outArg } : {});
+  console.log(`[generate-provenance] Wrote ${path.relative(DEFAULT_ROOT, outArg ?? path.join(DEFAULT_ROOT, "dist", "PROVENANCE.json"))}`);
+}

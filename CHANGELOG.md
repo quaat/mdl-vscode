@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 (Unreleased) — M5.2 Stabilization & M6A Interactive MDL Listener
+
+- **Persistent Interactive MDL Listener (`M6A`, `ADR-0016`, `ADR-0017`)**:
+  - Added `@mdl-tools/runtime` framed stdio listener transport (`protocol.ts`), session lifecycle state machine (`MdlListenerSession` with `evalInFlight`-aware interrupt, bounded queue, and 1 MiB output cap), multi-root session isolation (`MdlListenerManager`), and `mdl/capabilities` probing (`probeRuntime`).
+  - Added VS Code interactive listener frontend (`listenerFrontend.ts`, `listenerTerminal.ts`, `formExtractor.ts`) with 8 commands: `MDL: Start Listener`, `MDL: Show Listener`, `MDL: Evaluate Selection`, `MDL: Evaluate Current Form`, `MDL: Load File into Listener`, `MDL: Interrupt Evaluation`, `MDL: Reset Listener`, and `MDL: Stop Listener`.
+  - Enforced Workspace Trust (`Restricted Mode` refusal), local `file:` root confinement, conservative CST form extraction (refusing `READ-TABLE`/`PARSE-TABLE` customization), and `#lang mdl` `UNSUPPORTED_MODE` handling in persistent sessions.
+  - Added [examples/06-interactive-listener](examples/06-interactive-listener/README.md) and [docs/INTERACTIVE-MDL.md](docs/INTERACTIVE-MDL.md).
+- **M5.2 Stabilization**:
+  - Recovered `v0.5.1` release assets, extracted testable `scripts/lib/publish-release.mjs` (11 test scenarios), added `schemaVersion: 1` + strict inventory checks to `scripts/generate-provenance.mjs`, fixed `mdl.runProject` dirty-document save ordering, and added split-CRLF + terminal object-identity tests.
+
 ## 0.5.1 (2026-12-05) — Terminal Output Retention Bug Fix
 
 - **Preserve MDL Execution Terminal Output**: Fixed `runInTerminal` (`packages/vscode-mdl/src/runtime/terminal.ts`, `terminalPty.ts`) so the integrated terminal remains open after subprocess completion or runtime launch failures, preserving stdout, stderr, execution summary, and manual-close guidance without blocking command resolution. Completed terminals ignore further keyboard input and dispose emitters cleanly on manual close; closing an active terminal still cancels its subprocess.
@@ -9,7 +19,7 @@
 
 - **`@mdl-tools/runtime` (`packages/mdl-runtime`, `ADR-0014`, `ADR-0015`)**: Added host-side MDL-Racket runtime adapter with bounded capability probing (`probeRuntime`), `#lang mdl` and historical `FLOAD` (`mdl/loader`) execution without shell interpolation (`MdlRuntimeRunner`), process-tree cancellation, bounded output buffers, structured runtime diagnostic translation (`parseRuntimeDiagnostics` without fabricating missing positions), and static test discovery + bounded test execution (`discoverTestsStatic`, `runMdlTests`).
 - **Workspace Trust & Security (`ADR-0014`)**: Declared `untrustedWorkspaces.supported: "limited"` with `restrictedConfigurations` for `mdl.runtime.racketPath` / `mdl.runtime.mdlRacketPath`; gated all execution, runtime probing, tasks, and tests on `vscode.workspace.isTrusted` + local `file:` scheme; rejected executable overrides, path traversal, and loader-hijacking `env` keys in `mdl.project.json` `execution`.
-- **VS Code Execution, Diagnostics, Tasks & Testing**: Added `MDL: Check Runtime Installation`, `MDL: Run Current File`, `MDL: Run Project`, `MDL: Stop Execution`, `MDL: Create Project`, interactive `Pseudoterminal` I/O, dedicated `mdl-runtime` `DiagnosticCollection`, `mdl` `TaskProvider` (`ProcessExecution`), and `TestController` (`mdl-tests`).
+- **VS Code Execution, Diagnostics & Testing**: Added `MDL: Check Runtime Installation`, `MDL: Run Current File`, `MDL: Run Project`, `MDL: Stop Execution`, `MDL: Create Project`, interactive `Pseudoterminal` I/O, dedicated `mdl-runtime` `DiagnosticCollection`, and `TestController` (`mdl-tests`). (Automatic workspace `TaskProvider` was intentionally removed so untrusted/folder-open tasks cannot trigger execution.)
 - **Examples, Feasibility & Docs**: Added 5 verified examples under `examples/` + `mdl_websrv/src/hello_check.mdl` check (`scripts/verify-examples.mjs`), `docs/RUNNING-MDL.md`, `docs/TESTING-MDL.md`, `docs/M6-DEBUGGER-FEASIBILITY.md`, and `docs/proposals/mdl-racket-runtime-contract.md`.
 
 ## 0.4.0 (2026-12-04) — M4 Conservative MDL Formatter

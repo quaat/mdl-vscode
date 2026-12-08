@@ -1,4 +1,4 @@
-# Release Process & Recovery Guide (`v0.5.0`)
+# Release Process & Recovery Guide
 
 ## Pre-Release Verification
 
@@ -6,9 +6,11 @@
    ```bash
    node scripts/verify-release-version.mjs --check-sync
    node scripts/test-release-guards.mjs
+   node scripts/test-publish-release.mjs
+   node scripts/test-provenance.mjs
    ```
-2. Verify all PRs (`#1 -> #2 -> #3`) are merged into `main` in dependency order and hosted CI on `main` is green.
-3. Obtain explicit maintainer authorization before pushing a production tag (`v0.5.0`) or publishing to npm / VS Code Marketplace / Open VSX.
+2. Verify all PRs are merged into `main` in dependency order and hosted CI on `main` is green.
+3. Obtain explicit maintainer authorization before pushing a production tag (`vX.Y.Z`) or publishing to npm / VS Code Marketplace / Open VSX.
 
 ## Automated Release Workflow (`.github/workflows/release.yml`)
 
@@ -22,9 +24,9 @@ Triggered on tag push `v*.*.*` with per-tag concurrency (`release-${{ github.ref
 3. **`package-and-verify`**:
    - Builds once and packages `mdl-language-<ver>.vsix` and the three standalone `.tgz` packages.
    - Smoke-tests all three npm tarballs, verifies package content allowlists, and verifies VSIX execution + Restricted Mode on both VS Code `1.90.2` and `1.96.4` under `xvfb-run -a`.
-   - Generates `dist/PROVENANCE.json` (with per-artifact SHA-256 digests and `sources.lock.json`) and `dist/SHA256SUMS`, verifies `sha256sum -c SHA256SUMS`, and uploads artifacts with `retention-days: 30`.
-4. **`publish-release`**:
-   - Downloads the exact verified artifacts, re-verifies `sha256sum -c SHA256SUMS` and tag immutability (`TAG_SHA == PROVENANCE.commit`), creates a draft GitHub Release, cleans up the draft via `trap` if post-checks fail, and publishes the release.
+   - Generates `dist/PROVENANCE.json` (`schemaVersion: 1` build metadata — not a cryptographic attestation) and `dist/SHA256SUMS`, rejects any missing expected artifact, verifies `sha256sum -c SHA256SUMS`, and uploads artifacts with `retention-days: 30`.
+4. **`publish-release` (`scripts/publish-release.mjs`)**:
+   - Downloads the exact verified artifacts, re-verifies `sha256sum -c SHA256SUMS` and tag immutability (`TAG_SHA == PROVENANCE.commit`), creates a draft GitHub Release (or safely recovers missing assets on an existing editable release without overwriting conflicting digests), verifies the final remote inventory, and cleans up only a draft created by the current run on failure.
 
    - If a release is already published, verifies the SHA-256 digest of each existing expected asset and uploads only missing assets to an editable release. Conflicting assets and drafts require inspection.
 

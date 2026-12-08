@@ -17,6 +17,7 @@ import {
   validateExecutionDirectory,
 } from "./config";
 import { RuntimeDiagnosticManager } from "./diagnostics";
+import { disposeListenerFeatures, registerListenerFeatures } from "./listenerFrontend";
 import { registerCreateProjectCommand } from "./scaffold";
 import { runInTerminal } from "./terminal";
 import { registerMdlTestController } from "./testing";
@@ -35,6 +36,7 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
 
   registerMdlTestController(context, runner, diags, channel);
   registerCreateProjectCommand(context);
+  registerListenerFeatures(context, diags, channel);
 
   context.subscriptions.push(
     diags,
@@ -54,6 +56,7 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
         }
         channel.appendLine(`  #lang mdl: ${res.capabilities.langMdlSupported}`);
         channel.appendLine(`  mdl/loader (FLOAD): ${res.capabilities.loaderSupported}`);
+        channel.appendLine(`  listener (persistent): ${res.capabilities.listenerSupported ?? false}`);
       } else if (res.stderr) {
         channel.appendLine(res.stderr);
       }
@@ -152,17 +155,24 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
         );
         return undefined;
       }
-      const entryCheck = readFirstLineWithinRoot(
+      const preCheck = readFirstLineWithinRoot(
         proj.canonicalRoot,
         path.resolve(proj.canonicalRoot, relEntry)
       );
+      if (!preCheck.ok) {
+        void vscode.window.showErrorMessage(`Invalid project entry point '${relEntry}': ${preCheck.error}`);
+        return undefined;
+      }
+      const absEntry = preCheck.canonicalPath;
+      const openDoc = vscode.workspace.textDocuments.find((d) => d.fileName === absEntry);
+      if (openDoc && !(await ensureSavedIfDirty(openDoc))) return undefined;
+
+      // Re-read after any dirty-document save so execution mode reflects the saved source
+      const entryCheck = openDoc ? readFirstLineWithinRoot(proj.canonicalRoot, absEntry) : preCheck;
       if (!entryCheck.ok) {
         void vscode.window.showErrorMessage(`Invalid project entry point '${relEntry}': ${entryCheck.error}`);
         return undefined;
       }
-      const absEntry = entryCheck.canonicalPath;
-      const openDoc = vscode.workspace.textDocuments.find((d) => d.fileName === absEntry);
-      if (openDoc && !(await ensureSavedIfDirty(openDoc))) return undefined;
 
       let cwd = proj.canonicalRoot;
       if (proj.execution?.workingDirectory) {
@@ -215,6 +225,7 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
 }
 
 export async function disposeRuntimeFeatures(): Promise<void> {
+  await disposeListenerFeatures();
   await activeRunner?.disposeAll(5000);
   activeRunner = undefined;
   diagManager?.dispose();

@@ -297,7 +297,9 @@ describe("MDL VS Code Extension Integration Suite", () => {
     const { execFileSync } = await import("node:child_process");
 
     const requireRacket = process.env.MDL_REQUIRE_RACKET === "1";
-    const mdlRacketDir = path.resolve(__dirname, "../../../../../.cache/corpora/mdl_racket");
+    const mdlRacketDir =
+      process.env.MDL_RACKET_DIR?.trim() ||
+      path.resolve(__dirname, "../../../../../.cache/corpora/mdl_racket");
     if (!fs.existsSync(mdlRacketDir)) {
       if (requireRacket) throw new Error(`Missing pinned mdl_racket at ${mdlRacketDir}`);
       this.skip();
@@ -418,36 +420,160 @@ describe("MDL VS Code Extension Integration Suite", () => {
         fs.rmSync(tmp, { recursive: true, force: true });
       }
 
-      // 7. Terminal remains open after execution for hello-world and failing-diagnostics examples
+      // 7. Terminal object-identity retention across success, runtime failure, launch failure, consecutive runs & manual close,
+      // plus M5.2 mdl.runProject dirty-save & changed #lang mdl regression
       const repoRoot = path.resolve(__dirname, "../../../../..");
       const helloEx = path.join(repoRoot, "examples/01-hello-world/src/main.mdl");
       const failEx = path.join(repoRoot, "examples/04-failing-diagnostics/src/runtime_error.mdl");
       const openedTerminals: vscode.Terminal[] = [];
+      const runWithTerminalIdentity = async (cmd: string) => {
+        const before = new Set(vscode.window.terminals);
+        const res = await vscode.commands.executeCommand<{ status: string; stdout: string; exitCode: number | null }>(cmd);
+        const created = vscode.window.terminals.filter((t) => !before.has(t));
+        assert.strictEqual(created.length, 1, `Expected 1 newly created terminal for ${cmd}`);
+        assert.ok(vscode.window.terminals.includes(created[0]), "Terminal must remain registered after completion");
+        openedTerminals.push(created[0]);
+        return { res, terminal: created[0] };
+      };
       try {
+        // Success (and consecutive runs create distinct retained terminals)
         const helloExDoc = await vscode.workspace.openTextDocument(helloEx);
         await vscode.window.showTextDocument(helloExDoc);
-        const helloExRes = await vscode.commands.executeCommand<{ status: string; stdout: string }>(
-          "mdl.runCurrentFile"
-        );
-        assert.ok(helloExRes && helloExRes.status === "success");
-        assert.ok(helloExRes.stdout.includes("Hello, MDL-Racket!"));
-        const helloTerm = vscode.window.terminals.find((t) => t.name === "MDL: main.mdl");
-        assert.ok(helloTerm, "Expected MDL: main.mdl terminal to remain registered after completion");
-        if (helloTerm) openedTerminals.push(helloTerm);
+        const r1 = await runWithTerminalIdentity("mdl.runCurrentFile");
+        assert.strictEqual(r1.res?.status, "success");
+        assert.ok(r1.res?.stdout.includes("Hello, MDL-Racket!"));
+        const r2 = await runWithTerminalIdentity("mdl.runCurrentFile");
+        assert.strictEqual(r2.res?.status, "success");
+        assert.notStrictEqual(r1.terminal, r2.terminal);
 
+        // Runtime failure
         const failExDoc = await vscode.workspace.openTextDocument(failEx);
         await vscode.window.showTextDocument(failExDoc);
-        const failExRes = await vscode.commands.executeCommand<{ status: string; exitCode: number | null }>(
-          "mdl.runCurrentFile"
-        );
-        assert.ok(failExRes && failExRes.status === "runtime-failure");
-        assert.notStrictEqual(failExRes.exitCode, 0);
-        const failTerm = vscode.window.terminals.find((t) => t.name === "MDL: runtime_error.mdl");
-        assert.ok(failTerm, "Expected MDL: runtime_error.mdl terminal to remain registered after failure");
-        if (failTerm) openedTerminals.push(failTerm);
+        const rFail = await runWithTerminalIdentity("mdl.runCurrentFile");
+        assert.strictEqual(rFail.res?.status, "runtime-failure");
+        assert.notStrictEqual(rFail.res?.exitCode, 0);
+
+        // Launch failure (missing/invalid executable)
+        await cfg.update("runtime.racketPath", "/nonexistent/mdl-racket-bin", vscode.ConfigurationTarget.Global);
+        try {
+          const rLaunch = await runWithTerminalIdentity("mdl.runCurrentFile");
+          assert.strictEqual(rLaunch.res?.status, "infrastructure-failure");
+        } finally {
+          await cfg.update("runtime.racketPath", undefined, vscode.ConfigurationTarget.Global);
+        }
+
+        // Manual terminal closure
+        const closingTerm = r1.terminal;
+        closingTerm.dispose();
+        await new Promise((r) => setTimeout(r, 100));
+        assert.strictEqual(vscode.window.terminals.includes(closingTerm), false);
+
+        // M5.2: mdl.runProject detects changed #lang mdl after saving dirty buffer
+        const wsFolder = vscode.workspace.workspaceFolders?.[0];
+        if (wsFolder) {
+          const projJsonPath = path.join(wsFolder.uri.fsPath, "mdl.project.json");
+          const entryRel = "m52_lang_change.mdl";
+          const entryAbs = path.join(wsFolder.uri.fsPath, entryRel);
+          const hadProj = fs.existsSync(projJsonPath);
+          const prevProj = hadProj ? fs.readFileSync(projJsonPath, "utf8") : undefined;
+          try {
+            fs.writeFileSync(entryAbs, '<PRINC "M52-LANG-CHANGED">\n<CRLF>\n', "utf8");
+            fs.writeFileSync(projJsonPath, JSON.stringify({ execution: { entryPoint: entryRel } }), "utf8");
+            const entryDoc = await vscode.workspace.openTextDocument(entryAbs);
+            const entryEd = await vscode.window.showTextDocument(entryDoc);
+            await entryEd.edit((eb) => eb.insert(new vscode.Position(0, 0), "#lang mdl\n"));
+            assert.strictEqual(entryDoc.isDirty, true);
+            // Save directly (simulating Save and Run agreement) and verify mdl.runProject uses updated #lang mdl
+            await entryDoc.save();
+            const rProj = await runWithTerminalIdentity("mdl.runProject");
+            assert.strictEqual(rProj.res?.status, "success");
+            assert.ok(rProj.res?.stdout.includes("M52-LANG-CHANGED"));
+          } finally {
+            fs.rmSync(entryAbs, { force: true });
+            if (hadProj && prevProj !== undefined) fs.writeFileSync(projJsonPath, prevProj, "utf8");
+            else fs.rmSync(projJsonPath, { force: true });
+          }
+        }
       } finally {
         for (const t of openedTerminals) {
           t.dispose();
+        }
+      }
+
+      // 8. M6A Interactive Listener registration & end-to-end evaluation (when listenerSupported)
+      const allCommands = await vscode.commands.getCommands(true);
+      for (const cmd of [
+        "mdl.startListener",
+        "mdl.showListener",
+        "mdl.evaluateSelection",
+        "mdl.evaluateCurrentForm",
+        "mdl.loadFileIntoListener",
+        "mdl.interruptEvaluation",
+        "mdl.resetListener",
+        "mdl.stopListener",
+      ]) {
+        assert.ok(allCommands.includes(cmd), `Expected command '${cmd}' to be registered`);
+      }
+
+      const listenerProbe = await vscode.commands.executeCommand<{
+        capabilities?: { listenerSupported?: boolean };
+      }>("mdl.checkRuntime");
+      const requireListener = process.env.MDL_REQUIRE_LISTENER === "1";
+      if (requireListener && !listenerProbe?.capabilities?.listenerSupported) {
+        assert.fail("MDL_REQUIRE_LISTENER=1 is set but probeRuntime reported listenerSupported !== true");
+      }
+      if (listenerProbe?.capabilities?.listenerSupported) {
+        const wsFolder = vscode.workspace.workspaceFolders?.[0];
+        if (wsFolder) {
+          const mudFile = path.join(wsFolder.uri.fsPath, "__test_listener.mud");
+          fs.writeFileSync(mudFile, "<SETG LIS-VAL 40>\n<+ ,LIS-VAL 2>\n", "utf8");
+          try {
+            const startRes = await vscode.commands.executeCommand<{ started: boolean }>("mdl.startListener");
+            assert.strictEqual(startRes?.started, true);
+
+            const lDoc = await vscode.workspace.openTextDocument(mudFile);
+            const lEd = await vscode.window.showTextDocument(lDoc);
+            lEd.selection = new vscode.Selection(0, 0, 0, 16);
+            const selRes = await vscode.commands.executeCommand<{ status: string; results: Array<{ value: string }> }>(
+              "mdl.evaluateSelection"
+            );
+            assert.strictEqual(selRes?.status, "ok");
+
+            lEd.selection = new vscode.Selection(1, 2, 1, 2);
+            const formRes = await vscode.commands.executeCommand<{ status: string; results: Array<{ value: string }> }>(
+              "mdl.evaluateCurrentForm"
+            );
+            assert.strictEqual(formRes?.status, "ok");
+            assert.strictEqual(formRes?.results[0]?.value, "42");
+
+            // Reset clears prior globals and rebinds terminal callbacks to the new session
+            const resetRes = await vscode.commands.executeCommand<{ reset: boolean }>("mdl.resetListener");
+            assert.strictEqual(resetRes?.reset, true);
+            const afterResetTerm = await vscode.commands.executeCommand<{ sent: boolean; transcript: string }>(
+              "mdl._testSendListenerInput",
+              "<+ 20 22>\r"
+            );
+            assert.strictEqual(afterResetTerm?.sent, true);
+            assert.ok(
+              afterResetTerm?.transcript.includes("42"),
+              `Expected rebound terminal evaluation after reset, got: ${afterResetTerm?.transcript}`
+            );
+
+            // Stop and restart rebinds terminal cleanly
+            const stopRes = await vscode.commands.executeCommand<{ stopped: boolean }>("mdl.stopListener");
+            assert.strictEqual(stopRes?.stopped, true);
+            const restartRes = await vscode.commands.executeCommand<{ started: boolean }>("mdl.startListener");
+            assert.strictEqual(restartRes?.started, true);
+            const afterRestartTerm = await vscode.commands.executeCommand<{ sent: boolean; transcript: string }>(
+              "mdl._testSendListenerInput",
+              "<* 6 7>\r"
+            );
+            assert.strictEqual(afterRestartTerm?.sent, true);
+            assert.ok(afterRestartTerm?.transcript.includes("42"));
+            await vscode.commands.executeCommand("mdl.stopListener");
+          } finally {
+            fs.rmSync(mudFile, { force: true });
+          }
         }
       }
     } finally {

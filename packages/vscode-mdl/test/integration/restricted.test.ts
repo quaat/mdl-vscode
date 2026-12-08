@@ -47,5 +47,19 @@ export async function runRestrictedChecks(): Promise<void> {
   assert.strictEqual(runProjRes, undefined, "Expected mdl.runProject to return undefined in Restricted Mode");
   await vscode.commands.executeCommand("mdl.stopExecution");
 
-  console.log("[restricted-mode] PASS: isTrusted=false, folding, commenting, LSP hover, and execution refusal verified");
+  // Verify persistent listener commands refuse cleanly in Restricted Mode
+  for (const cmd of [
+    "mdl.startListener",
+    "mdl.showListener",
+    "mdl.evaluateSelection",
+    "mdl.evaluateCurrentForm",
+    "mdl.loadFileIntoListener",
+    "mdl.interruptEvaluation",
+    "mdl.resetListener",
+  ]) {
+    const res = await vscode.commands.executeCommand(cmd);
+    assert.strictEqual(res, undefined, `Expected ${cmd} to return undefined in Restricted Mode`);
+  }
+
+  console.log("[restricted-mode] PASS: isTrusted=false, folding, commenting, LSP hover, execution, and listener refusal verified");
 }
