@@ -20,14 +20,14 @@ const requireListener = process.env.MDL_REQUIRE_LISTENER === "1";
 async function main() {
   if (!fs.existsSync(mdlRacketDir)) {
     const msg = "[verify-examples] Pinned mdl_racket corpus not found; skipping";
-    if (strict) throw new Error(msg);
+    if (strict || requireListener) throw new Error(msg);
     console.log(msg);
     return;
   }
 
   const probe = await probeRuntime({ mdlRacketPath: mdlRacketDir });
   if (!probe.ok) {
-    if (!strict && probe.errorCode === "RACKET_NOT_FOUND") {
+    if (!strict && !requireListener && probe.errorCode === "RACKET_NOT_FOUND") {
       console.log(`[verify-examples] ${probe.message} (skipping non-strict)`);
       return;
     }

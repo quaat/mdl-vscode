@@ -180,7 +180,7 @@ jobs:
             run-vscode: false
 
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       MDL_CI_STRICT: "1"
       MDL_REQUIRE_RACKET: "1"

@@ -297,7 +297,9 @@ describe("MDL VS Code Extension Integration Suite", () => {
     const { execFileSync } = await import("node:child_process");
 
     const requireRacket = process.env.MDL_REQUIRE_RACKET === "1";
-    const mdlRacketDir = path.resolve(__dirname, "../../../../../.cache/corpora/mdl_racket");
+    const mdlRacketDir =
+      process.env.MDL_RACKET_DIR?.trim() ||
+      path.resolve(__dirname, "../../../../../.cache/corpora/mdl_racket");
     if (!fs.existsSync(mdlRacketDir)) {
       if (requireRacket) throw new Error(`Missing pinned mdl_racket at ${mdlRacketDir}`);
       this.skip();
