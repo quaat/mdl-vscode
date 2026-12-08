@@ -2,7 +2,7 @@
   "name": "mdl-language",
   "displayName": "MDL Language Support",
   "description": "Syntax, editing, and language intelligence for historical MDL and MDL-Racket",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "quaat",
   "license": "MIT-0",
   "repository": {
@@ -18,12 +18,15 @@
   "main": "./dist/extension.js",
   "activationEvents": [
     "onLanguage:mdl",
-    "onLanguage:racket"
+    "onLanguage:racket",
+    "onDebugInitialConfigurations",
+    "onDebugResolve:mdl",
+    "onDebug:mdl"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "Syntax, diagnostics, hover, navigation, and formatting work in Restricted Mode; running MDL programs, starting or evaluating in the interactive listener, probing runtimes, and running MDL tests require a trusted workspace.",
+      "description": "Syntax, diagnostics, hover, navigation, and formatting work in Restricted Mode; running or debugging MDL programs, starting or evaluating in the interactive listener, probing runtimes, and running MDL tests require a trusted workspace.",
       "restrictedConfigurations": [
         "mdl.runtime.racketPath",
         "mdl.runtime.mdlRacketPath"
@@ -40,11 +43,11 @@
     "test:integration": "vscode-test && node test/run-restricted.mjs"
   },
   "dependencies": {
-    "@mdl-tools/analysis": "0.6.0",
-    "@mdl-tools/registry": "0.6.0",
-    "@mdl-tools/runtime": "0.6.0",
-    "@mdl-tools/syntax": "0.6.0",
-    "@mdl-tools/workspace": "0.6.0",
+    "@mdl-tools/analysis": "0.7.0",
+    "@mdl-tools/registry": "0.7.0",
+    "@mdl-tools/runtime": "0.7.0",
+    "@mdl-tools/syntax": "0.7.0",
+    "@mdl-tools/workspace": "0.7.0",
     "vscode-languageclient": "9.0.1",
     "vscode-uri": "3.0.8"
   },
@@ -296,6 +299,76 @@
       "[mdl]": {
         "editor.formatOnType": true
       }
-    }
+    },
+    "breakpoints": [
+      {
+        "language": "mdl"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "mdl",
+        "label": "MDL (MDL-Racket)",
+        "languages": [
+          "mdl"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Absolute or workspace-relative path to the MDL entry file (.mdl or .mud).",
+                "default": "${file}"
+              },
+              "rootDir": {
+                "type": "string",
+                "description": "Project root directory for FLOAD resolution.",
+                "default": "${workspaceFolder}"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "lang-mdl",
+                  "fload-loader"
+                ],
+                "description": "Execution mode: #lang mdl or historical FLOAD loader (auto-detected if omitted)."
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Pause immediately on the first executable MDL form.",
+                "default": false
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "mdl",
+            "request": "launch",
+            "name": "Debug MDL File",
+            "program": "${file}",
+            "rootDir": "${workspaceFolder}",
+            "stopOnEntry": false
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "MDL: Launch Program",
+            "description": "Launch and debug an MDL file using MDL-Racket",
+            "body": {
+              "type": "mdl",
+              "request": "launch",
+              "name": "Debug MDL File",
+              "program": "^\"\\${file}\"",
+              "rootDir": "^\"\\${workspaceFolder}\"",
+              "stopOnEntry": false
+            }
+          }
+        ]
+      }
+    ]
   }
 }

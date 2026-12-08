@@ -26,10 +26,12 @@ MDL itself has read-time evaluation (`%`, `%%`), mutable read tables
    `net`, `dgram`, `tls`, `dns`). Only `@mdl-tools/runtime` (`packages/mdl-runtime/src/`)
    is permitted to spawn user-authorized `racket` processes (`shell: false`),
    and `shell: true` is forbidden across all packages (`scripts/lint-codebase.mjs`).
-   Execution and runtime probing require `vscode.workspace.isTrusted`, local
-   `file:` URIs, explicit user initiation, and user/machine-scoped executable
-   settings (`mdl.runtime.racketPath`, `mdl.runtime.mdlRacketPath`). Workspace
-   Trust is an authorization boundary, not an OS sandbox.
+   `@mdl-tools/debug-adapter` delegates all runtime process spawning to
+   `@mdl-tools/runtime` (`MdlDebugClient`). Execution, debugging, and runtime probing
+   require `vscode.workspace.isTrusted`, local `file:` URIs, explicit user
+   initiation, and user/machine-scoped executable settings
+   (`mdl.runtime.racketPath`, `mdl.runtime.mdlRacketPath`). Workspace Trust is
+   an authorization boundary, not an OS sandbox.
 3. **Unified filesystem admission & `FLOAD` containment (`fsPolicy.ts`)**:
    - All disk reads in `@mdl-tools/workspace` and `@mdl-tools/lint` pass through
      a unified admission policy: canonical containment within authorized

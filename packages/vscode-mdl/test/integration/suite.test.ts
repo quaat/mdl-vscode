@@ -580,4 +580,89 @@ describe("MDL VS Code Extension Integration Suite", () => {
       await cfg.update("runtime.mdlRacketPath", undefined, vscode.ConfigurationTarget.Global);
     }
   });
+
+  it("launches M6B native MDL debugger via DAP when mdl-racket is configured", async () => {
+    const repoRoot = path.resolve(__dirname, "../../../../..");
+    const m6bWorktree =
+      process.env.MDL_RACKET_DIR ||
+      path.resolve(repoRoot, "../mdl-racket/.cache/m6b-worktree");
+    const hasDebugProto = fs.existsSync(
+      path.join(m6bWorktree, "mdl/debug-protocol.rkt")
+    );
+    if (!hasDebugProto) {
+      if (process.env.MDL_REQUIRE_DEBUGGER === "1") {
+        assert.fail(`MDL_REQUIRE_DEBUGGER=1 but mdl/debug-protocol.rkt not found at ${m6bWorktree}`);
+      }
+      return;
+    }
+
+    const cfg = vscode.workspace.getConfiguration("mdl");
+    await cfg.update("runtime.mdlRacketPath", m6bWorktree, vscode.ConfigurationTarget.Global);
+
+    const exDir = path.join(repoRoot, "examples/07-debugger");
+    const recPath = path.join(exDir, "rec.mdl");
+    let trackerDisp: vscode.Disposable | undefined;
+    try {
+      const recDoc = await vscode.workspace.openTextDocument(recPath);
+      await vscode.window.showTextDocument(recDoc);
+
+      let stoppedObserved = false;
+      let terminated = false;
+      let activeSession: vscode.DebugSession | undefined;
+
+      const stoppedPromise = new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("Timed out waiting for DAP stopped event")), 15000);
+        trackerDisp = vscode.debug.registerDebugAdapterTrackerFactory("mdl", {
+          createDebugAdapterTracker(session) {
+            activeSession = session;
+            return {
+              onDidSendMessage(msg: { type?: string; event?: string; body?: { reason?: string } }) {
+                if (msg.type === "event" && msg.event === "stopped" && !stoppedObserved) {
+                  stoppedObserved = true;
+                  clearTimeout(timer);
+                  resolve();
+                }
+              },
+            };
+          },
+        });
+      });
+
+      const termPromise = new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("Timed out waiting for debug session termination")), 15000);
+        const disp = vscode.debug.onDidTerminateDebugSession((s) => {
+          if (s.type === "mdl") {
+            terminated = true;
+            clearTimeout(timer);
+            disp.dispose();
+            resolve();
+          }
+        });
+      });
+
+      const started = await vscode.debug.startDebugging(
+        vscode.workspace.workspaceFolders?.[0],
+        {
+          type: "mdl",
+          request: "launch",
+          name: "Integration Debug Test",
+          program: recPath,
+          rootDir: exDir,
+          stopOnEntry: true,
+        }
+      );
+      assert.strictEqual(started, true, "Expected vscode.debug.startDebugging to succeed");
+
+      await stoppedPromise;
+      assert.ok(activeSession, "Expected active MDL debug session");
+      const stack = await activeSession!.customRequest("stackTrace", { threadId: 1 });
+      assert.ok(Array.isArray(stack.stackFrames) && stack.stackFrames.length >= 1);
+      await activeSession!.customRequest("continue", { threadId: 1 });
+      await termPromise;
+      assert.strictEqual(terminated, true);
+    } finally {
+      trackerDisp?.dispose();
+      await cfg.update("runtime.mdlRacketPath", undefined, vscode.ConfigurationTarget.Global);
+    }
+  });
 });

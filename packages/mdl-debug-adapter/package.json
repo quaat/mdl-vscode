@@ -1,0 +1,18 @@
+{
+  "name": "@mdl-tools/debug-adapter",
+  "version": "0.7.0",
+  "description": "Debug Adapter Protocol (DAP) server for MDL on MDL-Racket",
+  "license": "MIT-0",
+  "main": "./out/src/index.js",
+  "types": "./out/src/index.d.ts",
+  "bin": {
+    "mdl-debug-adapter": "./out/src/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "mocha out/test/*.test.js"
+  },
+  "dependencies": {
+    "@mdl-tools/runtime": "0.7.0"
+  }
+}

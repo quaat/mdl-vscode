@@ -17,6 +17,7 @@ import {
   validateExecutionDirectory,
 } from "./config";
 import { RuntimeDiagnosticManager } from "./diagnostics";
+import { registerDebugFeatures } from "./debug";
 import { disposeListenerFeatures, registerListenerFeatures } from "./listenerFrontend";
 import { registerCreateProjectCommand } from "./scaffold";
 import { runInTerminal } from "./terminal";
@@ -37,6 +38,7 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
   registerMdlTestController(context, runner, diags, channel);
   registerCreateProjectCommand(context);
   registerListenerFeatures(context, diags, channel);
+  registerDebugFeatures(context);
 
   context.subscriptions.push(
     diags,

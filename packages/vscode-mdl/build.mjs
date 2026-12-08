@@ -17,6 +17,17 @@ await esbuild.build({
 });
 console.log("[vscode-mdl] Bundled dist/extension.js");
 
+await esbuild.build({
+  entryPoints: [path.resolve(__dirname, "..", "mdl-debug-adapter", "src", "cli.ts")],
+  bundle: true,
+  outfile: path.join(__dirname, "dist", "debugAdapter.js"),
+  format: "cjs",
+  platform: "node",
+  target: "node20",
+  sourcemap: false,
+});
+console.log("[vscode-mdl] Bundled dist/debugAdapter.js");
+
 const lspSrc = path.resolve(__dirname, "..", "mdl-language-server", "dist", "server.js");
 const lspDst = path.join(__dirname, "dist", "server.js");
 if (!fs.existsSync(lspSrc)) {
