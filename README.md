@@ -12,8 +12,8 @@ A maintainable Visual Studio Code extension, Language Server (`mdl-language-serv
 - **M3.1 (Production Stabilization)**: `PASS` (`0.3.1` RC) — [M3.1 Report](docs/evidence/M3.1/REPORT.md) | [Install Guide](docs/INSTALL.md)
 - **M4 (Conservative Formatter)**: `PASS` (`0.4.0` RC) — [M4 Report](docs/evidence/M4/REPORT.md) | [Formatter Conformance](docs/evidence/M4/FORMATTER-CONFORMANCE.md) | [M4 Performance](docs/evidence/M4/PERFORMANCE.md)
 - **M5 (Integrated MDL-Racket Developer Experience)**: `PASS` (`v0.5.0`, `v0.5.1`) — [M5 Report](docs/evidence/M5/REPORT.md) | [Runtime Compatibility](docs/evidence/M5/RUNTIME-COMPATIBILITY.md) | [Running MDL](docs/RUNNING-MDL.md) | [Testing MDL](docs/TESTING-MDL.md) | [M6 Feasibility](docs/M6-DEBUGGER-FEASIBILITY.md)
-- **M5.2 & M6A (Interactive MDL Listener)**: `PASS` (`0.6.0` — PR #6 pending merge) — [M6A Report](docs/evidence/M6A/REPORT.md) | [Interactive MDL](docs/INTERACTIVE-MDL.md) | [Listener Protocol](docs/LISTENER-PROTOCOL.md) | [Listener Threat Model](docs/LISTENER-THREAT-MODEL.md) | [Example 06](examples/06-interactive-listener/README.md)
-- **M6B (Native MDL Source-Level Debugger)**: `PASS` (`0.7.0` — PR pending merge) — [M6B Report](docs/evidence/M6B/REPORT.md) | [Debugging MDL](docs/DEBUGGING-MDL.md) | [Debugger Protocol](docs/DEBUGGER-PROTOCOL.md) | [Example 07](examples/07-debugger/README.md)
+- **M5.2 & M6A (Interactive MDL Listener)**: `IN REVIEW` (`0.6.0` — PR #6 open) — [M6A Report](docs/evidence/M6A/REPORT.md) | [Interactive MDL](docs/INTERACTIVE-MDL.md) | [Listener Protocol](docs/LISTENER-PROTOCOL.md) | [Listener Threat Model](docs/LISTENER-THREAT-MODEL.md) | [Example 06](examples/06-interactive-listener/README.md)
+- **M6B (Native MDL Source-Level Debugger)**: `IN REVIEW` (`0.7.0` — PR #7 open; `real-debugger` CI passing on Linux/Windows `d5445ca` and macOS `9c8e09b`) — [M6B Report](docs/evidence/M6B/REPORT.md) | [Debugging MDL](docs/DEBUGGING-MDL.md) | [Debugger Protocol](docs/DEBUGGER-PROTOCOL.md) | [Example 07](examples/07-debugger/README.md)
 
 ## Supported and Unsupported Capabilities (`0.7.0`)
 
@@ -26,7 +26,7 @@ A maintainable Visual Studio Code extension, Language Server (`mdl-language-serv
   - `@mdl-tools/language-server` (`mdl-language-server --stdio`: `hover`, `completion` with prefix preservation, `signatureHelp`, `documentSymbol`, `workspace/symbol`, `definition`, `references`, `documentHighlight`, `documentFormatting`, `documentRangeFormatting`, `semanticTokens/full`, `publishDiagnostics`, `mdl.inspectCandidates`).
   - `@mdl-tools/lint` (`text`, `json`, `sarif` 2.1.0, `--strict`, `--max-file-size`, `--quiet`, `--allow-empty`, `mdl.project.json` auto-discovery).
   - `@mdl-tools/runtime`, `@mdl-tools/debug-adapter`, & VS Code execution/testing/listener/debugger (trust-gated `#lang mdl` and historical `FLOAD` execution via `mdl/loader`, `MDL: Check Runtime Installation`, `Run Current File`, `Run Project`, `Stop Execution`, `Create Project`, persistent interactive listener with 8 `mdl.*` commands, native `mdl` DAP source-level debugger with breakpoints/stepping/Locals/Globals/OBLISTs, dedicated `mdl-runtime` diagnostics, and static test discovery + `TestController`).
-- **Unsupported**: Conditional breakpoints, expression evaluation in debug hover/watch, `setVariable`, loading `#lang mdl` modules into persistent listener sessions, automated rename refactoring, and automatic runtime installation.
+- **Unsupported**: Program standard input (`stdin`) during debugging, conditional breakpoints, expression evaluation in debug hover/watch, `setVariable`, loading `#lang mdl` modules into persistent listener sessions, automated rename refactoring, and automatic runtime installation.
 
 See [docs/LANGUAGE-SUPPORT.md](docs/LANGUAGE-SUPPORT.md) for known limitations of static MDL resolution.
 
