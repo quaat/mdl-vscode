@@ -15,6 +15,10 @@ object-aware commenting, snippets, and manual lookup for historical MDL
 - Alignment-based on-type indentation (preserving multi-line string contents).
 - Code folding for multi-line containers, strings, and comments.
 - Snippets and direct lookup in *The MDL Programming Language* manual.
-- Integrated MDL-Racket execution, testing, and persistent interactive listener (`MDL: Start Listener`, `Evaluate Selection`, `Evaluate Current Form`, `Load File into Listener`, `Interrupt Evaluation`, `Reset Listener`, `Stop Listener`) in trusted workspaces.
+- Workspace-aware Language Server (`mdl-language-server`): hover, completion, signature help, document/workspace symbols, definition/references, semantic tokens, and live diagnostics.
+- Conservative, non-evaluating document and range formatting (`@mdl-tools/formatter`).
+- Integrated MDL-Racket execution and testing (`MDL: Run Current File`, `MDL: Run Project`, `TestController`) in trusted workspaces.
+- Persistent interactive MDL listener (`MDL: Start Listener`, `Evaluate Selection`, `Evaluate Current Form`, `Load File into Listener`, `Interrupt Evaluation`, `Reset Listener`, `Stop Listener`) in trusted workspaces.
+- Native MDL source-level debugger (`type: "mdl"`): line breakpoints (with `FLOAD` pending-breakpoint resolution), `Continue` / `Step Over` / `Step Into` / `Step Out` / `Pause` / `Terminate`, call stack with historical source attribution, and side-effect-free bounded `Locals`, `Globals`, and `OBLISTs` inspection in trusted workspaces.
 
-Syntax, diagnostics, navigation, and formatting work completely offline without requiring Racket or MDL-Racket; runtime execution, testing, and the interactive listener require a trusted workspace and a local Racket / MDL-Racket installation.
+Syntax, diagnostics, navigation, and formatting work completely offline without requiring Racket or MDL-Racket; runtime execution, testing, the interactive listener, and native debugging require a trusted workspace and a local Racket / MDL-Racket installation (`mdl.runtime.racketPath`, `mdl.runtime.mdlRacketPath` in User/Machine settings).

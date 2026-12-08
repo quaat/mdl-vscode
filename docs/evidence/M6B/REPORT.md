@@ -3,7 +3,7 @@
 ## Summary
 - **Status**: `PASS` (local unit, real-runtime DAP, VS Code Electron integration, Restricted Mode, release/provenance guards, and packaged `0.7.0` VSIX smoke tests all passed; PRs open and unmerged).
 - **Upstream Runtime PR (`quaat/mdl-racket`)**: https://github.com/quaat/mdl-racket/pull/240 (`feat/m6b-debugger` @ `c2cb6a3f809f4f1943296a57d1146373420c1214`, base `feat/m6a-listener` `9f97803`).
-- **Extension Branch (`quaat/mdl-vscode`)**: `m6b-native-debugger`.
+- **Extension Branch (`quaat/mdl-vscode`)**: `m6b-native-debugger` — PR https://github.com/quaat/mdl-vscode/pull/7.
 
 ## Verification Commands and Results
 

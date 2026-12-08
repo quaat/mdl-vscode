@@ -17,6 +17,9 @@ flowchart TD
   Phase2 --> Ext["packages/vscode-mdl\n(VS Code Extension)"]
   Phase2 --> LSP["Phase 3: packages/mdl-language-server\n(LSP Server)"]
   Phase2 --> Lint["Phase 2+: mdl-lint CLI"]
+  Runtime["packages/mdl-runtime\n(Sole child_process Boundary, shell: false)"] --> Ext
+  Runtime --> DAP["packages/mdl-debug-adapter\n(DAP Server)"]
+  DAP --> Ext
   Oracle["Conformance Oracle\n(MDL-Racket parser.rkt @ f17e7b9 + Confusion)"] -. "Differential Test" .-> Project
 ```
 
@@ -43,17 +46,24 @@ architecture here (see [ADR-0001](adr/0001-monorepo-layout.md) and
 - **`packages/mdl-workspace`** (M3B): pure TypeScript workspace layer
   providing validated `mdl.project.json` configuration, static `FLOAD`
   dependency resolution with canonical containment checks, multi-root isolation,
+  incremental invalidation, binding-candidate navigation, and semantic tokens.
 - **`packages/mdl-formatter`** (M4): conservative, non-evaluating formatter
   and standalone `mdl-fmt` CLI consuming `mdl-syntax` (`ADR-0013`) with
   pre-edit abstention and post-edit token/CST/AST/idempotence validation.
-  incremental invalidation, binding-candidate navigation, and semantic tokens.
 - **`packages/mdl-lint`** (M2D/M2.1): standalone CLI linter (`text`/`json`/`sarif`)
   sharing `@mdl-tools/analysis` with `--strict` CI gating and bounded traversal.
 - **`packages/mdl-language-server`** (M3A/C/D): standalone stdio LSP server
   using `vscode-languageserver` and `@mdl-tools/workspace`.
-- **`packages/vscode-mdl`** (M1/M3): thin VS Code client launching only its
-  bundled `dist/server.js` via `vscode-languageclient`, retaining client-side
-  TextMate highlighting, folding, indentation, commenting, and manual lookup.
+- **`packages/mdl-runtime`** (M5/M6A/M6B): trusted MDL-Racket runtime discovery,
+  execution, diagnostic translation, test runner, persistent listener transport
+  (`MdlListenerSession`/`MdlListenerManager`), and debug protocol client
+  (`MdlDebugClient`). Sole package permitted to spawn `racket` (`shell: false`).
+- **`packages/mdl-debug-adapter`** (M6B): Debug Adapter Protocol (`DAP`) stdio
+  server delegating runtime process spawning to `@mdl-tools/runtime`.
+- **`packages/vscode-mdl`** (M1/M3/M5/M6A/M6B): thin VS Code client launching
+  bundled `dist/server.js` (LSP) and `dist/debugAdapter.js` (DAP), retaining
+  client-side TextMate highlighting, folding, indentation, commenting, manual
+  lookup, and trust-gated runtime/listener/debugger frontends.
 
 ## Resolving Lossless, Error-Tolerant, Non-Evaluating Parsing Without Duplicating Lexical Rules
 

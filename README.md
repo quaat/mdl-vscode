@@ -34,15 +34,15 @@ See [docs/LANGUAGE-SUPPORT.md](docs/LANGUAGE-SUPPORT.md) for known limitations o
 
 See [docs/INSTALL.md](docs/INSTALL.md) for full GitHub Release artifact installation and SHA-256 checksum verification.
 
-### VS Code Extension (`0.4.0`)
+### VS Code Extension (`0.7.0`)
 ```bash
-code --install-extension dist/mdl-language-0.4.0.vsix
+code --install-extension dist/mdl-language-0.7.0.vsix
 ```
 
 ### Standalone Language Server, Linter & Formatter
 ```bash
 # Install from packed tarballs or workspace
-npm install -g ./dist/mdl-tools-language-server-0.4.0.tgz ./dist/mdl-tools-lint-0.4.0.tgz ./dist/mdl-tools-formatter-0.4.0.tgz
+npm install -g ./dist/mdl-tools-language-server-0.7.0.tgz ./dist/mdl-tools-lint-0.7.0.tgz ./dist/mdl-tools-formatter-0.7.0.tgz
 
 # Run stdio LSP server (for Neovim, Emacs eglot/lsp-mode, Helix, etc.)
 mdl-language-server --stdio
@@ -82,12 +82,13 @@ MDL_CI_STRICT=1 npm test
 MDL_CI_STRICT=1 node scripts/measure-false-positives.mjs
 MDL_CI_STRICT=1 npm run test:differential   # requires Racket + fetched corpora
 npm run test:integration                    # runs VS Code 1.90.2 Electron tests
-npm run package                             # builds dist/mdl-language-0.3.0.vsix
+npm run package                             # builds dist/mdl-language-0.7.0.vsix
 ```
 
 ## Documentation & Evidence
 
-- [Architecture](docs/ARCHITECTURE.md) & [ADRs](docs/adr/) (including [ADR-0011](docs/adr/0011-language-server-architecture.md) & [ADR-0012](docs/adr/0012-workspace-fload-and-binding-model.md))
-- [Conformance & Divergences](docs/CONFORMANCE.md) & [Syntax Traceability](docs/SYNTAX-TRACEABILITY.md)
-- [Security Model](docs/SECURITY.md) & [Diagnostics Reference](docs/DIAGNOSTICS.md)
-- [M1.1 Report](docs/evidence/M1.1/REPORT.md), [M2 Report](docs/evidence/M2/REPORT.md), [M2.1 Report](docs/evidence/M2.1/REPORT.md), [M3 Report](docs/evidence/M3/REPORT.md)
+- [Architecture](docs/ARCHITECTURE.md), [Development Plan](docs/DEVELOPMENT-PLAN.md), & [ADRs](docs/adr/) (`ADR-0001`–`ADR-0025`)
+- User Guides: [Install Guide](docs/INSTALL.md), [Running MDL](docs/RUNNING-MDL.md), [Testing MDL](docs/TESTING-MDL.md), [Interactive MDL](docs/INTERACTIVE-MDL.md), & [Debugging MDL](docs/DEBUGGING-MDL.md)
+- Protocols & Security: [Listener Protocol](docs/LISTENER-PROTOCOL.md), [Listener Threat Model](docs/LISTENER-THREAT-MODEL.md), [Debugger Protocol](docs/DEBUGGER-PROTOCOL.md), & [Security Model](docs/SECURITY.md)
+- Language & Conformance: [Language Support](docs/LANGUAGE-SUPPORT.md), [Conformance & Divergences](docs/CONFORMANCE.md), [Syntax Traceability](docs/SYNTAX-TRACEABILITY.md), & [Diagnostics Reference](docs/DIAGNOSTICS.md)
+- Milestone Reports: [M0](docs/evidence/M0/REPORT.md), [M1.1](docs/evidence/M1.1/REPORT.md), [M2](docs/evidence/M2/REPORT.md), [M2.1](docs/evidence/M2.1/REPORT.md), [M3](docs/evidence/M3/REPORT.md), [M3.1](docs/evidence/M3.1/REPORT.md), [M4](docs/evidence/M4/REPORT.md), [M5](docs/evidence/M5/REPORT.md), [M6A](docs/evidence/M6A/REPORT.md), & [M6B](docs/evidence/M6B/REPORT.md)
