@@ -12,9 +12,9 @@ function hasM6bRacket(): boolean {
   const exists = fs.existsSync(
     path.join(MDL_RACKET_WORKTREE, "mdl/debug-protocol.rkt")
   );
-  if (!exists && process.env.MDL_CI_STRICT === "1") {
+  if (!exists && process.env.MDL_REQUIRE_DEBUGGER === "1") {
     throw new Error(
-      `MDL_CI_STRICT=1 but mdl/debug-protocol.rkt not found at ${MDL_RACKET_WORKTREE}`
+      `MDL_REQUIRE_DEBUGGER=1 but mdl/debug-protocol.rkt not found at ${MDL_RACKET_WORKTREE}`
     );
   }
   return exists;
