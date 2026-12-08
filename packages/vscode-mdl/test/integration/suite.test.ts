@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { MdlDebugConfigurationProvider } from "../../src/runtime/debug";
 
 describe("MDL VS Code Extension Integration Suite", () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-vscode-int-"));
@@ -714,36 +715,24 @@ describe("MDL VS Code Extension Integration Suite", () => {
       // D3: MDL_RACKET_DIR env var must not be injected into launch configuration
       await cfg.update("runtime.mdlRacketPath", undefined, vscode.ConfigurationTarget.Global);
       process.env.MDL_RACKET_DIR = path.resolve(repoRoot, ".cache/corpora/mdl_racket_debugger");
-      let observedMdlRacketPath: unknown = "unset";
-      const trackerDisp = vscode.debug.registerDebugAdapterTrackerFactory("mdl", {
-        createDebugAdapterTracker(session) {
-          observedMdlRacketPath = session.configuration.mdlRacketPath;
-          return {};
-        },
-      });
-      try {
-        await vscode.debug.startDebugging(
-          vscode.workspace.workspaceFolders?.[0],
-          {
-            type: "mdl",
-            request: "launch",
-            name: "Env Ignored Test",
-            program: recFile,
-            rootDir: exDir,
-            stopOnEntry: true,
-          }
-        ).then(undefined, () => undefined);
-        assert.strictEqual(
-          observedMdlRacketPath === path.resolve(repoRoot, ".cache/corpora/mdl_racket_debugger"),
-          false,
-          "Expected MDL_RACKET_DIR env var not to be used"
-        );
-      } finally {
-        trackerDisp.dispose();
-        if (vscode.debug.activeDebugSession) {
-          await vscode.debug.stopDebugging(vscode.debug.activeDebugSession).then(undefined, () => undefined);
+      const provider = new MdlDebugConfigurationProvider();
+      const resolved = await provider.resolveDebugConfigurationWithSubstitutedVariables(
+        vscode.workspace.workspaceFolders?.[0],
+        {
+          type: "mdl",
+          request: "launch",
+          name: "Env Ignored Test",
+          program: recFile,
+          rootDir: exDir,
+          stopOnEntry: true,
         }
-      }
+      );
+      assert.ok(resolved, "Expected valid local MDL launch configuration to resolve");
+      assert.strictEqual(
+        resolved?.mdlRacketPath,
+        undefined,
+        "Expected MDL_RACKET_DIR env var not to be injected into mdlRacketPath"
+      );
     } finally {
       if (prevEnv === undefined) {
         delete process.env.MDL_RACKET_DIR;

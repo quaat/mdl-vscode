@@ -694,7 +694,12 @@ describe("@mdl-tools/debug-adapter DAP Session (offline)", function () {
 
     const exitCode = await new Promise<number | null>((resolve) => {
       child.once("exit", (code) => resolve(code));
-      child.kill("SIGTERM");
+      if (process.platform === "win32") {
+        // Windows has no POSIX SIGTERM handler; stdin EOF exercises clean disposal
+        child.stdin.end();
+      } else {
+        child.kill("SIGTERM");
+      }
     });
     assert.equal(exitCode, 0);
   });
