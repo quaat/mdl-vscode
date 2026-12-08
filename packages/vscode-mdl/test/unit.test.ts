@@ -142,6 +142,7 @@ describe("vscode-mdl Unit, Snippets, Manual Index, and Security Tests", () => {
       path.join(REPO_ROOT, "packages", "mdl-formatter", "src"),
       path.join(REPO_ROOT, "packages", "mdl-lint", "src"),
       path.join(REPO_ROOT, "packages", "mdl-language-server", "src"),
+      path.join(REPO_ROOT, "packages", "mdl-debug-adapter", "src"),
       path.join(PKG_ROOT, "src"),
     ];
     for (const dir of firstPartyDirs) {
@@ -170,7 +171,7 @@ describe("vscode-mdl Unit, Snippets, Manual Index, and Security Tests", () => {
       /\bworker_threads\b/,
       /require\(["'](?:node:)?(?:http|https|dgram|tls|dns)["']\)/,
     ];
-    for (const rel of ["dist/extension.js", "dist/server.js"]) {
+    for (const rel of ["dist/extension.js", "dist/server.js", "dist/debugAdapter.js"]) {
       const bundle = fs.readFileSync(path.join(PKG_ROOT, rel), "utf8");
       for (const re of bundleForbidden) {
         assert.strictEqual(re.test(bundle), false, `Forbidden API pattern ${re} found in ${rel}`);
