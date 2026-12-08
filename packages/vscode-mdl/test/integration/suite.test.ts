@@ -691,16 +691,14 @@ describe("MDL VS Code Extension Integration Suite", () => {
     const outsideFile = path.join(repoRoot, "examples/01-basics.mdl");
     const recFile = path.join(exDir, "rec.mdl");
 
-    let startedAny = false;
-    const startDisp = vscode.debug.onDidStartDebugSession(() => {
-      startedAny = true;
-    });
     const prevEnv = process.env.MDL_RACKET_DIR;
     const cfg = vscode.workspace.getConfiguration("mdl");
+    const provider = new MdlDebugConfigurationProvider();
+    const folder = vscode.workspace.workspaceFolders?.[0];
     try {
-      // D2: program outside canonical rootDir must be rejected
-      const outsideRes = await vscode.debug.startDebugging(
-        vscode.workspace.workspaceFolders?.[0],
+      // D2: program outside canonical rootDir, non-local scheme, or non-directory rootDir must be rejected
+      const outsideRes = await provider.resolveDebugConfigurationWithSubstitutedVariables(
+        folder,
         {
           type: "mdl",
           request: "launch",
@@ -709,15 +707,37 @@ describe("MDL VS Code Extension Integration Suite", () => {
           rootDir: exDir,
         }
       );
-      assert.strictEqual(outsideRes, false, "Expected program outside rootDir to be rejected");
-      assert.strictEqual(startedAny, false, "Expected no session to start for outside program");
+      assert.strictEqual(outsideRes, undefined, "Expected program outside rootDir to be rejected");
 
-      // D3: MDL_RACKET_DIR env var must not be injected into launch configuration
+      const schemeRes = await provider.resolveDebugConfigurationWithSubstitutedVariables(
+        folder,
+        {
+          type: "mdl",
+          request: "launch",
+          name: "Non-Local Scheme Test",
+          program: "untitled:foo.mdl",
+          rootDir: exDir,
+        }
+      );
+      assert.strictEqual(schemeRes, undefined, "Expected non-local program scheme to be rejected");
+
+      const fileRootRes = await provider.resolveDebugConfigurationWithSubstitutedVariables(
+        folder,
+        {
+          type: "mdl",
+          request: "launch",
+          name: "File Root Test",
+          program: recFile,
+          rootDir: recFile,
+        }
+      );
+      assert.strictEqual(fileRootRes, undefined, "Expected non-directory rootDir to be rejected");
+
+      // D3 & D1: MDL_RACKET_DIR env var must not be injected and extra keys must be stripped
       await cfg.update("runtime.mdlRacketPath", undefined, vscode.ConfigurationTarget.Global);
       process.env.MDL_RACKET_DIR = path.resolve(repoRoot, ".cache/corpora/mdl_racket_debugger");
-      const provider = new MdlDebugConfigurationProvider();
       const resolved = await provider.resolveDebugConfigurationWithSubstitutedVariables(
-        vscode.workspace.workspaceFolders?.[0],
+        folder,
         {
           type: "mdl",
           request: "launch",
@@ -725,6 +745,8 @@ describe("MDL VS Code Extension Integration Suite", () => {
           program: recFile,
           rootDir: exDir,
           stopOnEntry: true,
+          entryFile: outsideFile,
+          evilKey: "injected",
         }
       );
       assert.ok(resolved, "Expected valid local MDL launch configuration to resolve");
@@ -733,13 +755,22 @@ describe("MDL VS Code Extension Integration Suite", () => {
         undefined,
         "Expected MDL_RACKET_DIR env var not to be injected into mdlRacketPath"
       );
+      assert.strictEqual(
+        "entryFile" in (resolved ?? {}),
+        false,
+        "Expected entryFile to be stripped by allowlist"
+      );
+      assert.strictEqual(
+        "evilKey" in (resolved ?? {}),
+        false,
+        "Expected unknown keys to be stripped by allowlist"
+      );
     } finally {
       if (prevEnv === undefined) {
         delete process.env.MDL_RACKET_DIR;
       } else {
         process.env.MDL_RACKET_DIR = prevEnv;
       }
-      startDisp.dispose();
     }
   });
 });

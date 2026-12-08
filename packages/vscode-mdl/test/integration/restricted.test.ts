@@ -66,14 +66,22 @@ export async function runRestrictedChecks(): Promise<void> {
   const startDisp = vscode.debug.onDidStartDebugSession(() => {
     startedAnySession = true;
   });
+  let dbgTimer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const startedDbg = await vscode.debug.startDebugging(folder, {
-      type: "mdl",
-      request: "launch",
-      name: "Restricted Debug Test",
-      program: doc.uri.fsPath,
-      rootDir: folder.uri.fsPath,
-    });
+    const startedDbg = await Promise.race([
+      Promise.resolve(
+        vscode.debug.startDebugging(folder, {
+          type: "mdl",
+          request: "launch",
+          name: "Restricted Debug Test",
+          program: doc.uri.fsPath,
+          rootDir: folder.uri.fsPath,
+        })
+      ),
+      new Promise<false>((resolve) => {
+        dbgTimer = setTimeout(() => resolve(false), 3000);
+      }),
+    ]);
     assert.strictEqual(
       startedDbg,
       false,
@@ -84,7 +92,13 @@ export async function runRestrictedChecks(): Promise<void> {
       false,
       "Expected no debug session to start in Restricted Mode"
     );
+    assert.strictEqual(
+      vscode.debug.activeDebugSession,
+      undefined,
+      "Expected no active debug session in Restricted Mode"
+    );
   } finally {
+    if (dbgTimer) clearTimeout(dbgTimer);
     startDisp.dispose();
   }
 
