@@ -23,9 +23,10 @@ jobs:
           - os: windows-2022
             node: 22
             upload-vsix: false
-          - os: macos-15
-            node: 22
-            upload-vsix: false
+          # Disabled: macos-15 runners repeatedly hit GitHub's 15m provisioning queue timeout
+          # - os: macos-15
+          #   node: 22
+          #   upload-vsix: false
 
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -103,11 +104,12 @@ jobs:
             racket-variant: CS
             racket-arch: x64
             run-vscode: false
-          - os: macos-15
-            racket-version: "8.14"
-            racket-variant: CS
-            racket-arch: aarch64
-            run-vscode: false
+          # Disabled: macos-15 runners repeatedly hit GitHub's 15m provisioning queue timeout
+          # - os: macos-15
+          #   racket-version: "8.14"
+          #   racket-variant: CS
+          #   racket-arch: aarch64
+          #   run-vscode: false
 
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -176,11 +178,12 @@ jobs:
             racket-variant: CS
             racket-arch: x64
             run-vscode: false
-          - os: macos-15
-            racket-version: "8.14"
-            racket-variant: CS
-            racket-arch: aarch64
-            run-vscode: false
+          # Disabled: macos-15 runners repeatedly hit GitHub's 15m provisioning queue timeout
+          # - os: macos-15
+          #   racket-version: "8.14"
+          #   racket-variant: CS
+          #   racket-arch: aarch64
+          #   run-vscode: false
 
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -265,11 +268,12 @@ jobs:
             racket-variant: CS
             racket-arch: x64
             run-vscode: false
-          - os: macos-15
-            racket-version: "8.14"
-            racket-variant: CS
-            racket-arch: aarch64
-            run-vscode: false
+          # Disabled: macos-15 runners repeatedly hit GitHub's 15m provisioning queue timeout
+          # - os: macos-15
+          #   racket-version: "8.14"
+          #   racket-variant: CS
+          #   racket-arch: aarch64
+          #   run-vscode: false
 
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
