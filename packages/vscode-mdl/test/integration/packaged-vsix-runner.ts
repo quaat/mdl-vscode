@@ -268,8 +268,14 @@ export async function run(): Promise<void> {
     }
 
     if (process.env.MDL_REQUIRE_DEBUGGER === "1") {
+      const dbgSupported = Boolean(
+        (caps as { debugSupported?: boolean; listenerCapabilities?: { debugSupported?: boolean } })
+          ?.debugSupported ??
+          (caps as { listenerCapabilities?: { debugSupported?: boolean } })?.listenerCapabilities
+            ?.debugSupported
+      );
       assert.ok(
-        caps && (caps as { debugSupported?: boolean }).debugSupported,
+        dbgSupported,
         "MDL_REQUIRE_DEBUGGER=1 in packaged VSIX test but debugSupported !== true"
       );
       const dbgPath = path.join(folder.uri.fsPath, "vsix_debug.mdl");
