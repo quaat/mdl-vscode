@@ -52,6 +52,10 @@ export type DebugClientFactory = (
 const MAIN_THREAD_ID = 1;
 const MAX_FIRST_LINE_BYTES = 4096;
 const MAX_OUTPUT_CHUNK_CHARS = 32_768;
+const MAX_STACK_FRAMES = 200;
+const MAX_VARIABLES_CAP = 1000;
+const VARIABLE_PAGE_SIZE = 100;
+const NAMED_SCOPE_NAMES = new Set(["Locals", "Globals", "OBLISTs"]);
 
 function chunkTextUtf16Safe(text: string, maxChars = MAX_OUTPUT_CHUNK_CHARS): string[] {
   if (text.length <= maxChars) {
@@ -94,7 +98,10 @@ export class DapSession {
   private client: MdlDebugClient | undefined;
   private offEvent: (() => void) | undefined;
   private offExit: (() => void) | undefined;
+  private exitedEmitted = false;
   private terminatedEmitted = false;
+  private readonly namedScopeRefs = new Set<number>();
+  private readonly canonicalToClientPath = new Map<string, string>();
 
   constructor(
     private readonly sendMessage: (msg: DapResponse | DapEvent) => void,
@@ -118,7 +125,6 @@ export class DapSession {
             supportsCompletionsRequest: false,
             supportsModulesRequest: false,
           });
-          this.sendEvent("initialized");
           return;
         }
         case "launch": {
@@ -128,6 +134,12 @@ export class DapSession {
             this.sendError(req, "Launch requires 'program'");
             return;
           }
+          this.exitedEmitted = false;
+          this.terminatedEmitted = false;
+          this.namedScopeRefs.clear();
+          this.canonicalToClientPath.clear();
+          this.recordClientPath(rawEntry);
+
           const entryFile = path.resolve(rawEntry);
           const rootDir = path.resolve(
             launchArgs.rootDir ?? launchArgs.cwd ?? path.dirname(entryFile)
@@ -152,11 +164,8 @@ export class DapSession {
           this.client = client;
           this.offEvent = client.onEvent((ev) => this.forwardEvent(ev));
           this.offExit = client.onExit((info) => {
-            if (!this.terminatedEmitted) {
-              this.terminatedEmitted = true;
-              this.sendEvent("exited", { exitCode: info.code ?? 1 });
-              this.sendEvent("terminated");
-            }
+            this.emitExitedOnce(info.code ?? 1);
+            this.emitTerminatedOnce();
           });
 
           await client.start();
@@ -166,6 +175,7 @@ export class DapSession {
             entryFile,
             stopOnEntry: Boolean(launchArgs.stopOnEntry),
           });
+          this.sendEvent("initialized");
           this.sendResponse(req, {});
           return;
         }
@@ -174,25 +184,57 @@ export class DapSession {
           const sourceObj = (args.source ?? {}) as { path?: unknown };
           const sourcePath =
             typeof sourceObj.path === "string" ? sourceObj.path : "";
+          if (sourcePath.trim() === "") {
+            this.sendError(req, "setBreakpoints requires source.path");
+            return;
+          }
+          this.recordClientPath(sourcePath);
           const rawBps = Array.isArray(args.breakpoints) ? args.breakpoints : [];
           const lines: number[] = [];
+          const requestToValidIdx: number[] = [];
           for (const bp of rawBps) {
             if (
               bp &&
               typeof bp === "object" &&
-              typeof (bp as { line?: unknown }).line === "number"
+              typeof (bp as { line?: unknown }).line === "number" &&
+              Number.isFinite((bp as { line: number }).line)
             ) {
+              requestToValidIdx.push(lines.length);
               lines.push((bp as { line: number }).line);
+            } else {
+              requestToValidIdx.push(-1);
             }
           }
           const resolved = await client.setBreakpoints(sourcePath, lines);
-          this.sendResponse(req, {
-            breakpoints: resolved.map((bp) => ({
+          const mappedBps = rawBps.map((_, idx) => {
+            const validIdx = requestToValidIdx[idx];
+            if (validIdx < 0) {
+              return {
+                verified: false,
+                line: 0,
+                source: { path: sourcePath, name: path.basename(sourcePath) },
+                message: "Invalid breakpoint line",
+              };
+            }
+            const bp = validIdx < resolved.length ? resolved[validIdx] : undefined;
+            if (!bp) {
+              return {
+                verified: false,
+                line: lines[validIdx],
+                source: { path: sourcePath, name: path.basename(sourcePath) },
+                message: "Runtime did not return breakpoint status",
+              };
+            }
+            const clientPath = this.toClientPath(bp.source);
+            return {
               verified: bp.verified,
               line: bp.line,
-              source: { path: bp.source, name: path.basename(bp.source) },
+              source: { path: clientPath, name: path.basename(clientPath) },
               message: bp.message,
-            })),
+            };
+          });
+          this.sendResponse(req, {
+            breakpoints: mappedBps,
           });
           return;
         }
@@ -211,21 +253,31 @@ export class DapSession {
         case "stackTrace": {
           const client = this.requireClient();
           const startFrame =
-            typeof args.startFrame === "number" ? args.startFrame : 0;
-          const levels = typeof args.levels === "number" ? args.levels : 50;
+            typeof args.startFrame === "number" && args.startFrame >= 0
+              ? Math.floor(args.startFrame)
+              : 0;
+          const levels =
+            typeof args.levels === "number" && args.levels > 0
+              ? Math.min(Math.floor(args.levels), MAX_STACK_FRAMES)
+              : MAX_STACK_FRAMES;
           const res = await client.stackTrace(startFrame, levels);
           this.sendResponse(req, {
-            stackFrames: res.frames.map((f) => ({
-              id: f.id,
-              name: f.name,
-              source: f.source
-                ? { name: path.basename(f.source), path: f.source }
-                : undefined,
-              line: f.line ?? 0,
-              column: f.column ?? 0,
-              presentationHint:
-                f.attribution === "original" ? "normal" : "subtle",
-            })),
+            stackFrames: res.frames.map((f) => {
+              const clientPath = f.source
+                ? this.toClientPath(f.source)
+                : undefined;
+              return {
+                id: f.id,
+                name: f.name,
+                source: clientPath
+                  ? { name: path.basename(clientPath), path: clientPath }
+                  : undefined,
+                line: f.line ?? 0,
+                column: f.column ?? 0,
+                presentationHint:
+                  f.attribution === "original" ? "normal" : "subtle",
+              };
+            }),
             totalFrames: res.totalFrames,
           });
           return;
@@ -234,6 +286,11 @@ export class DapSession {
           const client = this.requireClient();
           const frameId = typeof args.frameId === "number" ? args.frameId : 0;
           const scopes = await client.scopes(frameId);
+          for (const s of scopes) {
+            if (NAMED_SCOPE_NAMES.has(s.name)) {
+              this.namedScopeRefs.add(s.variablesReference);
+            }
+          }
           this.sendResponse(req, {
             scopes: scopes.map((s) => ({
               name: s.name,
@@ -249,16 +306,66 @@ export class DapSession {
             typeof args.variablesReference === "number"
               ? args.variablesReference
               : 0;
-          const start = typeof args.start === "number" ? args.start : 0;
-          const count = typeof args.count === "number" ? args.count : 100;
-          const res = await client.variables(variablesReference, start, count);
+          const start =
+            typeof args.start === "number" && args.start >= 0
+              ? Math.floor(args.start)
+              : 0;
+          const requestedCount =
+            typeof args.count === "number" && args.count > 0
+              ? Math.min(Math.floor(args.count), MAX_VARIABLES_CAP)
+              : MAX_VARIABLES_CAP;
+
+          const collected: Array<{
+            name: string;
+            value: string;
+            type: string;
+            variablesReference: number;
+          }> = [];
+          let totalVariables = 0;
+          let offset = start;
+          while (collected.length < requestedCount) {
+            const pageSize = Math.min(
+              VARIABLE_PAGE_SIZE,
+              requestedCount - collected.length
+            );
+            const res = await client.variables(
+              variablesReference,
+              offset,
+              pageSize
+            );
+            totalVariables = res.totalVariables;
+            if (res.variables.length === 0) {
+              break;
+            }
+            for (const v of res.variables) {
+              collected.push({
+                name: v.name,
+                value: v.value,
+                type: v.type,
+                variablesReference: v.variablesReference,
+              });
+            }
+            offset += res.variables.length;
+            if (offset >= totalVariables) {
+              break;
+            }
+          }
+
+          if (this.namedScopeRefs.has(variablesReference)) {
+            collected.sort((a, b) => a.name.localeCompare(b.name));
+          }
+          const remaining = totalVariables - (start + collected.length);
+          if (remaining > 0) {
+            collected.push({
+              name: "...",
+              value: `${remaining} more not shown`,
+              type: "info",
+              variablesReference: 0,
+            });
+          }
+
           this.sendResponse(req, {
-            variables: res.variables.map((v) => ({
-              name: v.name,
-              value: v.value,
-              type: v.type,
-              variablesReference: v.variablesReference,
-            })),
+            variables: collected,
           });
           return;
         }
@@ -324,6 +431,40 @@ export class DapSession {
     this.offEvent = undefined;
     this.offExit = undefined;
     this.client = undefined;
+    this.namedScopeRefs.clear();
+  }
+
+  private recordClientPath(clientPath: string): void {
+    const resolved = path.resolve(clientPath);
+    if (resolved !== clientPath) {
+      this.canonicalToClientPath.set(resolved, clientPath);
+    }
+    try {
+      const canonical = fs.realpathSync(resolved);
+      if (canonical !== clientPath) {
+        this.canonicalToClientPath.set(canonical, clientPath);
+      }
+    } catch {
+      // File may not exist yet on disk
+    }
+  }
+
+  private toClientPath(runtimePath: string): string {
+    return this.canonicalToClientPath.get(runtimePath) ?? runtimePath;
+  }
+
+  private emitExitedOnce(exitCode: number): void {
+    if (!this.exitedEmitted) {
+      this.exitedEmitted = true;
+      this.sendEvent("exited", { exitCode });
+    }
+  }
+
+  private emitTerminatedOnce(): void {
+    if (!this.terminatedEmitted) {
+      this.terminatedEmitted = true;
+      this.sendEvent("terminated");
+    }
   }
 
   private requireClient(): MdlDebugClient {
@@ -346,6 +487,7 @@ export class DapSession {
         return;
       }
       case "stopped":
+        this.namedScopeRefs.clear();
         this.sendEvent("stopped", {
           reason: ev.reason,
           threadId: MAIN_THREAD_ID,
@@ -354,33 +496,33 @@ export class DapSession {
         });
         return;
       case "continued":
+        this.namedScopeRefs.clear();
         this.sendEvent("continued", {
           threadId: MAIN_THREAD_ID,
           allThreadsContinued: true,
         });
         return;
-      case "breakpoint":
+      case "breakpoint": {
+        const clientPath = this.toClientPath(ev.breakpoint.source);
         this.sendEvent("breakpoint", {
           reason: "changed",
           breakpoint: {
             verified: ev.breakpoint.verified,
             line: ev.breakpoint.line,
             source: {
-              path: ev.breakpoint.source,
-              name: path.basename(ev.breakpoint.source),
+              path: clientPath,
+              name: path.basename(clientPath),
             },
             message: ev.breakpoint.message,
           },
         });
         return;
+      }
       case "exited":
-        this.sendEvent("exited", { exitCode: ev.exitCode });
+        this.emitExitedOnce(ev.exitCode);
         return;
       case "terminated":
-        if (!this.terminatedEmitted) {
-          this.terminatedEmitted = true;
-          this.sendEvent("terminated");
-        }
+        this.emitTerminatedOnce();
         return;
       default:
         return;
