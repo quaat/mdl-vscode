@@ -17,6 +17,7 @@ import {
   validateExecutionDirectory,
 } from "./config";
 import { RuntimeDiagnosticManager } from "./diagnostics";
+import { registerDebugFeatures } from "./debug";
 import { disposeListenerFeatures, registerListenerFeatures } from "./listenerFrontend";
 import { registerCreateProjectCommand } from "./scaffold";
 import { runInTerminal } from "./terminal";
@@ -37,6 +38,7 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
   registerMdlTestController(context, runner, diags, channel);
   registerCreateProjectCommand(context);
   registerListenerFeatures(context, diags, channel);
+  registerDebugFeatures(context);
 
   context.subscriptions.push(
     diags,
@@ -57,6 +59,7 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
         channel.appendLine(`  #lang mdl: ${res.capabilities.langMdlSupported}`);
         channel.appendLine(`  mdl/loader (FLOAD): ${res.capabilities.loaderSupported}`);
         channel.appendLine(`  listener (persistent): ${res.capabilities.listenerSupported ?? false}`);
+        channel.appendLine(`  debugger (native): ${res.capabilities.debugSupported ?? false}`);
       } else if (res.stderr) {
         channel.appendLine(res.stderr);
       }

@@ -61,5 +61,46 @@ export async function runRestrictedChecks(): Promise<void> {
     assert.strictEqual(res, undefined, `Expected ${cmd} to return undefined in Restricted Mode`);
   }
 
-  console.log("[restricted-mode] PASS: isTrusted=false, folding, commenting, LSP hover, execution, and listener refusal verified");
+  // Verify MDL debugging refuses cleanly in Restricted Mode via VS Code's debug API
+  let startedAnySession = false;
+  const startDisp = vscode.debug.onDidStartDebugSession(() => {
+    startedAnySession = true;
+  });
+  let dbgTimer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const startedDbg = await Promise.race([
+      Promise.resolve(
+        vscode.debug.startDebugging(folder, {
+          type: "mdl",
+          request: "launch",
+          name: "Restricted Debug Test",
+          program: doc.uri.fsPath,
+          rootDir: folder.uri.fsPath,
+        })
+      ),
+      new Promise<false>((resolve) => {
+        dbgTimer = setTimeout(() => resolve(false), 3000);
+      }),
+    ]);
+    assert.strictEqual(
+      startedDbg,
+      false,
+      "Expected vscode.debug.startDebugging to resolve false in Restricted Mode"
+    );
+    assert.strictEqual(
+      startedAnySession,
+      false,
+      "Expected no debug session to start in Restricted Mode"
+    );
+    assert.strictEqual(
+      vscode.debug.activeDebugSession,
+      undefined,
+      "Expected no active debug session in Restricted Mode"
+    );
+  } finally {
+    if (dbgTimer) clearTimeout(dbgTimer);
+    startDisp.dispose();
+  }
+
+  console.log("[restricted-mode] PASS: isTrusted=false, folding, commenting, LSP hover, execution, listener, and debugger refusal verified");
 }

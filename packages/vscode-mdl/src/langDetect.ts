@@ -1,6 +1,5 @@
 import * as vscode from "vscode";
-
-const LANG_MDL_RE = /^#lang\s+mdl(?:\s|$)/;
+import { isLangMdlFirstLine } from "@mdl-tools/runtime";
 
 async function checkAndSwitchDocument(document: vscode.TextDocument): Promise<void> {
   if (document.languageId !== "racket" && document.languageId !== "plaintext") {
@@ -13,7 +12,7 @@ async function checkAndSwitchDocument(document: vscode.TextDocument): Promise<vo
 
   if (document.lineCount === 0) return;
   const firstLine = document.lineAt(0).text;
-  if (LANG_MDL_RE.test(firstLine)) {
+  if (isLangMdlFirstLine(firstLine)) {
     await vscode.languages.setTextDocumentLanguage(document, "mdl");
   }
 }

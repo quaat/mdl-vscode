@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { MdlDebugConfigurationProvider } from "../../src/runtime/debug";
 
 describe("MDL VS Code Extension Integration Suite", () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-vscode-int-"));
@@ -578,6 +579,198 @@ describe("MDL VS Code Extension Integration Suite", () => {
       }
     } finally {
       await cfg.update("runtime.mdlRacketPath", undefined, vscode.ConfigurationTarget.Global);
+    }
+  });
+
+  it("launches M6B native MDL debugger via DAP when mdl-racket is configured", async function () {
+    this.timeout(45_000);
+    const repoRoot = path.resolve(__dirname, "../../../../..");
+    const m6bWorktree =
+      process.env.MDL_RACKET_DIR ||
+      path.resolve(repoRoot, ".cache/corpora/mdl_racket_debugger");
+    const hasDebugProto = fs.existsSync(
+      path.join(m6bWorktree, "mdl/debug-protocol.rkt")
+    );
+    if (!hasDebugProto) {
+      if (process.env.MDL_REQUIRE_DEBUGGER === "1") {
+        assert.fail(`MDL_REQUIRE_DEBUGGER=1 but mdl/debug-protocol.rkt not found at ${m6bWorktree}`);
+      }
+      this.skip();
+      return;
+    }
+
+    const cfg = vscode.workspace.getConfiguration("mdl");
+    await cfg.update("runtime.mdlRacketPath", m6bWorktree, vscode.ConfigurationTarget.Global);
+
+    const exDir = path.join(repoRoot, "examples/07-debugger");
+    const recPath = path.join(exDir, "rec.mdl");
+    let trackerDisp: vscode.Disposable | undefined;
+    let termDisp: vscode.Disposable | undefined;
+    let stoppedTimer: ReturnType<typeof setTimeout> | undefined;
+    let termTimer: ReturnType<typeof setTimeout> | undefined;
+    let activeSession: vscode.DebugSession | undefined;
+    try {
+      const recDoc = await vscode.workspace.openTextDocument(recPath);
+      await vscode.window.showTextDocument(recDoc);
+
+      let stoppedObserved = false;
+      let terminated = false;
+
+      const stoppedPromise = new Promise<void>((resolve, reject) => {
+        stoppedTimer = setTimeout(
+          () => reject(new Error("Timed out waiting for DAP stopped event")),
+          25_000
+        );
+        trackerDisp = vscode.debug.registerDebugAdapterTrackerFactory("mdl", {
+          createDebugAdapterTracker(session) {
+            activeSession = session;
+            return {
+              onDidSendMessage(msg: { type?: string; event?: string; body?: { reason?: string } }) {
+                if (msg.type === "event" && msg.event === "stopped" && !stoppedObserved) {
+                  stoppedObserved = true;
+                  if (stoppedTimer) clearTimeout(stoppedTimer);
+                  resolve();
+                }
+              },
+            };
+          },
+        });
+      });
+
+      const termPromise = new Promise<void>((resolve, reject) => {
+        termTimer = setTimeout(
+          () => reject(new Error("Timed out waiting for debug session termination")),
+          25_000
+        );
+        termDisp = vscode.debug.onDidTerminateDebugSession((s) => {
+          if (s.type === "mdl") {
+            terminated = true;
+            if (termTimer) clearTimeout(termTimer);
+            termDisp?.dispose();
+            resolve();
+          }
+        });
+      });
+
+      const started = await vscode.debug.startDebugging(
+        vscode.workspace.workspaceFolders?.[0],
+        {
+          type: "mdl",
+          request: "launch",
+          name: "Integration Debug Test",
+          program: recPath,
+          rootDir: exDir,
+          stopOnEntry: true,
+        }
+      );
+      assert.strictEqual(started, true, "Expected vscode.debug.startDebugging to succeed");
+
+      await stoppedPromise;
+      assert.ok(activeSession, "Expected active MDL debug session");
+      const stack = await activeSession!.customRequest("stackTrace", { threadId: 1 });
+      assert.ok(Array.isArray(stack.stackFrames) && stack.stackFrames.length >= 1);
+      await activeSession!.customRequest("continue", { threadId: 1 });
+      await termPromise;
+      assert.strictEqual(terminated, true);
+    } finally {
+      if (stoppedTimer) clearTimeout(stoppedTimer);
+      if (termTimer) clearTimeout(termTimer);
+      trackerDisp?.dispose();
+      termDisp?.dispose();
+      if (activeSession) {
+        await vscode.debug.stopDebugging(activeSession).then(undefined, () => undefined);
+      }
+      await cfg.update("runtime.mdlRacketPath", undefined, vscode.ConfigurationTarget.Global);
+    }
+  });
+
+  it("D2 & D3: rejects program outside rootDir and ignores MDL_RACKET_DIR env var", async function () {
+    this.timeout(20_000);
+    const repoRoot = path.resolve(__dirname, "../../../../..");
+    const exDir = path.join(repoRoot, "examples/07-debugger");
+    const outsideFile = path.join(repoRoot, "examples/01-basics.mdl");
+    const recFile = path.join(exDir, "rec.mdl");
+
+    const prevEnv = process.env.MDL_RACKET_DIR;
+    const cfg = vscode.workspace.getConfiguration("mdl");
+    const provider = new MdlDebugConfigurationProvider();
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    try {
+      // D2: program outside canonical rootDir, non-local scheme, or non-directory rootDir must be rejected
+      const outsideRes = await provider.resolveDebugConfigurationWithSubstitutedVariables(
+        folder,
+        {
+          type: "mdl",
+          request: "launch",
+          name: "Outside Root Test",
+          program: outsideFile,
+          rootDir: exDir,
+        }
+      );
+      assert.strictEqual(outsideRes, undefined, "Expected program outside rootDir to be rejected");
+
+      const schemeRes = await provider.resolveDebugConfigurationWithSubstitutedVariables(
+        folder,
+        {
+          type: "mdl",
+          request: "launch",
+          name: "Non-Local Scheme Test",
+          program: "untitled:foo.mdl",
+          rootDir: exDir,
+        }
+      );
+      assert.strictEqual(schemeRes, undefined, "Expected non-local program scheme to be rejected");
+
+      const fileRootRes = await provider.resolveDebugConfigurationWithSubstitutedVariables(
+        folder,
+        {
+          type: "mdl",
+          request: "launch",
+          name: "File Root Test",
+          program: recFile,
+          rootDir: recFile,
+        }
+      );
+      assert.strictEqual(fileRootRes, undefined, "Expected non-directory rootDir to be rejected");
+
+      // D3 & D1: MDL_RACKET_DIR env var must not be injected and extra keys must be stripped
+      await cfg.update("runtime.mdlRacketPath", undefined, vscode.ConfigurationTarget.Global);
+      process.env.MDL_RACKET_DIR = path.resolve(repoRoot, ".cache/corpora/mdl_racket_debugger");
+      const resolved = await provider.resolveDebugConfigurationWithSubstitutedVariables(
+        folder,
+        {
+          type: "mdl",
+          request: "launch",
+          name: "Env Ignored Test",
+          program: recFile,
+          rootDir: exDir,
+          stopOnEntry: true,
+          entryFile: outsideFile,
+          evilKey: "injected",
+        }
+      );
+      assert.ok(resolved, "Expected valid local MDL launch configuration to resolve");
+      assert.strictEqual(
+        resolved?.mdlRacketPath,
+        undefined,
+        "Expected MDL_RACKET_DIR env var not to be injected into mdlRacketPath"
+      );
+      assert.strictEqual(
+        "entryFile" in (resolved ?? {}),
+        false,
+        "Expected entryFile to be stripped by allowlist"
+      );
+      assert.strictEqual(
+        "evilKey" in (resolved ?? {}),
+        false,
+        "Expected unknown keys to be stripped by allowlist"
+      );
+    } finally {
+      if (prevEnv === undefined) {
+        delete process.env.MDL_RACKET_DIR;
+      } else {
+        process.env.MDL_RACKET_DIR = prevEnv;
+      }
     }
   });
 });

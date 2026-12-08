@@ -9,6 +9,7 @@ import {
   probeRuntime,
   runMdlTests,
 } from "../packages/mdl-runtime/out/src/index.js";
+import { DapSession } from "../packages/mdl-debug-adapter/out/src/dap.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -16,18 +17,19 @@ const mdlRacketDir =
   process.env.MDL_RACKET_DIR?.trim() || path.join(ROOT, ".cache", "corpora", "mdl_racket");
 const strict = process.env.MDL_CI_STRICT === "1";
 const requireListener = process.env.MDL_REQUIRE_LISTENER === "1";
+const requireDebugger = process.env.MDL_REQUIRE_DEBUGGER === "1";
 
 async function main() {
   if (!fs.existsSync(mdlRacketDir)) {
     const msg = "[verify-examples] Pinned mdl_racket corpus not found; skipping";
-    if (strict || requireListener) throw new Error(msg);
+    if (strict || requireListener || requireDebugger) throw new Error(msg);
     console.log(msg);
     return;
   }
 
   const probe = await probeRuntime({ mdlRacketPath: mdlRacketDir });
   if (!probe.ok) {
-    if (!strict && !requireListener && probe.errorCode === "RACKET_NOT_FOUND") {
+    if (!strict && !requireListener && !requireDebugger && probe.errorCode === "RACKET_NOT_FOUND") {
       console.log(`[verify-examples] ${probe.message} (skipping non-strict)`);
       return;
     }
@@ -187,7 +189,11 @@ async function main() {
   let listenerChecked = false;
   if (probe.capabilities?.listenerSupported) {
     const ex6Root = path.join(ROOT, "examples/06-interactive-listener");
-    const session = new MdlListenerSession({ rootDir: ex6Root, config: runtime });
+    const session = new MdlListenerSession({
+      rootDir: ex6Root,
+      config: runtime,
+      startTimeoutMs: 30_000,
+    });
     try {
       await session.start();
       const loadRes = await session.load("defs.mud");
@@ -205,8 +211,77 @@ async function main() {
     }
   }
 
+  // 8. Native debugger example (mandatory when MDL_REQUIRE_DEBUGGER=1)
+  let debuggerChecked = false;
+  if (requireDebugger) {
+    const debugProtoPath = path.join(mdlRacketDir, "mdl", "debug-protocol.rkt");
+    if (!fs.existsSync(debugProtoPath)) {
+      throw new Error(`[verify-examples] MDL_REQUIRE_DEBUGGER=1 but missing ${debugProtoPath}`);
+    }
+    const ex7Root = path.join(ROOT, "examples/07-debugger");
+    const runDapCase = async (entryFile, bpFile, bpLine) => {
+      const msgs = [];
+      const waiters = [];
+      let seq = 1;
+      const session = new DapSession((m) => {
+        msgs.push(m);
+        for (const w of waiters.splice(0, waiters.length)) w();
+      });
+      const req = async (command, args) => {
+        const s = seq++;
+        await session.handleRequest({ seq: s, type: "request", command, arguments: args });
+        const r = msgs.find((m) => m.type === "response" && m.request_seq === s);
+        if (!r || !r.success) throw new Error(`DAP ${command} failed: ${JSON.stringify(r)}`);
+        return r;
+      };
+      const waitEv = async (eventName, afterIdx = 0) => {
+        const deadline = Date.now() + 20_000;
+        while (true) {
+          for (let i = afterIdx; i < msgs.length; i++) {
+            if (msgs[i].type === "event" && msgs[i].event === eventName) {
+              return { ev: msgs[i], idx: i };
+            }
+          }
+          if (Date.now() > deadline) throw new Error(`Timed out waiting for DAP event ${eventName}`);
+          await new Promise((res) => {
+            const t = setTimeout(res, 50);
+            waiters.push(() => {
+              clearTimeout(t);
+              res();
+            });
+          });
+        }
+      };
+      try {
+        await req("initialize", { adapterID: "mdl" });
+        await req("launch", {
+          program: entryFile,
+          rootDir: ex7Root,
+          mdlRacketPath: mdlRacketDir,
+          stopOnEntry: false,
+        });
+        await waitEv("initialized");
+        await req("setBreakpoints", { source: { path: bpFile }, breakpoints: [{ line: bpLine }] });
+        await req("configurationDone", {});
+        const s1 = await waitEv("stopped");
+        assert.strictEqual(s1.ev.body?.reason, "breakpoint");
+        await req("setBreakpoints", { source: { path: bpFile }, breakpoints: [] });
+        await req("continue", { threadId: 1 });
+        const ex = await waitEv("exited");
+        assert.strictEqual(ex.ev.body?.exitCode, 0);
+      } finally {
+        await req("disconnect", { terminateDebuggee: true }).catch(() => undefined);
+      }
+    };
+
+    await runDapCase(path.join(ex7Root, "rec.mdl"), path.join(ex7Root, "rec.mdl"), 4);
+    await runDapCase(path.join(ex7Root, "main.mud"), path.join(ex7Root, "lib.mud"), 2);
+    debuggerChecked = true;
+    console.log("[verify-examples] examples/07-debugger PASS");
+  }
+
   console.log(
-    `[verify-examples] PASS: all examples verified${websrvChecked ? " + mdl_websrv check" : ""}${listenerChecked ? " + interactive listener" : ""}`
+    `[verify-examples] PASS: all examples verified${websrvChecked ? " + mdl_websrv check" : ""}${listenerChecked ? " + interactive listener" : ""}${debuggerChecked ? " + native debugger" : ""}`
   );
 }
 

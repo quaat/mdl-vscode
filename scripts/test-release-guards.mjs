@@ -64,6 +64,58 @@ try {
   );
   assert.throws(() => verifyPackageContents({ rootDir: tmp, version: "0.3.1" }));
 
+  // Minimal valid ZIP builder (STORE, no compression) to test VSIX required-entry guard
+  function buildMinimalZip(entryNames) {
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+    for (const name of entryNames) {
+      const nameBuf = Buffer.from(name, "utf8");
+      const lfh = Buffer.alloc(30 + nameBuf.length);
+      lfh.writeUInt32LE(0x04034b50, 0);
+      lfh.writeUInt16LE(20, 4);
+      lfh.writeUInt16LE(nameBuf.length, 26);
+      nameBuf.copy(lfh, 30);
+      localParts.push(lfh);
+
+      const cdh = Buffer.alloc(46 + nameBuf.length);
+      cdh.writeUInt32LE(0x02014b50, 0);
+      cdh.writeUInt16LE(20, 4);
+      cdh.writeUInt16LE(20, 6);
+      cdh.writeUInt16LE(nameBuf.length, 28);
+      cdh.writeUInt32LE(offset, 42);
+      nameBuf.copy(cdh, 46);
+      centralParts.push(cdh);
+
+      offset += lfh.length;
+    }
+    const cdBuf = Buffer.concat(centralParts);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(entryNames.length, 8);
+    eocd.writeUInt16LE(entryNames.length, 10);
+    eocd.writeUInt32LE(cdBuf.length, 12);
+    eocd.writeUInt32LE(offset, 16);
+    return Buffer.concat([...localParts, cdBuf, eocd]);
+  }
+
+  const vsixWithoutDebugAdapter = buildMinimalZip([
+    "extension/package.json",
+    "extension/dist/extension.js",
+    "extension/dist/server.js",
+    "extension/syntaxes/mdl.tmLanguage.json",
+    "extension/language-configuration.json",
+    "extension/snippets/mdl.code-snippets",
+    "extension/schemas/mdl.project.schema.json",
+    "extension/data/manual-index.json",
+    "extension/LICENSE.txt",
+  ]);
+  fs.writeFileSync(path.join(tmp, "dist", "mdl-language-0.3.1.vsix"), vsixWithoutDebugAdapter);
+  assert.throws(
+    () => verifyPackageContents({ rootDir: tmp, version: "0.3.1" }),
+    /Missing required entry: extension\/dist\/debugAdapter\.js/
+  );
+
   console.log("[test-release-guards] PASS: malformed tags, version mismatches, missing & unexpected artifacts rejected");
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

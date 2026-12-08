@@ -12,9 +12,10 @@ A maintainable Visual Studio Code extension, Language Server (`mdl-language-serv
 - **M3.1 (Production Stabilization)**: `PASS` (`0.3.1` RC) — [M3.1 Report](docs/evidence/M3.1/REPORT.md) | [Install Guide](docs/INSTALL.md)
 - **M4 (Conservative Formatter)**: `PASS` (`0.4.0` RC) — [M4 Report](docs/evidence/M4/REPORT.md) | [Formatter Conformance](docs/evidence/M4/FORMATTER-CONFORMANCE.md) | [M4 Performance](docs/evidence/M4/PERFORMANCE.md)
 - **M5 (Integrated MDL-Racket Developer Experience)**: `PASS` (`v0.5.0`, `v0.5.1`) — [M5 Report](docs/evidence/M5/REPORT.md) | [Runtime Compatibility](docs/evidence/M5/RUNTIME-COMPATIBILITY.md) | [Running MDL](docs/RUNNING-MDL.md) | [Testing MDL](docs/TESTING-MDL.md) | [M6 Feasibility](docs/M6-DEBUGGER-FEASIBILITY.md)
-- **M5.2 & M6A (Interactive MDL Listener)**: `IN PROGRESS` (`0.6.0` — local unit/runtime/packaging `PASS`, headless Electron `BLOCKED` pending CI) — [M6A Report](docs/evidence/M6A/REPORT.md) | [Interactive MDL](docs/INTERACTIVE-MDL.md) | [Listener Protocol](docs/LISTENER-PROTOCOL.md) | [Listener Threat Model](docs/LISTENER-THREAT-MODEL.md) | [Example 06](examples/06-interactive-listener/README.md)
+- **M5.2 & M6A (Interactive MDL Listener)**: `IN REVIEW` (`0.6.0` — PR #6 open) — [M6A Report](docs/evidence/M6A/REPORT.md) | [Interactive MDL](docs/INTERACTIVE-MDL.md) | [Listener Protocol](docs/LISTENER-PROTOCOL.md) | [Listener Threat Model](docs/LISTENER-THREAT-MODEL.md) | [Example 06](examples/06-interactive-listener/README.md)
+- **M6B (Native MDL Source-Level Debugger)**: `IN REVIEW` (`0.7.0` — PR #7 open; `real-debugger` CI passing on Linux/Windows `d5445ca` and macOS `9c8e09b`) — [M6B Report](docs/evidence/M6B/REPORT.md) | [Debugging MDL](docs/DEBUGGING-MDL.md) | [Debugger Protocol](docs/DEBUGGER-PROTOCOL.md) | [Example 07](examples/07-debugger/README.md)
 
-## Supported and Unsupported Capabilities (`0.6.0`)
+## Supported and Unsupported Capabilities (`0.7.0`)
 
 - **Supported**:
   - `.mdl`/`.mud` and `#lang mdl` detection, TextMate grammar generated from a single lexical spec, bracket matching, code folding, on-type indentation, object-aware commenting (`Ctrl+/` / `Cmd+/`), 14 snippets, offline Appendix 8 manual lookup, Restricted Mode (`untrustedWorkspaces: "limited"`), limited virtual workspaces (`virtualWorkspaces: "limited"`), and `mdl.project.json` schema validation (including `execution`).
@@ -24,8 +25,8 @@ A maintainable Visual Studio Code extension, Language Server (`mdl-language-serv
   - `@mdl-tools/formatter` & `mdl-fmt` (conservative non-evaluating document/range formatting, `mdl-fmt --check/--write/--diff/--stdin`, `mdl.project.json` `format` config, pre/post-edit AST & token-preservation validation).
   - `@mdl-tools/language-server` (`mdl-language-server --stdio`: `hover`, `completion` with prefix preservation, `signatureHelp`, `documentSymbol`, `workspace/symbol`, `definition`, `references`, `documentHighlight`, `documentFormatting`, `documentRangeFormatting`, `semanticTokens/full`, `publishDiagnostics`, `mdl.inspectCandidates`).
   - `@mdl-tools/lint` (`text`, `json`, `sarif` 2.1.0, `--strict`, `--max-file-size`, `--quiet`, `--allow-empty`, `mdl.project.json` auto-discovery).
-  - `@mdl-tools/runtime` & VS Code execution/testing/listener (trust-gated `#lang mdl` and historical `FLOAD` execution via `mdl/loader`, `MDL: Check Runtime Installation`, `Run Current File`, `Run Project`, `Stop Execution`, `Create Project`, persistent interactive listener with 8 `mdl.*` commands, dedicated `mdl-runtime` diagnostics, and static test discovery + `TestController`).
-- **Unsupported**: Debug Adapter Protocol (breakpoints/stepping/frame inspection), loading `#lang mdl` modules into persistent listener sessions, automated rename refactoring, and automatic runtime installation.
+  - `@mdl-tools/runtime`, `@mdl-tools/debug-adapter`, & VS Code execution/testing/listener/debugger (trust-gated `#lang mdl` and historical `FLOAD` execution via `mdl/loader`, `MDL: Check Runtime Installation`, `Run Current File`, `Run Project`, `Stop Execution`, `Create Project`, persistent interactive listener with 8 `mdl.*` commands, native `mdl` DAP source-level debugger with breakpoints/stepping/Locals/Globals/OBLISTs, dedicated `mdl-runtime` diagnostics, and static test discovery + `TestController`).
+- **Unsupported**: Program standard input (`stdin`) during debugging, conditional breakpoints, expression evaluation in debug hover/watch, `setVariable`, loading `#lang mdl` modules into persistent listener sessions, automated rename refactoring, and automatic runtime installation.
 
 See [docs/LANGUAGE-SUPPORT.md](docs/LANGUAGE-SUPPORT.md) for known limitations of static MDL resolution.
 
@@ -33,15 +34,15 @@ See [docs/LANGUAGE-SUPPORT.md](docs/LANGUAGE-SUPPORT.md) for known limitations o
 
 See [docs/INSTALL.md](docs/INSTALL.md) for full GitHub Release artifact installation and SHA-256 checksum verification.
 
-### VS Code Extension (`0.4.0`)
+### VS Code Extension (`0.7.0`)
 ```bash
-code --install-extension dist/mdl-language-0.4.0.vsix
+code --install-extension dist/mdl-language-0.7.0.vsix
 ```
 
 ### Standalone Language Server, Linter & Formatter
 ```bash
 # Install from packed tarballs or workspace
-npm install -g ./dist/mdl-tools-language-server-0.4.0.tgz ./dist/mdl-tools-lint-0.4.0.tgz ./dist/mdl-tools-formatter-0.4.0.tgz
+npm install -g ./dist/mdl-tools-language-server-0.7.0.tgz ./dist/mdl-tools-lint-0.7.0.tgz ./dist/mdl-tools-formatter-0.7.0.tgz
 
 # Run stdio LSP server (for Neovim, Emacs eglot/lsp-mode, Helix, etc.)
 mdl-language-server --stdio
@@ -81,12 +82,13 @@ MDL_CI_STRICT=1 npm test
 MDL_CI_STRICT=1 node scripts/measure-false-positives.mjs
 MDL_CI_STRICT=1 npm run test:differential   # requires Racket + fetched corpora
 npm run test:integration                    # runs VS Code 1.90.2 Electron tests
-npm run package                             # builds dist/mdl-language-0.3.0.vsix
+npm run package                             # builds dist/mdl-language-0.7.0.vsix
 ```
 
 ## Documentation & Evidence
 
-- [Architecture](docs/ARCHITECTURE.md) & [ADRs](docs/adr/) (including [ADR-0011](docs/adr/0011-language-server-architecture.md) & [ADR-0012](docs/adr/0012-workspace-fload-and-binding-model.md))
-- [Conformance & Divergences](docs/CONFORMANCE.md) & [Syntax Traceability](docs/SYNTAX-TRACEABILITY.md)
-- [Security Model](docs/SECURITY.md) & [Diagnostics Reference](docs/DIAGNOSTICS.md)
-- [M1.1 Report](docs/evidence/M1.1/REPORT.md), [M2 Report](docs/evidence/M2/REPORT.md), [M2.1 Report](docs/evidence/M2.1/REPORT.md), [M3 Report](docs/evidence/M3/REPORT.md)
+- [Architecture](docs/ARCHITECTURE.md), [Development Plan](docs/DEVELOPMENT-PLAN.md), & [ADRs](docs/adr/) (`ADR-0001`–`ADR-0025`)
+- User Guides: [Install Guide](docs/INSTALL.md), [Running MDL](docs/RUNNING-MDL.md), [Testing MDL](docs/TESTING-MDL.md), [Interactive MDL](docs/INTERACTIVE-MDL.md), & [Debugging MDL](docs/DEBUGGING-MDL.md)
+- Protocols & Security: [Listener Protocol](docs/LISTENER-PROTOCOL.md), [Listener Threat Model](docs/LISTENER-THREAT-MODEL.md), [Debugger Protocol](docs/DEBUGGER-PROTOCOL.md), & [Security Model](docs/SECURITY.md)
+- Language & Conformance: [Language Support](docs/LANGUAGE-SUPPORT.md), [Conformance & Divergences](docs/CONFORMANCE.md), [Syntax Traceability](docs/SYNTAX-TRACEABILITY.md), & [Diagnostics Reference](docs/DIAGNOSTICS.md)
+- Milestone Reports: [M0](docs/evidence/M0/REPORT.md), [M1.1](docs/evidence/M1.1/REPORT.md), [M2](docs/evidence/M2/REPORT.md), [M2.1](docs/evidence/M2.1/REPORT.md), [M3](docs/evidence/M3/REPORT.md), [M3.1](docs/evidence/M3.1/REPORT.md), [M4](docs/evidence/M4/REPORT.md), [M5](docs/evidence/M5/REPORT.md), [M6A](docs/evidence/M6A/REPORT.md), & [M6B](docs/evidence/M6B/REPORT.md)

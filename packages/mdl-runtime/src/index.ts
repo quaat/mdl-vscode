@@ -6,3 +6,4 @@ export * from "./testing";
 export * from "./protocol";
 export * from "./listener";
 export * from "./listenerManager";
+export * from "./debugProtocol";

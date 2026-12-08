@@ -1,0 +1,23 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "mdl",
+      "request": "launch",
+      "name": "Debug rec.mdl (#lang mdl)",
+      "program": "${workspaceFolder}/rec.mdl",
+      "rootDir": "${workspaceFolder}",
+      "mode": "lang-mdl",
+      "stopOnEntry": false
+    },
+    {
+      "type": "mdl",
+      "request": "launch",
+      "name": "Debug main.mud (FLOAD loader)",
+      "program": "${workspaceFolder}/main.mud",
+      "rootDir": "${workspaceFolder}",
+      "mode": "fload-loader",
+      "stopOnEntry": false
+    }
+  ]
+}

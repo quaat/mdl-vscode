@@ -1,0 +1,7 @@
+#lang mdl
+<SETG G-VAL '(10 20 30)>
+<DEFINE SUM (N)
+  <COND (<L=? .N 0> 0)
+        (T <+ .N <SUM <- .N 1>>>)>>
+<PRIN1 <SUM 3>>
+<CRLF>

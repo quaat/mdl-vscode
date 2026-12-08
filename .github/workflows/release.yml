@@ -63,8 +63,9 @@ jobs:
             node: 20
           - os: windows-2022
             node: 22
-          - os: macos-15
-            node: 22
+          # Disabled: macos-15 runners repeatedly hit GitHub's 15m provisioning queue timeout
+          # - os: macos-15
+          #   node: 22
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     env:
@@ -171,10 +172,11 @@ jobs:
             racket-version: "8.14"
             racket-variant: CS
             racket-arch: x64
-          - os: macos-15
-            racket-version: "8.14"
-            racket-variant: CS
-            racket-arch: aarch64
+          # Disabled: macos-15 runners repeatedly hit GitHub's 15m provisioning queue timeout
+          # - os: macos-15
+          #   racket-version: "8.14"
+          #   racket-variant: CS
+          #   racket-arch: aarch64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
@@ -232,10 +234,11 @@ jobs:
             racket-version: "8.14"
             racket-variant: CS
             racket-arch: x64
-          - os: macos-15
-            racket-version: "8.14"
-            racket-variant: CS
-            racket-arch: aarch64
+          # Disabled: macos-15 runners repeatedly hit GitHub's 15m provisioning queue timeout
+          # - os: macos-15
+          #   racket-version: "8.14"
+          #   racket-variant: CS
+          #   racket-arch: aarch64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
@@ -287,8 +290,82 @@ jobs:
           MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_listener
         run: node scripts/verify-examples.mjs
 
+  real-debugger:
+    needs: validate-tag
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            racket-version: "8.14"
+            racket-variant: CS
+            racket-arch: x64
+          - os: ubuntu-24.04
+            racket-version: "8.10"
+            racket-variant: BC
+            racket-arch: x64
+          - os: windows-2022
+            racket-version: "8.14"
+            racket-variant: CS
+            racket-arch: x64
+          # Disabled: macos-15 runners repeatedly hit GitHub's 15m provisioning queue timeout
+          # - os: macos-15
+          #   racket-version: "8.14"
+          #   racket-variant: CS
+          #   racket-arch: aarch64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      MDL_CI_STRICT: "1"
+      MDL_REQUIRE_RACKET: "1"
+      MDL_REQUIRE_DEBUGGER: "1"
+
+    steps:
+      - name: Checkout tagged revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Racket (${{ matrix.racket-version }} ${{ matrix.racket-variant }})
+        uses: Bogdanp/setup-racket@2466913449df77df2bad149d1f2fc4e1ea4795dd # v1.15
+        with:
+          architecture: ${{ matrix.racket-arch }}
+          distribution: full
+          variant: ${{ matrix.racket-variant }}
+          version: ${{ matrix.racket-version }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Fetch pinned corpora
+        run: npm run fetch-corpora
+
+      - name: Checkout debugger-enabled mdl-racket candidate (PR #240)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: quaat/mdl-racket
+          ref: c2cb6a3f809f4f1943296a57d1146373420c1214
+          path: .cache/corpora/mdl_racket_debugger
+
+      - name: Build
+        run: npm run build
+
+      - name: Run @mdl-tools/runtime and @mdl-tools/debug-adapter tests with mandatory real debugger
+        env:
+          MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_debugger
+        run: npm test --workspace=packages/mdl-runtime --workspace=packages/mdl-debug-adapter
+
+      - name: Verify examples including debugger examples
+        env:
+          MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_debugger
+        run: node scripts/verify-examples.mjs
+
   package-and-verify:
-    needs: [test-matrix, differential, real-runtime, real-listener]
+    needs: [test-matrix, differential, real-runtime, real-listener, real-debugger]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:

@@ -1,0 +1,3 @@
+<FLOAD "lib.mud">
+<PRIN1 <ADD-OFFSET 42>>
+<CRLF>

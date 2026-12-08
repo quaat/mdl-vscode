@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0 (Unreleased)
+
+- **Native MDL Source-Level Debugger (`M6B`)**:
+  - Added bundled `@mdl-tools/debug-adapter` (`dist/debugAdapter.js`) and VS Code `mdl` debugger integration (`type: "mdl"`), supporting `#lang mdl` and `fload-loader` debugging, line breakpoints with relocation and pending `FLOAD` resolution, stepping (`continue`, `next`, `stepIn`, `stepOut`, `pause`, `terminate`), call stack with source attribution, and side-effect-free bounded `Locals`/`Globals`/`OBLISTs` inspection.
+  - Enforced Workspace Trust (`Restricted Mode` refusal), user-scoped executable resolution, and saved-source checks before launch.
+
+## 0.6.0 (Unreleased)
+
+- **Persistent Interactive MDL Listener (`M6A`) & M5.2 Stabilization**:
+  - Added persistent interactive MDL listener frontend with 8 `mdl.*` commands (`Start`, `Show`, `Evaluate Selection`, `Evaluate Current Form`, `Load File`, `Interrupt`, `Reset`, `Stop`) gated by Workspace Trust and local `file:` roots.
+  - Hardened release provenance, `mdl.runProject` dirty-document save ordering, split-CRLF terminal buffering, and terminal object-identity retention tests.
+
 ## 0.5.1
 
 - **Preserve MDL Execution Terminal Output**:
