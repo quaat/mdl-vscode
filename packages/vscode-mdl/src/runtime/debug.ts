@@ -1,9 +1,13 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { canonicalizeRootPath, checkPathWithinRoot } from "@mdl-tools/workspace";
 import {
   assertTrustedLocalExecution,
+  detectExecutionMode,
   ensureSavedIfDirty,
+  readFirstLineWithinRoot,
   readUserScopedRuntimeConfig,
+  validateExecutionDirectory,
 } from "./config";
 
 export class MdlDebugConfigurationProvider
@@ -69,61 +73,135 @@ export class MdlDebugConfigurationProvider
     folder: vscode.WorkspaceFolder | undefined,
     config: vscode.DebugConfiguration
   ): Promise<vscode.DebugConfiguration | undefined> {
-    if (
-      !assertTrustedLocalExecution(
-        folder?.uri ?? vscode.Uri.file(String(config.program ?? ""))
-      )
-    ) {
-      return undefined;
-    }
-
-    const programPath =
-      typeof config.program === "string" ? path.resolve(config.program) : "";
-    if (!programPath) {
+    const rawProgram =
+      typeof config.program === "string" ? config.program.trim() : "";
+    if (!rawProgram) {
       void vscode.window.showErrorMessage(
         "Cannot launch MDL debugger: missing 'program' path."
       );
       return undefined;
     }
 
-    // Enforce saved-source discipline on the entry file and any dirty MDL files
-    const targetUri = vscode.Uri.file(programPath);
-    const openDoc = vscode.workspace.textDocuments.find(
-      (d) => d.uri.fsPath === targetUri.fsPath
+    if (
+      /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawProgram) &&
+      !/^[a-zA-Z]:[\\/]/.test(rawProgram)
+    ) {
+      if (rawProgram.toLowerCase().startsWith("file://")) {
+        void vscode.window.showErrorMessage(
+          `Cannot launch MDL debugger: 'program' must be a local filesystem path, not a URI ('${rawProgram}').`
+        );
+      } else {
+        void vscode.window.showErrorMessage(
+          `Cannot launch MDL debugger: 'program' requires a local filesystem file, but got '${rawProgram}'.`
+        );
+      }
+      return undefined;
+    }
+
+    const programUri = vscode.Uri.file(path.resolve(rawProgram));
+    if (
+      !assertTrustedLocalExecution(folder?.uri ?? programUri) ||
+      (folder && !assertTrustedLocalExecution(programUri))
+    ) {
+      return undefined;
+    }
+
+    const rawRootDir =
+      typeof config.rootDir === "string" && config.rootDir.trim() !== ""
+        ? config.rootDir.trim()
+        : folder?.uri.fsPath ?? path.dirname(path.resolve(rawProgram));
+    const canonicalRoot = canonicalizeRootPath(rawRootDir);
+    if (!canonicalRoot) {
+      void vscode.window.showErrorMessage(
+        `Cannot launch MDL debugger: 'rootDir' does not exist or is invalid: ${rawRootDir}`
+      );
+      return undefined;
+    }
+
+    const dirCheck = validateExecutionDirectory(canonicalRoot, canonicalRoot);
+    if (!dirCheck.ok) {
+      void vscode.window.showErrorMessage(
+        `Cannot launch MDL debugger: ${dirCheck.error}`
+      );
+      return undefined;
+    }
+
+    const preEntryCheck = readFirstLineWithinRoot(
+      canonicalRoot,
+      path.resolve(canonicalRoot, rawProgram)
     );
+    if (!preEntryCheck.ok) {
+      void vscode.window.showErrorMessage(
+        `Cannot launch MDL debugger: ${preEntryCheck.error}`
+      );
+      return undefined;
+    }
+
+    // Enforce saved-source discipline on the entry file and any dirty MDL files within rootDir
+    const targetPath = preEntryCheck.canonicalPath;
+    let savedTarget = false;
+    const openDoc = vscode.workspace.textDocuments.find((d) => {
+      if (d.uri.scheme !== "file") return false;
+      if (d.uri.fsPath === targetPath) return true;
+      const check = checkPathWithinRoot(canonicalRoot, d.uri.fsPath);
+      return check.ok && check.canonicalPath === targetPath;
+    });
     if (openDoc) {
-      const saved = await ensureSavedIfDirty(openDoc);
+      const wasDirty = openDoc.isDirty;
+      const saved = await ensureSavedIfDirty(openDoc, "Debug");
       if (!saved) {
         return undefined;
       }
+      savedTarget = wasDirty;
     }
     for (const doc of vscode.workspace.textDocuments) {
       if (
         doc.uri.scheme === "file" &&
         doc.languageId === "mdl" &&
-        doc.isDirty &&
-        doc.uri.fsPath !== targetUri.fsPath
+        doc.isDirty
       ) {
-        const saved = await ensureSavedIfDirty(doc);
+        const docCheck = checkPathWithinRoot(canonicalRoot, doc.uri.fsPath);
+        if (!docCheck.ok || docCheck.canonicalPath === targetPath) {
+          continue;
+        }
+        const saved = await ensureSavedIfDirty(doc, "Debug");
         if (!saved) {
           return undefined;
         }
       }
     }
 
+    const entryCheck = savedTarget
+      ? readFirstLineWithinRoot(canonicalRoot, targetPath)
+      : preEntryCheck;
+    if (!entryCheck.ok) {
+      void vscode.window.showErrorMessage(
+        `Cannot launch MDL debugger: ${entryCheck.error}`
+      );
+      return undefined;
+    }
+
+    const mode =
+      config.mode === "lang-mdl" || config.mode === "fload-loader"
+        ? config.mode
+        : detectExecutionMode(entryCheck.firstLine);
     const userCfg = readUserScopedRuntimeConfig();
     const sanitized: vscode.DebugConfiguration = {
-      ...config,
-      program: programPath,
-      rootDir:
-        typeof config.rootDir === "string" && config.rootDir.trim() !== ""
-          ? path.resolve(config.rootDir)
-          : folder?.uri.fsPath ?? path.dirname(programPath),
+      type: typeof config.type === "string" ? config.type : "mdl",
+      request: typeof config.request === "string" ? config.request : "launch",
+      name:
+        typeof config.name === "string" && config.name.trim() !== ""
+          ? config.name
+          : "Debug MDL File",
+      program: entryCheck.canonicalPath,
+      rootDir: canonicalRoot,
+      mode,
+      stopOnEntry: Boolean(config.stopOnEntry),
       // Strictly user/machine-scoped runtime executables (never workspace-overridable)
       racketPath: userCfg.racketPath,
-      mdlRacketPath:
-        userCfg.mdlRacketPath ??
-        (process.env.MDL_RACKET_DIR?.trim() || undefined),
+      ...(userCfg.mdlRacketPath
+        ? { mdlRacketPath: userCfg.mdlRacketPath }
+        : {}),
     };
 
     return sanitized;
@@ -143,9 +221,11 @@ export class MdlDebugAdapterDescriptorFactory
         "MDL debug adapter cannot start in an untrusted workspace (Restricted Mode)."
       );
     }
-    return new vscode.DebugAdapterExecutable(process.execPath, [
-      this.adapterScriptPath,
-    ]);
+    return new vscode.DebugAdapterExecutable(
+      process.execPath,
+      [this.adapterScriptPath],
+      { env: { ELECTRON_RUN_AS_NODE: "1" } }
+    );
   }
 }
 

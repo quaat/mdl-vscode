@@ -5,6 +5,7 @@ import {
   DebugProtocolEvent,
   MdlDebugClient,
   RuntimeConfig,
+  detectExecutionModeFromFirstLine,
 } from "@mdl-tools/runtime";
 
 export interface DapMessage {
@@ -35,7 +36,6 @@ export interface DapEvent extends DapMessage {
 
 export interface MdlLaunchArguments {
   program?: string;
-  entryFile?: string;
   rootDir?: string;
   cwd?: string;
   mode?: DebugLaunchMode;
@@ -50,18 +50,18 @@ export type DebugClientFactory = (
 ) => MdlDebugClient;
 
 const MAIN_THREAD_ID = 1;
+const MAX_FIRST_LINE_BYTES = 4096;
 
 export function detectDebugModeFromFile(entryFile: string): DebugLaunchMode {
+  const fd = fs.openSync(entryFile, "r");
   try {
-    const content = fs.readFileSync(entryFile, "utf8");
-    const firstLine = content.split(/\r?\n/, 1)[0] ?? "";
-    return /^\s*#lang\s+mdl(?:\s|$)/.test(firstLine)
-      ? "lang-mdl"
-      : "fload-loader";
-  } catch {
-    return entryFile.toLowerCase().endsWith(".mdl")
-      ? "lang-mdl"
-      : "fload-loader";
+    const buf = Buffer.allocUnsafe(MAX_FIRST_LINE_BYTES);
+    const bytesRead = fs.readSync(fd, buf, 0, MAX_FIRST_LINE_BYTES, 0);
+    const prefix = buf.subarray(0, bytesRead).toString("utf8");
+    const firstLine = prefix.split(/\r?\n/, 1)[0] ?? "";
+    return detectExecutionModeFromFirstLine(firstLine);
+  } finally {
+    fs.closeSync(fd);
   }
 }
 
@@ -99,9 +99,9 @@ export class DapSession {
         }
         case "launch": {
           const launchArgs = args as MdlLaunchArguments;
-          const rawEntry = launchArgs.entryFile ?? launchArgs.program;
+          const rawEntry = launchArgs.program;
           if (typeof rawEntry !== "string" || rawEntry.trim() === "") {
-            this.sendError(req, "Launch requires 'program' or 'entryFile'");
+            this.sendError(req, "Launch requires 'program'");
             return;
           }
           const entryFile = path.resolve(rawEntry);

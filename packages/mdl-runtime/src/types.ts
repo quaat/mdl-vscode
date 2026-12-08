@@ -41,6 +41,16 @@ export interface ProbeResult {
 
 export type ExecutionMode = "lang-mdl" | "fload-loader";
 
+const LANG_MDL_FIRST_LINE_RE = /^#lang\s+mdl(?:\s|$)/;
+
+export function isLangMdlFirstLine(firstLine: string): boolean {
+  return LANG_MDL_FIRST_LINE_RE.test(firstLine.trimStart());
+}
+
+export function detectExecutionModeFromFirstLine(firstLine: string): ExecutionMode {
+  return isLangMdlFirstLine(firstLine) ? "lang-mdl" : "fload-loader";
+}
+
 export interface ExecutionRequest {
   entryFile: string;
   workingDirectory: string;

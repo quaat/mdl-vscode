@@ -1,7 +1,11 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { ExecutionMode, RuntimeConfig } from "@mdl-tools/runtime";
+import {
+  ExecutionMode,
+  RuntimeConfig,
+  detectExecutionModeFromFirstLine,
+} from "@mdl-tools/runtime";
 import {
   DEFAULT_PROJECT_CONFIG,
   ExecutionConfig,
@@ -52,7 +56,7 @@ export function assertTrustedLocalExecution(uri?: vscode.Uri): boolean {
 }
 
 export function detectExecutionMode(firstLine: string): ExecutionMode {
-  return /^#lang\s+mdl(\s|$)/.test(firstLine.trimStart()) ? "lang-mdl" : "fload-loader";
+  return detectExecutionModeFromFirstLine(firstLine);
 }
 
 export function readFirstLineWithinRoot(
@@ -149,13 +153,18 @@ export function loadProjectExecutionConfig(folderPath: string): {
   };
 }
 
-export async function ensureSavedIfDirty(doc: vscode.TextDocument): Promise<boolean> {
+export async function ensureSavedIfDirty(
+  doc: vscode.TextDocument,
+  action: "Run" | "Debug" = "Run"
+): Promise<boolean> {
   if (!doc.isDirty) return true;
+  const verb = action === "Debug" ? "debugging" : "running";
+  const button = action === "Debug" ? "Save and Debug" : "Save and Run";
   const choice = await vscode.window.showWarningMessage(
-    `Save '${path.basename(doc.fileName)}' before running? Unsaved edits will not be executed otherwise.`,
+    `Save '${path.basename(doc.fileName)}' before ${verb}? Unsaved edits will not be executed otherwise.`,
     { modal: true },
-    "Save and Run"
+    button
   );
-  if (choice !== "Save and Run") return false;
+  if (choice !== button) return false;
   return doc.save();
 }
