@@ -1,10 +1,6 @@
 import * as assert from "node:assert";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import {
-  MdlDebugAdapterDescriptorFactory,
-  MdlDebugConfigurationProvider,
-} from "../../src/runtime/debug";
 
 export async function runRestrictedChecks(): Promise<void> {
   assert.strictEqual(vscode.workspace.isTrusted, false);
@@ -65,22 +61,32 @@ export async function runRestrictedChecks(): Promise<void> {
     assert.strictEqual(res, undefined, `Expected ${cmd} to return undefined in Restricted Mode`);
   }
 
-  // Verify MDL debugging refuses cleanly in Restricted Mode
-  const dbgProvider = new MdlDebugConfigurationProvider();
-  const resolvedDbg = dbgProvider.resolveDebugConfiguration(folder, {
-    type: "mdl",
-    request: "launch",
-    name: "Restricted Debug Test",
-    program: doc.uri.fsPath,
-    rootDir: folder.uri.fsPath,
+  // Verify MDL debugging refuses cleanly in Restricted Mode via VS Code's debug API
+  let startedAnySession = false;
+  const startDisp = vscode.debug.onDidStartDebugSession(() => {
+    startedAnySession = true;
   });
-  assert.strictEqual(resolvedDbg, undefined, "Expected MdlDebugConfigurationProvider to block launch in Restricted Mode");
-  const dbgFactory = new MdlDebugAdapterDescriptorFactory("/nonexistent/debugAdapter.js");
-  assert.throws(
-    () => dbgFactory.createDebugAdapterDescriptor({} as vscode.DebugSession),
-    /Restricted Mode|untrusted/i,
-    "Expected MdlDebugAdapterDescriptorFactory to throw in Restricted Mode"
-  );
+  try {
+    const startedDbg = await vscode.debug.startDebugging(folder, {
+      type: "mdl",
+      request: "launch",
+      name: "Restricted Debug Test",
+      program: doc.uri.fsPath,
+      rootDir: folder.uri.fsPath,
+    });
+    assert.strictEqual(
+      startedDbg,
+      false,
+      "Expected vscode.debug.startDebugging to resolve false in Restricted Mode"
+    );
+    assert.strictEqual(
+      startedAnySession,
+      false,
+      "Expected no debug session to start in Restricted Mode"
+    );
+  } finally {
+    startDisp.dispose();
+  }
 
   console.log("[restricted-mode] PASS: isTrusted=false, folding, commenting, LSP hover, execution, listener, and debugger refusal verified");
 }

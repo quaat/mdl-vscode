@@ -682,4 +682,75 @@ describe("MDL VS Code Extension Integration Suite", () => {
       await cfg.update("runtime.mdlRacketPath", undefined, vscode.ConfigurationTarget.Global);
     }
   });
+
+  it("D2 & D3: rejects program outside rootDir and ignores MDL_RACKET_DIR env var", async function () {
+    this.timeout(20_000);
+    const repoRoot = path.resolve(__dirname, "../../../../..");
+    const exDir = path.join(repoRoot, "examples/07-debugger");
+    const outsideFile = path.join(repoRoot, "examples/01-basics.mdl");
+    const recFile = path.join(exDir, "rec.mdl");
+
+    let startedAny = false;
+    const startDisp = vscode.debug.onDidStartDebugSession(() => {
+      startedAny = true;
+    });
+    const prevEnv = process.env.MDL_RACKET_DIR;
+    const cfg = vscode.workspace.getConfiguration("mdl");
+    try {
+      // D2: program outside canonical rootDir must be rejected
+      const outsideRes = await vscode.debug.startDebugging(
+        vscode.workspace.workspaceFolders?.[0],
+        {
+          type: "mdl",
+          request: "launch",
+          name: "Outside Root Test",
+          program: outsideFile,
+          rootDir: exDir,
+        }
+      );
+      assert.strictEqual(outsideRes, false, "Expected program outside rootDir to be rejected");
+      assert.strictEqual(startedAny, false, "Expected no session to start for outside program");
+
+      // D3: MDL_RACKET_DIR env var must not be injected into launch configuration
+      await cfg.update("runtime.mdlRacketPath", undefined, vscode.ConfigurationTarget.Global);
+      process.env.MDL_RACKET_DIR = path.resolve(repoRoot, ".cache/corpora/mdl_racket_debugger");
+      let observedMdlRacketPath: unknown = "unset";
+      const trackerDisp = vscode.debug.registerDebugAdapterTrackerFactory("mdl", {
+        createDebugAdapterTracker(session) {
+          observedMdlRacketPath = session.configuration.mdlRacketPath;
+          return {};
+        },
+      });
+      try {
+        await vscode.debug.startDebugging(
+          vscode.workspace.workspaceFolders?.[0],
+          {
+            type: "mdl",
+            request: "launch",
+            name: "Env Ignored Test",
+            program: recFile,
+            rootDir: exDir,
+            stopOnEntry: true,
+          }
+        ).then(undefined, () => undefined);
+        assert.strictEqual(
+          observedMdlRacketPath === path.resolve(repoRoot, ".cache/corpora/mdl_racket_debugger"),
+          false,
+          "Expected MDL_RACKET_DIR env var not to be used"
+        );
+      } finally {
+        trackerDisp.dispose();
+        if (vscode.debug.activeDebugSession) {
+          await vscode.debug.stopDebugging(vscode.debug.activeDebugSession).then(undefined, () => undefined);
+        }
+      }
+    } finally {
+      if (prevEnv === undefined) {
+        delete process.env.MDL_RACKET_DIR;
+      } else {
+        process.env.MDL_RACKET_DIR = prevEnv;
+      }
+      startDisp.dispose();
+    }
+  });
 });
