@@ -266,6 +266,86 @@ export async function run(): Promise<void> {
       const rStop = await vscode.commands.executeCommand<{ stopped: boolean }>("mdl.stopListener");
       assert.strictEqual(rStop?.stopped, true);
     }
+
+    if (process.env.MDL_REQUIRE_DEBUGGER === "1") {
+      assert.ok(
+        caps && (caps as { debugSupported?: boolean }).debugSupported,
+        "MDL_REQUIRE_DEBUGGER=1 in packaged VSIX test but debugSupported !== true"
+      );
+      const dbgPath = path.join(folder.uri.fsPath, "vsix_debug.mdl");
+      fs.writeFileSync(dbgPath, '#lang mdl\n<DEFINE DBG-FN (N) <+ .N 1>>\n<PRIN1 <DBG-FN 41>>\n<CRLF>\n', "utf8");
+      const dbgDoc = await vscode.workspace.openTextDocument(dbgPath);
+      await vscode.window.showTextDocument(dbgDoc);
+
+      let trackerDisp: vscode.Disposable | undefined;
+      let termDisp: vscode.Disposable | undefined;
+      let stoppedTimer: ReturnType<typeof setTimeout> | undefined;
+      let termTimer: ReturnType<typeof setTimeout> | undefined;
+      let activeSession: vscode.DebugSession | undefined;
+      try {
+        let stopped = false;
+        let terminated = false;
+        const stoppedPromise = new Promise<void>((resolve, reject) => {
+          stoppedTimer = setTimeout(
+            () => reject(new Error("Timed out waiting for packaged VSIX DAP stopped event")),
+            25_000
+          );
+          trackerDisp = vscode.debug.registerDebugAdapterTrackerFactory("mdl", {
+            createDebugAdapterTracker(session) {
+              activeSession = session;
+              return {
+                onDidSendMessage(msg: { type?: string; event?: string }) {
+                  if (msg.type === "event" && msg.event === "stopped" && !stopped) {
+                    stopped = true;
+                    if (stoppedTimer) clearTimeout(stoppedTimer);
+                    resolve();
+                  }
+                },
+              };
+            },
+          });
+        });
+        const termPromise = new Promise<void>((resolve, reject) => {
+          termTimer = setTimeout(
+            () => reject(new Error("Timed out waiting for packaged VSIX debug termination")),
+            25_000
+          );
+          termDisp = vscode.debug.onDidTerminateDebugSession((s) => {
+            if (s.type === "mdl") {
+              terminated = true;
+              if (termTimer) clearTimeout(termTimer);
+              termDisp?.dispose();
+              resolve();
+            }
+          });
+        });
+
+        const started = await vscode.debug.startDebugging(folder, {
+          type: "mdl",
+          request: "launch",
+          name: "VSIX Debug Smoke",
+          program: dbgPath,
+          rootDir: folder.uri.fsPath,
+          stopOnEntry: true,
+        });
+        assert.strictEqual(started, true, "Expected packaged VSIX debug session to start");
+        await stoppedPromise;
+        assert.ok(activeSession, "Expected active packaged VSIX debug session");
+        const st = await activeSession!.customRequest("stackTrace", { threadId: 1 });
+        assert.ok(Array.isArray(st.stackFrames) && st.stackFrames.length >= 1);
+        await activeSession!.customRequest("continue", { threadId: 1 });
+        await termPromise;
+        assert.strictEqual(terminated, true);
+      } finally {
+        if (stoppedTimer) clearTimeout(stoppedTimer);
+        if (termTimer) clearTimeout(termTimer);
+        trackerDisp?.dispose();
+        termDisp?.dispose();
+        if (activeSession) {
+          await vscode.debug.stopDebugging(activeSession).then(undefined, () => undefined);
+        }
+      }
+    }
   }
 
   console.log(

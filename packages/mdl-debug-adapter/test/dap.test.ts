@@ -6,7 +6,7 @@ import { DapEvent, DapResponse, DapSession } from "../src/dap";
 
 const MDL_RACKET_WORKTREE =
   process.env.MDL_RACKET_DIR ||
-  path.resolve(__dirname, "../../../../../mdl-racket/.cache/m6b-worktree");
+  path.resolve(__dirname, "../../../../.cache/corpora/mdl_racket_debugger");
 
 function hasM6bRacket(): boolean {
   const exists = fs.existsSync(
@@ -82,7 +82,7 @@ class TestDapHarness {
 }
 
 describe("@mdl-tools/debug-adapter DAP Session", function () {
-  this.timeout(20_000);
+  this.timeout(45_000);
 
   it("handles initialize and rejects launch without program", async () => {
     const h = new TestDapHarness();

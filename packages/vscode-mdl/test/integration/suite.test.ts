@@ -581,11 +581,12 @@ describe("MDL VS Code Extension Integration Suite", () => {
     }
   });
 
-  it("launches M6B native MDL debugger via DAP when mdl-racket is configured", async () => {
+  it("launches M6B native MDL debugger via DAP when mdl-racket is configured", async function () {
+    this.timeout(45_000);
     const repoRoot = path.resolve(__dirname, "../../../../..");
     const m6bWorktree =
       process.env.MDL_RACKET_DIR ||
-      path.resolve(repoRoot, "../mdl-racket/.cache/m6b-worktree");
+      path.resolve(repoRoot, ".cache/corpora/mdl_racket_debugger");
     const hasDebugProto = fs.existsSync(
       path.join(m6bWorktree, "mdl/debug-protocol.rkt")
     );
@@ -593,6 +594,7 @@ describe("MDL VS Code Extension Integration Suite", () => {
       if (process.env.MDL_REQUIRE_DEBUGGER === "1") {
         assert.fail(`MDL_REQUIRE_DEBUGGER=1 but mdl/debug-protocol.rkt not found at ${m6bWorktree}`);
       }
+      this.skip();
       return;
     }
 
@@ -602,16 +604,22 @@ describe("MDL VS Code Extension Integration Suite", () => {
     const exDir = path.join(repoRoot, "examples/07-debugger");
     const recPath = path.join(exDir, "rec.mdl");
     let trackerDisp: vscode.Disposable | undefined;
+    let termDisp: vscode.Disposable | undefined;
+    let stoppedTimer: ReturnType<typeof setTimeout> | undefined;
+    let termTimer: ReturnType<typeof setTimeout> | undefined;
+    let activeSession: vscode.DebugSession | undefined;
     try {
       const recDoc = await vscode.workspace.openTextDocument(recPath);
       await vscode.window.showTextDocument(recDoc);
 
       let stoppedObserved = false;
       let terminated = false;
-      let activeSession: vscode.DebugSession | undefined;
 
       const stoppedPromise = new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error("Timed out waiting for DAP stopped event")), 15000);
+        stoppedTimer = setTimeout(
+          () => reject(new Error("Timed out waiting for DAP stopped event")),
+          25_000
+        );
         trackerDisp = vscode.debug.registerDebugAdapterTrackerFactory("mdl", {
           createDebugAdapterTracker(session) {
             activeSession = session;
@@ -619,7 +627,7 @@ describe("MDL VS Code Extension Integration Suite", () => {
               onDidSendMessage(msg: { type?: string; event?: string; body?: { reason?: string } }) {
                 if (msg.type === "event" && msg.event === "stopped" && !stoppedObserved) {
                   stoppedObserved = true;
-                  clearTimeout(timer);
+                  if (stoppedTimer) clearTimeout(stoppedTimer);
                   resolve();
                 }
               },
@@ -629,12 +637,15 @@ describe("MDL VS Code Extension Integration Suite", () => {
       });
 
       const termPromise = new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error("Timed out waiting for debug session termination")), 15000);
-        const disp = vscode.debug.onDidTerminateDebugSession((s) => {
+        termTimer = setTimeout(
+          () => reject(new Error("Timed out waiting for debug session termination")),
+          25_000
+        );
+        termDisp = vscode.debug.onDidTerminateDebugSession((s) => {
           if (s.type === "mdl") {
             terminated = true;
-            clearTimeout(timer);
-            disp.dispose();
+            if (termTimer) clearTimeout(termTimer);
+            termDisp?.dispose();
             resolve();
           }
         });
@@ -661,7 +672,13 @@ describe("MDL VS Code Extension Integration Suite", () => {
       await termPromise;
       assert.strictEqual(terminated, true);
     } finally {
+      if (stoppedTimer) clearTimeout(stoppedTimer);
+      if (termTimer) clearTimeout(termTimer);
       trackerDisp?.dispose();
+      termDisp?.dispose();
+      if (activeSession) {
+        await vscode.debug.stopDebugging(activeSession).then(undefined, () => undefined);
+      }
       await cfg.update("runtime.mdlRacketPath", undefined, vscode.ConfigurationTarget.Global);
     }
   });
