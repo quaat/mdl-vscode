@@ -28,6 +28,7 @@ export interface RuntimeCapabilities {
   langMdlSupported: boolean;
   loaderSupported: boolean;
   listenerSupported?: boolean;
+  debugSupported?: boolean;
   listenerCapabilities?: ListenerCapabilities;
 }
 

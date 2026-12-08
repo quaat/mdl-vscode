@@ -59,6 +59,7 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
         channel.appendLine(`  #lang mdl: ${res.capabilities.langMdlSupported}`);
         channel.appendLine(`  mdl/loader (FLOAD): ${res.capabilities.loaderSupported}`);
         channel.appendLine(`  listener (persistent): ${res.capabilities.listenerSupported ?? false}`);
+        channel.appendLine(`  debugger (native): ${res.capabilities.debugSupported ?? false}`);
       } else if (res.stderr) {
         channel.appendLine(res.stderr);
       }

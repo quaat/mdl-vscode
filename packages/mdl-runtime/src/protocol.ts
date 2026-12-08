@@ -119,7 +119,7 @@ export interface FrameParseError {
 
 export class RequestTooLargeError extends Error {
   constructor(bytes: number, limit: number = MAX_REQUEST_BYTES) {
-    super(`Listener request payload (${bytes} bytes) exceeds ${limit}-byte limit.`);
+    super(`Protocol request payload (${bytes} bytes) exceeds ${limit}-byte limit.`);
     this.name = "RequestTooLargeError";
   }
 }
@@ -299,7 +299,7 @@ export class FrameParser {
           this.buffer = Buffer.alloc(0);
           this.onError({
             code: "HEADER_TOO_LARGE",
-            message: `Listener frame header exceeded ${this.maxHeaderBytes}-byte limit without delimiter.`,
+            message: `Protocol frame header exceeded ${this.maxHeaderBytes}-byte limit without delimiter.`,
           });
         }
         return;
@@ -309,7 +309,7 @@ export class FrameParser {
         this.buffer = Buffer.alloc(0);
         this.onError({
           code: "HEADER_TOO_LARGE",
-          message: `Listener frame header (${delim.index} bytes) exceeds ${this.maxHeaderBytes}-byte limit.`,
+          message: `Protocol frame header (${delim.index} bytes) exceeds ${this.maxHeaderBytes}-byte limit.`,
         });
         return;
       }
@@ -322,7 +322,7 @@ export class FrameParser {
         this.buffer = this.buffer.subarray(bodyStart);
         this.onError({
           code: "INVALID_FRAME",
-          message: "Missing or invalid Content-Length header in listener frame.",
+          message: "Missing or invalid Content-Length header in protocol frame.",
         });
         continue;
       }
@@ -331,7 +331,7 @@ export class FrameParser {
         this.buffer = Buffer.alloc(0);
         this.onError({
           code: "FRAME_TOO_LARGE",
-          message: `Listener frame (${contentLength} bytes) exceeds ${this.maxFrameBytes}-byte limit.`,
+          message: `Protocol frame (${contentLength} bytes) exceeds ${this.maxFrameBytes}-byte limit.`,
         });
         return;
       }
@@ -349,7 +349,7 @@ export class FrameParser {
       } catch (err) {
         this.onError({
           code: "INVALID_FRAME",
-          message: `Invalid JSON in listener frame: ${err instanceof Error ? err.message : String(err)}`,
+          message: `Invalid JSON in protocol frame: ${err instanceof Error ? err.message : String(err)}`,
         });
         continue;
       }
@@ -357,7 +357,7 @@ export class FrameParser {
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
         this.onError({
           code: "INVALID_FRAME",
-          message: "Listener frame JSON payload must be an object.",
+          message: "Protocol frame JSON payload must be an object.",
         });
         continue;
       }

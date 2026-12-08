@@ -9,7 +9,9 @@ import { ProcessAdapter, RuntimeConfig, SpawnedProcessHandle } from "./types";
 
 export const DEBUG_PROTOCOL_VERSION = "1.0";
 export const DEFAULT_DEBUG_START_TIMEOUT_MS = 15_000;
-const DEBUG_TERMINATE_TIMEOUT_MS = 2_000;
+export const DEFAULT_DEBUG_RPC_TIMEOUT_MS = 30_000;
+const DEBUG_TERMINATE_TIMEOUT_MS = 4_000;
+const DEBUG_NATURAL_EXIT_GRACE_MS = 500;
 const DEBUG_KILL_TIMEOUT_MS = 3_000;
 const MAX_DEBUG_STARTUP_STDERR_BYTES = 16 * 1024;
 
@@ -92,12 +94,216 @@ export interface MdlDebugClientOptions {
   rootDir: string;
   config?: RuntimeConfig;
   startTimeoutMs?: number;
+  rpcTimeoutMs?: number;
+}
+
+const VALID_BREAKPOINT_STATUSES = new Set([
+  "verified",
+  "relocated",
+  "pending",
+  "unverified",
+]);
+
+function isPlainObject(raw: unknown): raw is Record<string, unknown> {
+  return Boolean(raw) && typeof raw === "object" && !Array.isArray(raw);
+}
+
+export function validateDebugCapabilities(raw: unknown): DebugCapabilities | null {
+  if (!isPlainObject(raw)) return null;
+  if (raw.debugSupported !== undefined && typeof raw.debugSupported !== "boolean") {
+    return null;
+  }
+  if (
+    raw.debugProtocolVersions !== undefined &&
+    (!Array.isArray(raw.debugProtocolVersions) ||
+      !raw.debugProtocolVersions.every((v) => typeof v === "string"))
+  ) {
+    return null;
+  }
+  let limits: Record<string, number> | undefined;
+  if (raw.limits !== undefined) {
+    if (!isPlainObject(raw.limits)) return null;
+    limits = {};
+    for (const [k, v] of Object.entries(raw.limits)) {
+      if (typeof v !== "number" || !Number.isFinite(v)) return null;
+      limits[k] = v;
+    }
+  }
+  return {
+    packageVersion: typeof raw.packageVersion === "string" ? raw.packageVersion : undefined,
+    racketVersion: typeof raw.racketVersion === "string" ? raw.racketVersion : undefined,
+    racketVm: typeof raw.racketVm === "string" ? raw.racketVm : undefined,
+    debugSupported: typeof raw.debugSupported === "boolean" ? raw.debugSupported : undefined,
+    debugProtocolVersions: Array.isArray(raw.debugProtocolVersions)
+      ? raw.debugProtocolVersions
+      : undefined,
+    limits,
+  };
+}
+
+export function validateDebugBreakpoint(raw: unknown): DebugBreakpointInfo | null {
+  if (!isPlainObject(raw)) return null;
+  if (
+    typeof raw.source !== "string" ||
+    typeof raw.line !== "number" ||
+    !Number.isFinite(raw.line) ||
+    typeof raw.verified !== "boolean" ||
+    typeof raw.status !== "string" ||
+    !VALID_BREAKPOINT_STATUSES.has(raw.status)
+  ) {
+    return null;
+  }
+  if (
+    raw.requestedLine !== undefined &&
+    (typeof raw.requestedLine !== "number" || !Number.isFinite(raw.requestedLine))
+  ) {
+    return null;
+  }
+  if (raw.message !== undefined && typeof raw.message !== "string") {
+    return null;
+  }
+  return {
+    source: raw.source,
+    line: raw.line,
+    requestedLine: typeof raw.requestedLine === "number" ? raw.requestedLine : raw.line,
+    verified: raw.verified,
+    status: raw.status as DebugBreakpointInfo["status"],
+    ...(raw.message !== undefined ? { message: raw.message } : {}),
+  };
+}
+
+export function validateDebugStackFrame(raw: unknown): DebugStackFrameInfo | null {
+  if (!isPlainObject(raw)) return null;
+  if (
+    typeof raw.id !== "number" ||
+    !Number.isFinite(raw.id) ||
+    typeof raw.name !== "string" ||
+    typeof raw.kind !== "string" ||
+    typeof raw.attribution !== "string"
+  ) {
+    return null;
+  }
+  if (raw.source !== undefined && raw.source !== null && typeof raw.source !== "string") {
+    return null;
+  }
+  if (
+    raw.line !== undefined &&
+    raw.line !== null &&
+    (typeof raw.line !== "number" || !Number.isFinite(raw.line))
+  ) {
+    return null;
+  }
+  if (
+    raw.column !== undefined &&
+    raw.column !== null &&
+    (typeof raw.column !== "number" || !Number.isFinite(raw.column))
+  ) {
+    return null;
+  }
+  return {
+    id: raw.id,
+    name: raw.name,
+    kind: raw.kind,
+    ...(typeof raw.source === "string" ? { source: raw.source } : {}),
+    ...(typeof raw.line === "number" ? { line: raw.line } : {}),
+    ...(typeof raw.column === "number" ? { column: raw.column } : {}),
+    attribution: raw.attribution,
+  };
+}
+
+export function validateDebugScope(raw: unknown): DebugScopeInfo | null {
+  if (!isPlainObject(raw)) return null;
+  if (
+    typeof raw.name !== "string" ||
+    typeof raw.variablesReference !== "number" ||
+    !Number.isFinite(raw.variablesReference) ||
+    typeof raw.expensive !== "boolean"
+  ) {
+    return null;
+  }
+  return {
+    name: raw.name,
+    variablesReference: raw.variablesReference,
+    expensive: raw.expensive,
+  };
+}
+
+export function validateDebugVariable(raw: unknown): DebugVariableInfo | null {
+  if (!isPlainObject(raw)) return null;
+  if (
+    typeof raw.name !== "string" ||
+    typeof raw.value !== "string" ||
+    typeof raw.type !== "string" ||
+    typeof raw.variablesReference !== "number" ||
+    !Number.isFinite(raw.variablesReference)
+  ) {
+    return null;
+  }
+  return {
+    name: raw.name,
+    value: raw.value,
+    type: raw.type,
+    variablesReference: raw.variablesReference,
+  };
+}
+
+export function validateDebugEvent(raw: unknown): DebugProtocolEvent | null {
+  if (!isPlainObject(raw) || typeof raw.event !== "string") return null;
+  switch (raw.event) {
+    case "initialized":
+      return { event: "initialized" };
+    case "continued":
+      return { event: "continued" };
+    case "terminated":
+      return { event: "terminated" };
+    case "stopped": {
+      if (
+        typeof raw.reason !== "string" ||
+        typeof raw.generation !== "number" ||
+        !Number.isFinite(raw.generation)
+      ) {
+        return null;
+      }
+      if (raw.message !== undefined && typeof raw.message !== "string") {
+        return null;
+      }
+      return {
+        event: "stopped",
+        reason: raw.reason,
+        generation: raw.generation,
+        ...(raw.message !== undefined ? { message: raw.message } : {}),
+      };
+    }
+    case "output": {
+      if (
+        (raw.stream !== "stdout" && raw.stream !== "stderr") ||
+        typeof raw.text !== "string"
+      ) {
+        return null;
+      }
+      return { event: "output", stream: raw.stream, text: raw.text };
+    }
+    case "breakpoint": {
+      const bp = validateDebugBreakpoint(raw.breakpoint);
+      if (!bp) return null;
+      return { event: "breakpoint", breakpoint: bp };
+    }
+    case "exited": {
+      if (typeof raw.exitCode !== "number" || !Number.isFinite(raw.exitCode)) {
+        return null;
+      }
+      return { event: "exited", exitCode: raw.exitCode };
+    }
+    default:
+      return null;
+  }
 }
 
 export class MdlDebugClient {
   public readonly rootDir: string;
   private readonly config: RuntimeConfig;
   private readonly startTimeoutMs: number;
+  private readonly rpcTimeoutMs: number;
   private readonly processAdapter: ProcessAdapter;
 
   private handle: SpawnedProcessHandle | undefined;
@@ -121,6 +327,7 @@ export class MdlDebugClient {
     this.rootDir = options.rootDir;
     this.config = options.config ?? {};
     this.startTimeoutMs = options.startTimeoutMs ?? DEFAULT_DEBUG_START_TIMEOUT_MS;
+    this.rpcTimeoutMs = options.rpcTimeoutMs ?? DEFAULT_DEBUG_RPC_TIMEOUT_MS;
     this.processAdapter = processAdapter;
   }
 
@@ -194,10 +401,16 @@ export class MdlDebugClient {
     });
 
     handle.onError((err) => {
+      const firstExit = !this.exited;
+      this.exited = true;
       this.failAllPending(new MdlDebugError("SPAWN_ERROR", err.message));
+      if (firstExit) {
+        this.notifyExitListeners({ code: null, signal: null });
+      }
     });
 
     handle.onExit((code, signal) => {
+      const firstExit = !this.exited;
       this.exited = true;
       const tail = stderrDecoder.end();
       if (tail.length > 0) {
@@ -211,8 +424,8 @@ export class MdlDebugClient {
           `Debug runtime exited (code=${String(code)}, signal=${String(signal)})${suffix}`
         )
       );
-      for (const listener of this.exitListeners) {
-        listener({ code, signal });
+      if (firstExit) {
+        this.notifyExitListeners({ code, signal });
       }
     });
 
@@ -226,14 +439,31 @@ export class MdlDebugClient {
     } catch (err) {
       await this.forceKill();
       this.startPromise = undefined;
+      if (
+        err instanceof MdlDebugError &&
+        err.code === "PROCESS_EXITED" &&
+        /collection not found|mdl\/debug-protocol/i.test(this.startupStderr)
+      ) {
+        throw new MdlDebugError(
+          "INCOMPATIBLE_RUNTIME",
+          "Installed MDL-Racket runtime does not provide mdl/debug-protocol. Install an MDL-Racket build with native debugger support or configure mdl.runtime.mdlRacketPath."
+        );
+      }
       throw err;
     }
-    const caps = (initResult.capabilities ?? {}) as DebugCapabilities;
-    if (caps.debugSupported === false) {
+    const replyVersion = initResult.protocolVersion;
+    const caps = validateDebugCapabilities(initResult.capabilities);
+    if (
+      replyVersion !== DEBUG_PROTOCOL_VERSION ||
+      !caps ||
+      caps.debugSupported !== true ||
+      !caps.debugProtocolVersions?.includes(DEBUG_PROTOCOL_VERSION)
+    ) {
       await this.forceKill();
+      this.startPromise = undefined;
       throw new MdlDebugError(
         "INCOMPATIBLE_RUNTIME",
-        "Installed MDL-Racket runtime reports debugSupported: false"
+        `Installed MDL-Racket runtime is incompatible with debug protocol v${DEBUG_PROTOCOL_VERSION} (replyVersion=${String(replyVersion)}, debugSupported=${String(caps?.debugSupported)}, supportedVersions=${JSON.stringify(caps?.debugProtocolVersions ?? [])}).`
       );
     }
     this.capabilities = caps;
@@ -255,7 +485,20 @@ export class MdlDebugClient {
   ): Promise<DebugBreakpointInfo[]> {
     const res = await this.sendRpc("setBreakpoints", { source, lines });
     const raw = Array.isArray(res.breakpoints) ? res.breakpoints : [];
-    return raw.map((bp) => bp as DebugBreakpointInfo);
+    const valid: DebugBreakpointInfo[] = [];
+    for (const item of raw) {
+      const bp = validateDebugBreakpoint(item);
+      if (bp) {
+        valid.push(bp);
+      } else {
+        this.emitEvent({
+          event: "output",
+          stream: "stderr",
+          text: "[debug-protocol] Dropped malformed breakpoint entry from runtime response.\n",
+        });
+      }
+    }
+    return valid;
   }
 
   public async configurationDone(): Promise<void> {
@@ -291,15 +534,43 @@ export class MdlDebugClient {
     levels = 50
   ): Promise<{ frames: DebugStackFrameInfo[]; totalFrames: number }> {
     const res = await this.sendRpc("stackTrace", { startFrame, levels });
+    const raw = Array.isArray(res.frames) ? res.frames : [];
+    const frames: DebugStackFrameInfo[] = [];
+    for (const item of raw) {
+      const frame = validateDebugStackFrame(item);
+      if (frame) {
+        frames.push(frame);
+      } else {
+        this.emitEvent({
+          event: "output",
+          stream: "stderr",
+          text: "[debug-protocol] Dropped malformed stack frame from runtime response.\n",
+        });
+      }
+    }
     return {
-      frames: Array.isArray(res.frames) ? (res.frames as DebugStackFrameInfo[]) : [],
-      totalFrames: typeof res.totalFrames === "number" ? res.totalFrames : 0,
+      frames,
+      totalFrames: typeof res.totalFrames === "number" ? res.totalFrames : frames.length,
     };
   }
 
   public async scopes(frameId: number): Promise<DebugScopeInfo[]> {
     const res = await this.sendRpc("scopes", { frameId });
-    return Array.isArray(res.scopes) ? (res.scopes as DebugScopeInfo[]) : [];
+    const raw = Array.isArray(res.scopes) ? res.scopes : [];
+    const scopes: DebugScopeInfo[] = [];
+    for (const item of raw) {
+      const scope = validateDebugScope(item);
+      if (scope) {
+        scopes.push(scope);
+      } else {
+        this.emitEvent({
+          event: "output",
+          stream: "stderr",
+          text: "[debug-protocol] Dropped malformed scope entry from runtime response.\n",
+        });
+      }
+    }
+    return scopes;
   }
 
   public async variables(
@@ -312,17 +583,25 @@ export class MdlDebugClient {
       start,
       count,
     });
+    const raw = Array.isArray(res.variables) ? res.variables : [];
+    const variables: DebugVariableInfo[] = [];
+    for (const item of raw) {
+      const v = validateDebugVariable(item);
+      if (v) {
+        variables.push(v);
+      } else {
+        this.emitEvent({
+          event: "output",
+          stream: "stderr",
+          text: "[debug-protocol] Dropped malformed variable entry from runtime response.\n",
+        });
+      }
+    }
     return {
-      variables: Array.isArray(res.variables)
-        ? (res.variables as DebugVariableInfo[])
-        : [],
+      variables,
       totalVariables:
-        typeof res.totalVariables === "number" ? res.totalVariables : 0,
+        typeof res.totalVariables === "number" ? res.totalVariables : variables.length,
     };
-  }
-
-  public async inputResponse(data: string, eof = false): Promise<void> {
-    await this.sendRpc("inputResponse", { data, eof });
   }
 
   public async terminate(): Promise<void> {
@@ -343,6 +622,27 @@ export class MdlDebugClient {
       // Fall through to process termination
     }
     if (!this.exited) {
+      await new Promise<void>((resolve) => {
+        if (this.exited) {
+          resolve();
+          return;
+        }
+        let off: (() => void) | undefined;
+        const timer = setTimeout(() => {
+          off?.();
+          resolve();
+        }, DEBUG_NATURAL_EXIT_GRACE_MS);
+        if (typeof timer.unref === "function") {
+          timer.unref();
+        }
+        off = this.onExit(() => {
+          clearTimeout(timer);
+          off?.();
+          resolve();
+        });
+      });
+    }
+    if (!this.exited) {
       await this.forceKill();
     }
   }
@@ -354,19 +654,32 @@ export class MdlDebugClient {
     }
     await new Promise<void>((resolve) => {
       let settled = false;
+      let timer: NodeJS.Timeout | undefined;
+      let off: (() => void) | undefined;
       const done = () => {
         if (!settled) {
           settled = true;
+          if (timer) {
+            clearTimeout(timer);
+          }
+          off?.();
           resolve();
         }
       };
-      const off = this.onExit(done);
-      handle.kill("SIGTERM");
-      const timer = setTimeout(() => {
+      off = this.onExit(done);
+      if (handle.pid !== undefined) {
+        void this.processAdapter.killProcessTree(handle.pid, "SIGTERM");
+      } else {
+        handle.kill("SIGTERM");
+      }
+      timer = setTimeout(() => {
         if (!this.exited) {
-          handle.kill("SIGKILL");
+          if (handle.pid !== undefined) {
+            void this.processAdapter.killProcessTree(handle.pid, "SIGKILL");
+          } else {
+            handle.kill("SIGKILL");
+          }
         }
-        off();
         done();
       }, DEBUG_KILL_TIMEOUT_MS);
       if (typeof timer.unref === "function") {
@@ -411,7 +724,7 @@ export class MdlDebugClient {
     op: string,
     params: Record<string, unknown>
   ): Promise<Record<string, unknown>> {
-    return this.sendRpcWithId(`dbg-${this.nextSeq++}`, op, params);
+    return this.sendRpcWithTimeout(op, params, this.rpcTimeoutMs);
   }
 
   private sendRpcWithId(
@@ -463,13 +776,39 @@ export class MdlDebugClient {
     }
 
     if (typeof msg.event === "string") {
-      this.emitEvent(msg as unknown as DebugProtocolEvent);
+      const ev = validateDebugEvent(msg);
+      if (ev) {
+        this.emitEvent(ev);
+      } else {
+        this.emitEvent({
+          event: "output",
+          stream: "stderr",
+          text: `[debug-protocol] Dropped malformed '${msg.event}' event from runtime.\n`,
+        });
+      }
     }
   }
 
   private emitEvent(ev: DebugProtocolEvent): void {
     for (const listener of this.eventListeners) {
-      listener(ev);
+      try {
+        listener(ev);
+      } catch {
+        // Isolate listener failures from the protocol stream handler
+      }
+    }
+  }
+
+  private notifyExitListeners(info: {
+    code: number | null;
+    signal: NodeJS.Signals | null;
+  }): void {
+    for (const listener of this.exitListeners) {
+      try {
+        listener(info);
+      } catch {
+        // Isolate exit listener failures
+      }
     }
   }
 

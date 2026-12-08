@@ -51,6 +51,30 @@ export type DebugClientFactory = (
 
 const MAIN_THREAD_ID = 1;
 const MAX_FIRST_LINE_BYTES = 4096;
+const MAX_OUTPUT_CHUNK_CHARS = 32_768;
+
+function chunkTextUtf16Safe(text: string, maxChars = MAX_OUTPUT_CHUNK_CHARS): string[] {
+  if (text.length <= maxChars) {
+    return [text];
+  }
+  const chunks: string[] = [];
+  let offset = 0;
+  while (offset < text.length) {
+    let end = Math.min(offset + maxChars, text.length);
+    if (end < text.length) {
+      const code = text.charCodeAt(end - 1);
+      if (code >= 0xd800 && code <= 0xdbff) {
+        end -= 1;
+      }
+    }
+    if (end <= offset) {
+      end = Math.min(offset + maxChars, text.length);
+    }
+    chunks.push(text.slice(offset, end));
+    offset = end;
+  }
+  return chunks;
+}
 
 export function detectDebugModeFromFile(entryFile: string): DebugLaunchMode {
   const fd = fs.openSync(entryFile, "r");
@@ -311,12 +335,16 @@ export class DapSession {
 
   private forwardEvent(ev: DebugProtocolEvent): void {
     switch (ev.event) {
-      case "output":
-        this.sendEvent("output", {
-          category: ev.stream === "stderr" ? "stderr" : "stdout",
-          output: ev.text,
-        });
+      case "output": {
+        const category = ev.stream === "stderr" ? "stderr" : "stdout";
+        for (const chunk of chunkTextUtf16Safe(ev.text)) {
+          this.sendEvent("output", {
+            category,
+            output: chunk,
+          });
+        }
         return;
+      }
       case "stopped":
         this.sendEvent("stopped", {
           reason: ev.reason,
