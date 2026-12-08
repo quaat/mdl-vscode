@@ -189,7 +189,11 @@ async function main() {
   let listenerChecked = false;
   if (probe.capabilities?.listenerSupported) {
     const ex6Root = path.join(ROOT, "examples/06-interactive-listener");
-    const session = new MdlListenerSession({ rootDir: ex6Root, config: runtime });
+    const session = new MdlListenerSession({
+      rootDir: ex6Root,
+      config: runtime,
+      startTimeoutMs: 30_000,
+    });
     try {
       await session.start();
       const loadRes = await session.load("defs.mud");
