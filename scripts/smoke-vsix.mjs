@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { listZipEntries } from "./verify-package-contents.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -22,15 +23,7 @@ if (!fs.existsSync(vsixPath)) {
 }
 
 // Verify VSIX archive contents
-const listOut = execFileSync(
-  "python3",
-  [
-    "-c",
-    "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print('\\n'.join(sorted(z.namelist())))",
-    vsixPath,
-  ],
-  { encoding: "utf8" }
-);
+const vsixEntries = new Set(listZipEntries(vsixPath));
 
 const required = [
   "extension/dist/extension.js",
@@ -44,7 +37,6 @@ const required = [
   "extension/data/manual-index.json",
   "extension/LICENSE.txt",
 ];
-const vsixEntries = new Set(listOut.split(/\r?\n/));
 for (const req of required) {
   if (!vsixEntries.has(req)) {
     console.error(`[smoke-vsix] Missing expected VSIX entry: ${req}`);

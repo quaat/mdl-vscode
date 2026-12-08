@@ -14,4 +14,5 @@
   - Watch-expression / Debug Console arbitrary MDL evaluation during pause.
   - Variable mutation (`setVariable`), reverse execution, time-travel debugging.
   - Remote/network debugging, multi-process debugging, nested historical `LISTEN` loop UI.
+  - Program standard input (`inputResponse`) during debugging: programs reading from stdin during a debug session are not supported in `0.7.0`.
   - Automatic attaching to an existing persistent listener (optional future enhancement).

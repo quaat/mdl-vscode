@@ -38,6 +38,11 @@ Starting in `0.7.0`, **MDL Language Support** provides native source-level debug
 - **Line Breakpoints**: Exact line matching and automatic relocation to the next executable MDL form in the file. Pending breakpoints in `FLOAD`ed files resolve automatically when loaded.
 - **Stepping**: `Continue` (`F5`), `Step Over` (`F10`), `Step Into` (`F11`), `Step Out` (`Shift+F11`), `Pause`, and `Terminate`.
 - **Call Stack**: Shows top-level and `DEFINE`/`FUNCTION` frames with historical source attribution (`original`, `macro`, `dynamic`).
-- **Inspection**: Side-effect-free, bounded (`100` items/page, `64 KiB` string cap) inspection of `Locals`, `Globals`, and `OBLISTs` without invoking `EVALTYPE`, `APPLYTYPE`, or `PRINTTYPE`.
+- **Inspection**: Side-effect-free, bounded (`100` items/page up to `1000` items, `64 KiB` string cap) inspection of `Locals`, `Globals`, and `OBLISTs` without invoking `EVALTYPE`, `APPLYTYPE`, or `PRINTTYPE`.
+
+## Unsupported
+
+- **Program standard input (`stdin`)**: Interactive program input is not wired in the debugger; programs that read from standard input during a debug session will wait indefinitely.
+- **Conditional breakpoints, hit counts, logpoints, data breakpoints, watch/Debug Console evaluation, and `setVariable`**.
 
 See [examples/07-debugger/README.md](../examples/07-debugger/README.md) for a working `#lang mdl` and `FLOAD` debugging example.

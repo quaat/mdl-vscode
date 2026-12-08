@@ -19,7 +19,6 @@
   "activationEvents": [
     "onLanguage:mdl",
     "onLanguage:racket",
-    "onDebugInitialConfigurations",
     "onDebugResolve:mdl",
     "onDebug:mdl"
   ],

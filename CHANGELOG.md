@@ -4,7 +4,7 @@
 
 - **Native MDL Debugger (`M6B`, `ADR-0018`–`ADR-0025`)**:
   - Added `@mdl-tools/runtime` debug protocol client (`MdlDebugClient` in `debugProtocol.ts`) spawning `racket [-S <dir>] -l mdl/debug-protocol` with `shell: false`.
-  - Added `@mdl-tools/debug-adapter` (`packages/mdl-debug-adapter`, `mdl-debug-adapter` CLI) implementing DAP over `Content-Length` stdio framing (`initialize`, `launch` for `lang-mdl` and `fload-loader`, `setBreakpoints`, `configurationDone`, `threads`, `stackTrace`, `scopes` (`Locals`, `Globals`, `OBLISTs`), bounded side-effect-free `variables`, `continue`, `next`, `stepIn`, `stepOut`, `pause`, `disconnect`, `terminate`).
+  - Added `@mdl-tools/debug-adapter` (`packages/mdl-debug-adapter`, shipped in `0.7.0` only inside the VSIX as `dist/debugAdapter.js` — no standalone npm tarball) implementing DAP over `Content-Length` stdio framing (`initialize`, `launch` for `lang-mdl` and `fload-loader`, `setBreakpoints`, `configurationDone`, `threads`, `stackTrace`, `scopes` (`Locals`, `Globals`, `OBLISTs`), bounded side-effect-free `variables`, `continue`, `next`, `stepIn`, `stepOut`, `pause`, `disconnect`, `terminate`).
   - Integrated `mdl` debugger into `packages/vscode-mdl` (`dist/debugAdapter.js`, `MdlDebugConfigurationProvider`, `MdlDebugAdapterDescriptorFactory`) enforcing Workspace Trust (`Restricted Mode` refusal), user-scoped executable resolution, and saved-source checks.
   - Added [examples/07-debugger](examples/07-debugger/README.md) and [docs/DEBUGGING-MDL.md](docs/DEBUGGING-MDL.md).
 

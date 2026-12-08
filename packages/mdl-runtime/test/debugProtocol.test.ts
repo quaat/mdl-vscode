@@ -199,7 +199,7 @@ describe("@mdl-tools/runtime MdlDebugClient (offline)", function () {
   });
 
   it("D5: drops malformed events and response items with stderr output and isolates throwing listeners", async () => {
-    const { adapter } = makeFakeAdapter((req, h) => {
+    const { adapter, lastHandle } = makeFakeAdapter((req, h) => {
       if (req.op === "initialize") {
         queueMicrotask(() => h.emitFrame(validInitReply(req.id)));
       } else if (req.op === "setBreakpoints") {
@@ -268,8 +268,8 @@ describe("@mdl-tools/runtime MdlDebugClient (offline)", function () {
     });
 
     await client.start();
-    const h = adapter;
-    void h;
+    lastHandle()?.emitFrame({ event: "breakpoint" });
+    lastHandle()?.emitFrame({ event: "stopped" });
     const bps = await client.setBreakpoints("/a.mdl", [2]);
     assert.equal(bps.length, 1);
     assert.equal(bps[0].line, 2);
