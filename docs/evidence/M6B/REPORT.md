@@ -1,12 +1,12 @@
 # M6B Evidence Report — Native MDL Source-Level Debugger (`0.7.0`)
 
 ## Summary
-- **Head Verified**: `d5445ca` on `m6b-native-debugger` (PR https://github.com/quaat/mdl-vscode/pull/7, unmerged).
+- **Verified Code Head**: `febb553` on `m6b-native-debugger` (PR https://github.com/quaat/mdl-vscode/pull/7, unmerged).
 - **Upstream Runtime PR (`quaat/mdl-racket`)**: https://github.com/quaat/mdl-racket/pull/240 (`feat/m6b-debugger` @ `c2cb6a3f809f4f1943296a57d1146373420c1214`, base `feat/m6a-listener` `9f97803`, unmerged).
-- **Hosted Workflows on `d5445ca`**:
-  - **CI**: https://github.com/quaat/mdl-vscode/actions/runs/48133418487 (`15` jobs `PASS`, `0` jobs `FAIL`, `3` `macos-15` jobs cancelled at 15m runner provisioning queue; `real-debugger (macos-15)` previously passed on `4bcd7ee` and `9c8e09b` — https://github.com/quaat/mdl-vscode/actions/runs/48120361627).
-  - **Differential Conformance**: https://github.com/quaat/mdl-vscode/actions/runs/48133418862 (`PASS`).
-  - **MDL Lint Example**: https://github.com/quaat/mdl-vscode/actions/runs/48133418638 (`PASS`).
+- **Hosted Workflows on `febb553`**:
+  - **CI**: https://github.com/quaat/mdl-vscode/actions/runs/48138822132 (`14` jobs `PASS`, `0` jobs `FAIL`, `4` `macos-15` jobs cancelled at 15m runner provisioning queue; `build-and-test (macos-15)`, `real-debugger (macos-15)`, and `real-runtime (macos-15)` all passed on `459d2d3` in https://github.com/quaat/mdl-vscode/actions/runs/48136668422).
+  - **Differential Conformance**: https://github.com/quaat/mdl-vscode/actions/runs/48138822123 (`PASS`).
+  - **MDL Lint Example**: https://github.com/quaat/mdl-vscode/actions/runs/48138822129 (`PASS`).
 
 ## Gate Table (G01–G27)
 
@@ -68,10 +68,38 @@ Nothing is marked `PASS` below unless it ran on hosted CI (with run URL) or an e
 | M1 | `FIXED` | `7bba676` | `npm run build && MDL_CI_STRICT=1 npm test` (`isLangMdlFirstLine`, `detectExecutionModeFromFirstLine`) |
 | M2 | `FIXED` | `88db65d`, `0ecb52b` | `npm run build` (`inputResponse` removed; stdin documented unsupported) |
 | M3 | `FIXED` | `0ecb52b` | `ADR-0023`, `ADR-0024`, `docs/DEBUGGER-PROTOCOL.md` |
-| M4 | `FIXED` | this commit | `docs/evidence/M6B/REPORT.md`, `docs/evidence/M6B/REVIEW.md`, `docs/STATUS.md`, `README.md` |
+| M4 | `FIXED` | `459d2d3`, this commit | `docs/evidence/M6B/REPORT.md`, `docs/evidence/M6B/REVIEW.md`, `docs/STATUS.md`, `README.md` |
 | M5 | `FIXED` | `0ecb52b` | `CHANGELOG.md` |
 | M6 | `FIXED` | `0ecb52b` | `packages/vscode-mdl/package.json` |
 | M7 | `FIXED` | `7bba676`, `88db65d`, `0ecb52b` | `config.ts`, `debug.ts`, `protocol.ts`, `scripts/smoke-vsix.mjs` (`verify-package-contents.mjs` + `smoke-vsix`) |
+
+## Skipped-Test Counts per Job (Hosted CI)
+
+- **`build-and-test`** (no Racket installed):
+  - `@mdl-tools/debug-adapter`: `3` pending (live debugger tests requiring `mdl/debug-protocol.rkt`)
+  - `@mdl-tools/runtime`: `5` pending (live runtime and live listener tests requiring Racket and `mdl-racket`)
+  - `vscode-mdl` (`suite.test.ts`): `2` pending (live listener and live debugger tests requiring Racket and `mdl-racket`)
+- **`real-runtime`** (Racket + `f17e7b9` without `listener` or `debug-protocol`):
+  - `@mdl-tools/runtime`: `3` pending (live listener tests requiring `mdl/listener-protocol`)
+  - `vscode-mdl` (`suite.test.ts`, Linux CS): `1` pending (live debugger test requiring `mdl/debug-protocol`)
+- **`real-listener`** (Racket + `9f97803` with `listener`, without `debug-protocol`):
+  - `@mdl-tools/runtime`: `0` pending (`33` passing)
+  - `vscode-mdl` (`suite.test.ts`, Linux CS): `1` pending (live debugger test requiring `mdl/debug-protocol`)
+- **`real-debugger`** (Racket + `c2cb6a3` with `listener` + `debug-protocol`):
+  - `@mdl-tools/runtime`: `0` pending (`33` passing)
+  - `@mdl-tools/debug-adapter`: `0` pending (`10` passing)
+  - `vscode-mdl` (`suite.test.ts`, Linux CS): `0` pending (`11` passing)
+
+## Additional Remediation Changes
+
+- `packages/mdl-debug-adapter/test/dap.test.ts` (`9c8e09b`): On Windows, `child.kill("SIGTERM")` terminates via `TerminateProcess` (`code = null`), so the CLI clean-exit test uses `child.stdin.end()` on `win32` and `child.kill("SIGTERM")` on POSIX.
+- `packages/vscode-mdl/test/integration/suite.test.ts` (`d5445ca`): VS Code 1.90.2 `startDebugging` did not settle within 20s when `resolveDebugConfigurationWithSubstitutedVariables` returned `undefined` for an out-of-root `program`; `D2 & D3` tests `MdlDebugConfigurationProvider.resolveDebugConfigurationWithSubstitutedVariables` directly while `restricted.test.ts` exercises `vscode.debug.startDebugging` with a 3s bound.
+- `scripts/verify-examples.mjs` (`febb553`): Set `startTimeoutMs: 30_000` on `MdlListenerSession` after `macos-15` cold start exceeded 15s under runner load in run `48136668422`.
+
+## Open Questions for Maintainer
+
+1. GitHub `macos-15` runners on this repository frequently hit the 15-minute runner provisioning queue cancellation under concurrent 4-row matrix load (`build-and-test`, `real-runtime`, `real-listener`, `real-debugger`). Should `macos-15` jobs be consolidated or given a longer queue/job window?
+2. Upstream `quaat/mdl-racket#240` (`c2cb6a3`) remains unmerged; confirm merge ordering of `mdl-racket#240` before cutting `v0.7.0`.
 
 ## Supported & Unsupported Scope (`0.7.0`)
 - **Supported**: `#lang mdl` and `fload-loader` debugging via DAP (`type: "mdl"`), line breakpoints (with relocation and pending `FLOAD` resolution), `continue`/`next`/`stepIn`/`stepOut`/`pause`/`terminate`, stack trace with source attribution (`original`/`macro`/`dynamic`), side-effect-free bounded `Locals`/`Globals`/`OBLISTs` inspection (paged up to `1000` items), Workspace Trust (`Restricted Mode`) refusal, user-scoped runtime executable isolation, and saved-source checks.
