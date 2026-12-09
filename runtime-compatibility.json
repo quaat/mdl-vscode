@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/quaat/mdl-racket",
+  "runtimes": {
+    "readerOracle": {
+      "commit": "f17e7b9a3458443a8cbfcb00e36e822cd0da6c41",
+      "role": "Pinned reader-oracle and legacy-runtime compatibility baseline (matches sources.lock.json)"
+    },
+    "listener": {
+      "commit": "c8e11db722d4f6c09c7c1e39052e8221ff726be3",
+      "pr": 239,
+      "role": "Persistent interactive MDL listener runtime with Racket CS deadlock fix"
+    },
+    "debugger": {
+      "commit": "4c0276df3d3fdebbf02c5732d1f99f8a245ce07f",
+      "pr": 240,
+      "role": "Native MDL source-level debugger runtime (includes listener deadlock fix)"
+    }
+  }
+}

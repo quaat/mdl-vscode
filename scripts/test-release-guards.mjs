@@ -116,7 +116,26 @@ try {
     /Missing required entry: extension\/dist\/debugAdapter\.js/
   );
 
-  console.log("[test-release-guards] PASS: malformed tags, version mismatches, missing & unexpected artifacts rejected");
+  // Validate repo runtime-compatibility.json against sources.lock.json
+  const repoRoot = path.resolve(import.meta.dirname, "..");
+  const compat = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, "runtime-compatibility.json"), "utf8")
+  );
+  const lock = JSON.parse(fs.readFileSync(path.join(repoRoot, "sources.lock.json"), "utf8"));
+  const hex40 = /^[0-9a-f]{40}$/;
+  for (const key of ["readerOracle", "listener", "debugger"]) {
+    assert.ok(
+      hex40.test(compat.runtimes?.[key]?.commit ?? ""),
+      `Expected 40-hex commit in runtime-compatibility.json for runtimes.${key}`
+    );
+  }
+  assert.strictEqual(
+    compat.runtimes.readerOracle.commit,
+    lock.sources.mdl_racket.commit,
+    "runtime-compatibility.json readerOracle.commit must match sources.lock.json mdl_racket.commit"
+  );
+
+  console.log("[test-release-guards] PASS: malformed tags, version mismatches, missing & unexpected artifacts, and runtime-compatibility.json verified");
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

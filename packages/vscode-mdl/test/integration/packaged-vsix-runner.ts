@@ -250,8 +250,12 @@ export async function run(): Promise<void> {
     if (caps?.listenerSupported) {
       const lisPath = path.join(folder.uri.fsPath, "vsix_listener.mud");
       fs.writeFileSync(lisPath, "<SETG VSIX-L 20>\n<+ ,VSIX-L 22>\n", "utf8");
+      const beforeLisTerms = new Set(vscode.window.terminals);
       const lisStart = await vscode.commands.executeCommand<{ started: boolean }>("mdl.startListener");
       assert.strictEqual(lisStart?.started, true);
+      const lisTerm = vscode.window.terminals.find((t) => !beforeLisTerms.has(t));
+      assert.ok(lisTerm, "Expected listener terminal to be created by mdl.startListener");
+
       const lisDoc = await vscode.workspace.openTextDocument(lisPath);
       const lisEd = await vscode.window.showTextDocument(lisDoc);
       lisEd.selection = new vscode.Selection(0, 0, 0, 16);
@@ -263,8 +267,65 @@ export async function run(): Promise<void> {
       );
       assert.strictEqual(rForm?.status, "ok");
       assert.strictEqual(rForm?.results[0]?.value, "42");
+
+      // Interruption + post-interrupt state retention
+      const loopExpr = "<REPEAT () <+ 1 1>>";
+      const postIntExpr = "<+ ,VSIX-L 1>";
+      await lisEd.edit((eb) => {
+        eb.replace(
+          new vscode.Range(0, 0, lisDoc.lineCount, 0),
+          `${loopExpr}\n${postIntExpr}\n`
+        );
+      });
+      lisEd.selection = new vscode.Selection(0, 0, 0, loopExpr.length);
+      const loopPromise = vscode.commands.executeCommand<{ status: string }>("mdl.evaluateSelection");
+      let interruptedAck = false;
+      for (let i = 0; i < 100; i++) {
+        await new Promise((r) => setTimeout(r, 50));
+        const intRes = await vscode.commands.executeCommand<{ interrupted: boolean }>(
+          "mdl.interruptEvaluation"
+        );
+        if (intRes?.interrupted) {
+          interruptedAck = true;
+          break;
+        }
+      }
+      assert.strictEqual(interruptedAck, true, "Expected packaged VSIX listener interrupt acknowledgement");
+      const loopRes = await loopPromise;
+      assert.strictEqual(loopRes?.status, "interrupted", "Expected interrupted listener outcome");
+
+      lisEd.selection = new vscode.Selection(1, 0, 1, postIntExpr.length);
+      const rAfterInt = await vscode.commands.executeCommand<{
+        status: string;
+        results: Array<{ value: string }>;
+      }>("mdl.evaluateSelection");
+      assert.strictEqual(rAfterInt?.status, "ok");
+      assert.strictEqual(rAfterInt?.results[0]?.value, "21");
+
+      // Request-correlated terminal input handling
+      const inputExpr = '<PROG ((B <ISTRING 16>) (N <READSTRING .B ,INCHAN "\\n">)) <SUBSTRUC .B 0 .N>>';
+      await lisEd.edit((eb) => {
+        eb.replace(new vscode.Range(0, 0, lisDoc.lineCount, 0), `${inputExpr}\n`);
+      });
+      lisEd.selection = new vscode.Selection(0, 0, 0, inputExpr.length);
+      const inputPromise = vscode.commands.executeCommand<{
+        status: string;
+        results: Array<{ value: string }>;
+      }>("mdl.evaluateSelection");
+      await new Promise((r) => setTimeout(r, 200));
+      lisTerm.sendText("VSIX-IN", true);
+      const inputRes = await Promise.race([
+        inputPromise,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("Timed out waiting for packaged VSIX listener input")), 15_000)
+        ),
+      ]);
+      assert.strictEqual(inputRes?.status, "ok");
+      assert.strictEqual(inputRes?.results[0]?.value, '"VSIX-IN"');
+
       const rStop = await vscode.commands.executeCommand<{ stopped: boolean }>("mdl.stopListener");
       assert.strictEqual(rStop?.stopped, true);
+      lisTerm.dispose();
     }
 
     if (process.env.MDL_REQUIRE_DEBUGGER === "1") {
@@ -279,7 +340,11 @@ export async function run(): Promise<void> {
         "MDL_REQUIRE_DEBUGGER=1 in packaged VSIX test but debugSupported !== true"
       );
       const dbgPath = path.join(folder.uri.fsPath, "vsix_debug.mdl");
-      fs.writeFileSync(dbgPath, '#lang mdl\n<DEFINE DBG-FN (N) <+ .N 1>>\n<PRIN1 <DBG-FN 41>>\n<CRLF>\n', "utf8");
+      fs.writeFileSync(
+        dbgPath,
+        "#lang mdl\n<DEFINE DBG-FN (N)\n  <+ .N 1>>\n<PRIN1 <DBG-FN 41>>\n<CRLF>\n",
+        "utf8"
+      );
       const dbgDoc = await vscode.workspace.openTextDocument(dbgPath);
       await vscode.window.showTextDocument(dbgDoc);
 
@@ -289,27 +354,39 @@ export async function run(): Promise<void> {
       let termTimer: ReturnType<typeof setTimeout> | undefined;
       let activeSession: vscode.DebugSession | undefined;
       try {
-        let stopped = false;
         let terminated = false;
-        const stoppedPromise = new Promise<void>((resolve, reject) => {
-          stoppedTimer = setTimeout(
-            () => reject(new Error("Timed out waiting for packaged VSIX DAP stopped event")),
-            25_000
-          );
-          trackerDisp = vscode.debug.registerDebugAdapterTrackerFactory("mdl", {
-            createDebugAdapterTracker(session) {
-              activeSession = session;
-              return {
-                onDidSendMessage(msg: { type?: string; event?: string }) {
-                  if (msg.type === "event" && msg.event === "stopped" && !stopped) {
-                    stopped = true;
-                    if (stoppedTimer) clearTimeout(stoppedTimer);
-                    resolve();
-                  }
-                },
-              };
-            },
+        let stopWaiter: { resolve: () => void; reject: (err: Error) => void } | undefined;
+        const waitForNextStop = (label: string): Promise<void> =>
+          new Promise<void>((resolve, reject) => {
+            if (stoppedTimer) clearTimeout(stoppedTimer);
+            stoppedTimer = setTimeout(
+              () => reject(new Error(`Timed out waiting for packaged VSIX DAP stopped event (${label})`)),
+              25_000
+            );
+            stopWaiter = {
+              resolve: () => {
+                if (stoppedTimer) clearTimeout(stoppedTimer);
+                stoppedTimer = undefined;
+                resolve();
+              },
+              reject,
+            };
           });
+
+        const entryStoppedPromise = waitForNextStop("entry");
+        trackerDisp = vscode.debug.registerDebugAdapterTrackerFactory("mdl", {
+          createDebugAdapterTracker(session) {
+            activeSession = session;
+            return {
+              onDidSendMessage(msg: { type?: string; event?: string }) {
+                if (msg.type === "event" && msg.event === "stopped" && stopWaiter) {
+                  const w = stopWaiter;
+                  stopWaiter = undefined;
+                  w.resolve();
+                }
+              },
+            };
+          },
         });
         const termPromise = new Promise<void>((resolve, reject) => {
           termTimer = setTimeout(
@@ -335,10 +412,42 @@ export async function run(): Promise<void> {
           stopOnEntry: true,
         });
         assert.strictEqual(started, true, "Expected packaged VSIX debug session to start");
-        await stoppedPromise;
+        await entryStoppedPromise;
         assert.ok(activeSession, "Expected active packaged VSIX debug session");
-        const st = await activeSession!.customRequest("stackTrace", { threadId: 1 });
+
+        const bpRes = (await activeSession!.customRequest("setBreakpoints", {
+          source: { path: dbgPath },
+          breakpoints: [{ line: 3 }],
+        })) as { breakpoints?: Array<{ verified?: boolean; line?: number }> };
+        assert.strictEqual(
+          bpRes.breakpoints?.[0]?.verified,
+          true,
+          "Expected packaged VSIX line breakpoint on line 3 to verify"
+        );
+
+        const bpStoppedPromise = waitForNextStop("breakpoint");
+        await activeSession!.customRequest("continue", { threadId: 1 });
+        await bpStoppedPromise;
+
+        const st = (await activeSession!.customRequest("stackTrace", { threadId: 1 })) as {
+          stackFrames: Array<{ id: number; line?: number }>;
+        };
         assert.ok(Array.isArray(st.stackFrames) && st.stackFrames.length >= 1);
+        assert.strictEqual(st.stackFrames[0].line, 3, "Expected top frame stopped at line 3");
+
+        const sc = (await activeSession!.customRequest("scopes", {
+          frameId: st.stackFrames[0].id,
+        })) as { scopes: Array<{ name: string; variablesReference: number }> };
+        const localsScope = sc.scopes.find((s) => s.name === "Locals");
+        assert.ok(localsScope, "Expected Locals scope in packaged VSIX debugger");
+        const vars = (await activeSession!.customRequest("variables", {
+          variablesReference: localsScope.variablesReference,
+        })) as { variables: Array<{ name: string; value: string }> };
+        assert.ok(
+          vars.variables.some((v) => v.name === "N" && v.value === "41"),
+          `Expected local N=41 in packaged VSIX debugger, got: ${JSON.stringify(vars.variables)}`
+        );
+
         await activeSession!.customRequest("continue", { threadId: 1 });
         await termPromise;
         assert.strictEqual(terminated, true);

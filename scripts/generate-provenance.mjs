@@ -12,6 +12,10 @@ export function generateProvenance({
   env = process.env,
 } = {}) {
   const lockPath = path.join(rootDir, "sources.lock.json");
+  const compatPath = path.join(rootDir, "runtime-compatibility.json");
+  if (!fs.existsSync(compatPath)) {
+    throw new Error(`Missing runtime-compatibility.json at ${compatPath}`);
+  }
   const rootPkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
   const ver = rootPkg.version;
 
@@ -34,6 +38,14 @@ export function generateProvenance({
   }
 
   const sourcesLock = JSON.parse(fs.readFileSync(lockPath, "utf8"));
+  const runtimeCompatibility = JSON.parse(fs.readFileSync(compatPath, "utf8"));
+  const lockOracleCommit = sourcesLock.sources?.mdl_racket?.commit;
+  const compatOracleCommit = runtimeCompatibility.runtimes?.readerOracle?.commit;
+  if (lockOracleCommit && lockOracleCommit !== compatOracleCommit) {
+    throw new Error(
+      `runtime-compatibility.json readerOracle.commit (${compatOracleCommit}) does not match sources.lock.json mdl_racket.commit (${lockOracleCommit})`
+    );
+  }
   const repo = env.GITHUB_REPOSITORY ?? null;
   const runId = env.GITHUB_RUN_ID ?? null;
   const provenance = {
@@ -55,6 +67,7 @@ export function generateProvenance({
     },
     artifacts,
     sourcesLock,
+    runtimeCompatibility,
     generatedAt: new Date().toISOString(),
   };
 

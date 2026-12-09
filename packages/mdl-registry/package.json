@@ -1,6 +1,6 @@
 {
   "name": "@mdl-tools/registry",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "license": "MIT-0",
   "main": "./out/src/index.js",
@@ -10,6 +10,6 @@
     "test": "mocha out/test/*.test.js"
   },
   "devDependencies": {
-    "@mdl-tools/syntax": "0.7.0"
+    "@mdl-tools/syntax": "0.7.1"
   }
 }

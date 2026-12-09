@@ -272,11 +272,20 @@ jobs:
       - name: Fetch pinned corpora
         run: npm run fetch-corpora
 
+      - name: Resolve pinned runtime revisions
+        id: runtime-pins
+        run: |
+          node -e '
+            const fs = require("fs");
+            const c = JSON.parse(fs.readFileSync("runtime-compatibility.json", "utf8"));
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `listener_ref=${c.runtimes.listener.commit}\n`);
+          '
+
       - name: Checkout listener-enabled mdl-racket candidate (PR #239)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: quaat/mdl-racket
-          ref: c8e11db722d4f6c09c7c1e39052e8221ff726be3
+          ref: ${{ steps.runtime-pins.outputs.listener_ref }}
           path: .cache/corpora/mdl_racket_listener
 
       - name: Build
@@ -348,11 +357,20 @@ jobs:
       - name: Fetch pinned corpora
         run: npm run fetch-corpora
 
+      - name: Resolve pinned runtime revisions
+        id: runtime-pins
+        run: |
+          node -e '
+            const fs = require("fs");
+            const c = JSON.parse(fs.readFileSync("runtime-compatibility.json", "utf8"));
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `debugger_ref=${c.runtimes.debugger.commit}\n`);
+          '
+
       - name: Checkout debugger-enabled mdl-racket candidate (PR #240)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: quaat/mdl-racket
-          ref: 4c0276df3d3fdebbf02c5732d1f99f8a245ce07f
+          ref: ${{ steps.runtime-pins.outputs.debugger_ref }}
           path: .cache/corpora/mdl_racket_debugger
 
       - name: Build
@@ -377,6 +395,8 @@ jobs:
     env:
       MDL_CI_STRICT: "1"
       MDL_REQUIRE_RACKET: "1"
+      MDL_REQUIRE_LISTENER: "1"
+      MDL_REQUIRE_DEBUGGER: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -401,6 +421,22 @@ jobs:
       - name: Fetch pinned corpora
         run: npm run fetch-corpora
 
+      - name: Resolve pinned runtime revisions
+        id: runtime-pins
+        run: |
+          node -e '
+            const fs = require("fs");
+            const c = JSON.parse(fs.readFileSync("runtime-compatibility.json", "utf8"));
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `debugger_ref=${c.runtimes.debugger.commit}\n`);
+          '
+
+      - name: Checkout debugger-enabled mdl-racket runtime
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: quaat/mdl-racket
+          ref: ${{ steps.runtime-pins.outputs.debugger_ref }}
+          path: .cache/corpora/mdl_racket_debugger
+
       - name: Build and package artifacts
         run: |
           npm run build
@@ -413,6 +449,8 @@ jobs:
         run: node scripts/verify-package-contents.mjs
 
       - name: Verify candidate VSIX runtime & Restricted Mode (1.90.2 + 1.96.4)
+        env:
+          MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_debugger
         run: |
           xvfb-run -a node scripts/smoke-vsix.mjs
           xvfb-run -a env VSCODE_TEST_VERSION=1.96.4 node scripts/smoke-vsix.mjs

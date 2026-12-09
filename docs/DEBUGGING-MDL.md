@@ -5,7 +5,14 @@ Starting in `0.7.0`, **MDL Language Support** provides native source-level debug
 ## Prerequisites
 
 - **Trusted Workspace**: Debugging is disabled in VS Code Restricted Mode (`vscode.workspace.isTrusted === false`).
-- **MDL-Racket Runtime**: Configure `mdl.runtime.racketPath` and (if using a local checkout) `mdl.runtime.mdlRacketPath` in **User** or **Machine** settings. Workspace settings cannot override runtime executables.
+- **MDL-Racket Runtime**: Requires Racket (`8.10` BC or `8.14` CS) and a debugger-enabled `quaat/mdl-racket` checkout at commit `4c0276df3d3fdebbf02c5732d1f99f8a245ce07f` (PR #240, retaining the PR #239 listener deadlock fix `c8e11db722d4f6c09c7c1e39052e8221ff726be3`; see [`runtime-compatibility.json`](../runtime-compatibility.json)).
+  ```bash
+  git clone https://github.com/quaat/mdl-racket.git
+  cd mdl-racket
+  git fetch origin 4c0276df3d3fdebbf02c5732d1f99f8a245ce07f
+  git checkout 4c0276df3d3fdebbf02c5732d1f99f8a245ce07f
+  ```
+  Configure `mdl.runtime.racketPath` (if `racket` is not on `PATH`) and `mdl.runtime.mdlRacketPath` (pointing to your `mdl-racket` checkout) in **User** or **Machine** settings. Workspace settings cannot override runtime executables.
 - **Saved Files**: Unsaved dirty entry files are prompted for save before launching so runtime line numbers match editor buffers.
 
 ## Launch Configurations (`.vscode/launch.json`)
