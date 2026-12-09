@@ -616,7 +616,8 @@ describe("@mdl-tools/runtime (M5)", () => {
 
   it("A4: non-short-circuiting example pattern executes second test even when first test fails", async function () {
     this.timeout(15_000);
-    const mdlRacketPath = process.env.MDL_RACKET_DIR;
+    const mdlRacketPath =
+      process.env.MDL_RACKET_DIR ?? path.resolve(__dirname, "../../../../.cache/corpora/mdl_racket");
     const probe = await probeRuntime({ mdlRacketPath });
     if (!probe.ok) {
       if (process.env.MDL_CI_STRICT === "1" && process.env.MDL_REQUIRE_RACKET === "1") {
