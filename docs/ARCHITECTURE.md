@@ -23,6 +23,10 @@ flowchart TD
   Oracle["Conformance Oracle\n(MDL-Racket parser.rkt @ f17e7b9 + Confusion)"] -. "Differential Test" .-> Project
 ```
 
+### Editor-Independent Listener Frontends
+
+`packages/mdl-repl` (`mdl-repl`) is a terminal frontend over `@mdl-tools/runtime`'s `MdlListenerSession`; `integrations/emacs` runs it under `comint` and uses `mdl-language-server --stdio` through Eglot. Form extraction and listener-input classification are shared from `@mdl-tools/analysis` (`forms.ts`) by VS Code, `mdl-repl`, and Emacs (via `mdl-repl --form-at/--form-before`). See ADR-0035.
+
 ## Planned Linter Architecture Finding
 
 During Phase 0 investigation of `quaat/mdl-racket` at pinned commit

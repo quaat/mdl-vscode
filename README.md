@@ -54,6 +54,14 @@ mdl-lint --strict --format sarif path/to/project/
 mdl-fmt --check path/to/project/
 ```
 
+### Standalone REPL and GNU Emacs
+
+The interactive listener is also available without VS Code: `mdl-repl` is a terminal REPL backed by MDL-Racket ([packages/mdl-repl](packages/mdl-repl/README.md)), and [integrations/emacs](integrations/emacs/README.md) provides `mdl-mode`, a per-project `comint` REPL (`M-x mdl-repl`), and optional Eglot support. Install both user-locally with:
+
+```bash
+npm ci && scripts/install-local.sh   # --no-emacs for the CLI only; --uninstall to remove
+```
+
 ### Multi-File Project Example (`mdl.project.json`)
 ```json
 {
