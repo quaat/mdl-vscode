@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.7.0 (Unreleased)
+## 0.7.1
+
+- **Release Recovery & Production Debugger Release**:
+  - `v0.7.0` was tagged at `5c25ad9` but its release workflow (`48264017552`) was cancelled before artifact upload (`package-and-verify` and `publish-release` skipped; zero artifacts published). The `v0.7.0` tag is preserved for historical traceability.
+  - `v0.7.1` publishes the native MDL source-level debugger (`M6B`), persistent interactive listener (`M6A`), the Racket CS listener-deadlock fix and CI/CD hardening (PR #8), and centralized runtime compatibility provenance (`runtime-compatibility.json`) with mandatory packaged-VSIX listener & debugger verification.
+
+## 0.7.0 (Tagged Only — No Artifacts Published)
 
 - **Native MDL Source-Level Debugger (`M6B`)**:
   - Added bundled `@mdl-tools/debug-adapter` (`dist/debugAdapter.js`) and VS Code `mdl` debugger integration (`type: "mdl"`), supporting `#lang mdl` and `fload-loader` debugging, line breakpoints with relocation and pending `FLOAD` resolution, stepping (`continue`, `next`, `stepIn`, `stepOut`, `pause`, `terminate`), call stack with source attribution, and side-effect-free bounded `Locals`/`Globals`/`OBLISTs` inspection.

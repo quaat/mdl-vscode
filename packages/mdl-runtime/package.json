@@ -1,6 +1,6 @@
 {
   "name": "@mdl-tools/runtime",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Trusted MDL-Racket runtime discovery, execution, diagnostic translation, and test runner",
   "license": "MIT-0",
   "main": "./out/src/index.js",
@@ -14,6 +14,6 @@
     "test:compat-smoke": "mocha out/test/compat-smoke.test.js"
   },
   "dependencies": {
-    "@mdl-tools/syntax": "0.7.0"
+    "@mdl-tools/syntax": "0.7.1"
   }
 }

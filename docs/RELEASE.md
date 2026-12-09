@@ -19,12 +19,12 @@ Triggered on tag push `v*.*.*` with per-tag concurrency (`release-${{ github.ref
 1. **`validate-tag`**:
    - Checks out full history (`fetch-depth: 0`), verifies `GITHUB_SHA` is an ancestor of `origin/main`.
    - Enforces strict SemVer without leading zeros (`verify-release-version.mjs`) and runs `npm run build`, `npm run lint:codebase`, and `test-release-guards.mjs`.
-2. **`test-matrix`, `differential`, `real-runtime`**:
-   - Runs all CI verification gates including Racket `8.10-bc` differential conformance and 4-platform `real-runtime` checks.
+2. **`test-matrix`, `differential`, `real-runtime`, `real-listener`, `real-debugger`**:
+   - Runs all CI verification gates including Racket `8.10-bc` differential conformance, legacy `real-runtime` compatibility (`sources.lock.json` `mdl_racket`), and mandatory `real-listener` (`MDL_REQUIRE_LISTENER=1`) + `real-debugger` (`MDL_REQUIRE_DEBUGGER=1`) checks pinned via `runtime-compatibility.json`.
 3. **`package-and-verify`**:
    - Builds once and packages `mdl-language-<ver>.vsix` and the three standalone `.tgz` packages.
-   - Smoke-tests all three npm tarballs, verifies package content allowlists, and verifies VSIX execution + Restricted Mode on both VS Code `1.90.2` and `1.96.4` under `xvfb-run -a`.
-   - Generates `dist/PROVENANCE.json` (`schemaVersion: 1` build metadata — not a cryptographic attestation) and `dist/SHA256SUMS`, rejects any missing expected artifact, verifies `sha256sum -c SHA256SUMS`, and uploads artifacts with `retention-days: 30`.
+   - Smoke-tests all three npm tarballs, verifies package content allowlists, and verifies VSIX execution, persistent listener (evaluation, interruption, input), native debugger (breakpoints, stack trace, locals), and Restricted Mode on both VS Code `1.90.2` and `1.96.4` under `xvfb-run -a` with `MDL_REQUIRE_LISTENER=1` and `MDL_REQUIRE_DEBUGGER=1` against the pinned `runtime-compatibility.json` `debugger` runtime.
+   - Generates `dist/PROVENANCE.json` (`schemaVersion: 1` build metadata including `sourcesLock` and `runtimeCompatibility` — not a cryptographic attestation) and `dist/SHA256SUMS`, rejects any missing expected artifact, verifies `sha256sum -c SHA256SUMS`, and uploads artifacts with `retention-days: 30`.
 4. **`publish-release` (`scripts/publish-release.mjs`)**:
    - Downloads the exact verified artifacts, re-verifies `sha256sum -c SHA256SUMS` and tag immutability (`TAG_SHA == PROVENANCE.commit`), creates a draft GitHub Release (or safely recovers missing assets on an existing editable release without overwriting conflicting digests), verifies the final remote inventory, and cleans up only a draft created by the current run on failure.
 

@@ -10,7 +10,23 @@ try {
   const distDir = path.join(tmp, "dist");
   fs.mkdirSync(distDir, { recursive: true });
   fs.writeFileSync(path.join(tmp, "package.json"), JSON.stringify({ version: "0.5.1" }), "utf8");
-  fs.writeFileSync(path.join(tmp, "sources.lock.json"), JSON.stringify({ sources: {} }), "utf8");
+  fs.writeFileSync(
+    path.join(tmp, "sources.lock.json"),
+    JSON.stringify({ sources: { mdl_racket: { commit: "f17e7b9a3458443a8cbfcb00e36e822cd0da6c41" } } }),
+    "utf8"
+  );
+  fs.writeFileSync(
+    path.join(tmp, "runtime-compatibility.json"),
+    JSON.stringify({
+      schemaVersion: 1,
+      runtimes: {
+        readerOracle: { commit: "f17e7b9a3458443a8cbfcb00e36e822cd0da6c41" },
+        listener: { commit: "c8e11db722d4f6c09c7c1e39052e8221ff726be3", pr: 239 },
+        debugger: { commit: "4c0276df3d3fdebbf02c5732d1f99f8a245ce07f", pr: 240 },
+      },
+    }),
+    "utf8"
+  );
 
   const expected = [
     "mdl-language-0.5.1.vsix",
@@ -54,7 +70,27 @@ try {
     );
     assert.strictEqual(prov.artifacts[name].bytes, Buffer.byteLength(raw));
   }
-  console.log("[test-provenance] PASS: schemaVersion, inventory validation, and digests verified");
+  assert.strictEqual(
+    prov.runtimeCompatibility?.runtimes?.debugger?.commit,
+    "4c0276df3d3fdebbf02c5732d1f99f8a245ce07f"
+  );
+
+  // 3. Mismatch between sources.lock.json and runtime-compatibility.json must throw
+  fs.writeFileSync(
+    path.join(tmp, "runtime-compatibility.json"),
+    JSON.stringify({
+      schemaVersion: 1,
+      runtimes: {
+        readerOracle: { commit: "0000000000000000000000000000000000000000" },
+      },
+    }),
+    "utf8"
+  );
+  assert.throws(
+    () => generateProvenance({ rootDir: tmp, distDir }),
+    /does not match sources\.lock\.json/
+  );
+  console.log("[test-provenance] PASS: schemaVersion, inventory validation, runtimeCompatibility, and digests verified");
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
