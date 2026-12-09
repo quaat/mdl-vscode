@@ -145,17 +145,21 @@ jobs:
         run: npm run build
 
       - name: Run @mdl-tools/runtime tests with real MDL-Racket
-        run: npm test --workspace=packages/mdl-runtime
+        timeout-minutes: 5
+        run: npm run test:real-runtime --workspace=packages/mdl-runtime
 
       - name: Verify 5 examples and mdl_websrv check
+        timeout-minutes: 5
         run: node scripts/verify-examples.mjs
 
       - name: Run VS Code real-runtime integration tests (Linux)
         if: matrix.run-vscode
+        timeout-minutes: 10
         run: xvfb-run -a npm run test:integration
 
       - name: Verify packaged VSIX real-runtime execution (Linux)
         if: matrix.run-vscode
+        timeout-minutes: 10
         run: npm run package && xvfb-run -a node scripts/smoke-vsix.mjs
 
   real-listener:
@@ -220,30 +224,34 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: quaat/mdl-racket
-          ref: 9f9780326ec2d1f46f76c1d7d7a38dd75e8236aa
+          ref: c8e11db722d4f6c09c7c1e39052e8221ff726be3
           path: .cache/corpora/mdl_racket_listener
 
       - name: Build
         run: npm run build
 
       - name: Run @mdl-tools/runtime tests with mandatory real listener
+        timeout-minutes: 5
         env:
           MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_listener
-        run: npm test --workspace=packages/mdl-runtime
+        run: npm run test:real-listener --workspace=packages/mdl-runtime
 
       - name: Verify examples including interactive listener
+        timeout-minutes: 5
         env:
           MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_listener
         run: node scripts/verify-examples.mjs
 
       - name: Run VS Code real-listener integration tests (Linux)
         if: matrix.run-vscode
+        timeout-minutes: 10
         env:
           MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_listener
         run: xvfb-run -a npm run test:integration
 
       - name: Verify packaged VSIX real-listener execution (Linux)
         if: matrix.run-vscode
+        timeout-minutes: 10
         env:
           MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_listener
         run: npm run package && xvfb-run -a node scripts/smoke-vsix.mjs
@@ -310,30 +318,34 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: quaat/mdl-racket
-          ref: c2cb6a3f809f4f1943296a57d1146373420c1214
+          ref: 4c0276df3d3fdebbf02c5732d1f99f8a245ce07f
           path: .cache/corpora/mdl_racket_debugger
 
       - name: Build
         run: npm run build
 
-      - name: Run @mdl-tools/runtime and @mdl-tools/debug-adapter tests with mandatory real debugger
+      - name: Run debugger, offline runtime, and compat-smoke tests with mandatory real debugger
+        timeout-minutes: 5
         env:
           MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_debugger
-        run: npm test --workspace=packages/mdl-runtime --workspace=packages/mdl-debug-adapter
+        run: npm run test:offline --workspace=packages/mdl-runtime && npm run test:compat-smoke --workspace=packages/mdl-runtime && npm test --workspace=packages/mdl-debug-adapter
 
       - name: Verify examples including debugger examples
+        timeout-minutes: 5
         env:
           MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_debugger
         run: node scripts/verify-examples.mjs
 
       - name: Run VS Code real-debugger integration tests (Linux)
         if: matrix.run-vscode
+        timeout-minutes: 10
         env:
           MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_debugger
         run: xvfb-run -a npm run test:integration
 
       - name: Verify packaged VSIX real-debugger execution (Linux)
         if: matrix.run-vscode
+        timeout-minutes: 10
         env:
           MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_debugger
         run: npm run package && xvfb-run -a node scripts/smoke-vsix.mjs

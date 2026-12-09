@@ -138,6 +138,15 @@ function validInitReply(id: unknown): Record<string, unknown> {
 describe("@mdl-tools/runtime MdlDebugClient (offline)", function () {
   this.timeout(10_000);
 
+  const activeClients: MdlDebugClient[] = [];
+
+  afterEach(async () => {
+    while (activeClients.length > 0) {
+      const c = activeClients.pop()!;
+      await c.terminate().catch(() => undefined);
+    }
+  });
+
   it("D7: rejects missing debugSupported, wrong version list, and wrong reply version with INCOMPATIBLE_RUNTIME", async () => {
     const cases: Array<{ name: string; reply: (id: unknown) => Record<string, unknown> }> = [
       {
@@ -255,6 +264,7 @@ describe("@mdl-tools/runtime MdlDebugClient (offline)", function () {
       { rootDir: process.cwd(), config: { racketPath: process.execPath } },
       adapter
     );
+    activeClients.push(client);
     const events: Array<{ event: string; stream?: string; text?: string }> = [];
     client.onEvent(() => {
       throw new Error("boom in listener");
@@ -396,6 +406,7 @@ describe("@mdl-tools/runtime MdlDebugClient (offline)", function () {
       { rootDir: process.cwd(), config: { racketPath: process.execPath } },
       adapter
     );
+    activeClients.push(client);
     await assert.rejects(
       () => client.start(),
       (err: unknown) =>

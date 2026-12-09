@@ -7,7 +7,11 @@
   "types": "./out/src/index.d.ts",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "mocha out/test/*.test.js"
+    "test": "mocha out/test/*.test.js",
+    "test:offline": "mocha out/test/debugProtocol.test.js out/test/listener-offline.test.js out/test/subprocess.test.js",
+    "test:real-runtime": "mocha out/test/runtime.test.js out/test/subprocess.test.js",
+    "test:real-listener": "mocha out/test/listener-offline.test.js out/test/listener-live.test.js",
+    "test:compat-smoke": "mocha out/test/compat-smoke.test.js"
   },
   "dependencies": {
     "@mdl-tools/syntax": "0.7.0"

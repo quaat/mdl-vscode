@@ -97,6 +97,18 @@ class TestDapHarness {
 describe("@mdl-tools/debug-adapter DAP Session", function () {
   this.timeout(45_000);
 
+  const activeHarnesses: TestDapHarness[] = [];
+  const tempDirs: string[] = [];
+
+  afterEach(async () => {
+    while (activeHarnesses.length > 0) {
+      await activeHarnesses.pop()!.session.dispose().catch(() => undefined);
+    }
+    while (tempDirs.length > 0) {
+      fs.rmSync(tempDirs.pop()!, { recursive: true, force: true });
+    }
+  });
+
   it("handles initialize and rejects launch without program", async () => {
     const h = new TestDapHarness();
     const init = await h.request("initialize");
@@ -136,6 +148,7 @@ describe("@mdl-tools/debug-adapter DAP Session", function () {
       );
 
       const h = new TestDapHarness();
+      activeHarnesses.push(h);
       assert.equal((await h.request("initialize")).success, true);
       assert.equal(
         (
@@ -232,6 +245,7 @@ describe("@mdl-tools/debug-adapter DAP Session", function () {
       fs.writeFileSync(main, '<FLOAD "lib.mud">\n<BOOM 5>\n', "utf8");
 
       const h = new TestDapHarness();
+      activeHarnesses.push(h);
       assert.equal((await h.request("initialize")).success, true);
       assert.equal(
         (
@@ -288,6 +302,7 @@ describe("@mdl-tools/debug-adapter DAP Session", function () {
         "utf8"
       );
       const h = new TestDapHarness();
+      activeHarnesses.push(h);
       assert.equal((await h.request("initialize")).success, true);
       assert.equal(
         (
