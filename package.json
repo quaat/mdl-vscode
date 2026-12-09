@@ -10,7 +10,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace=packages/mdl-syntax && npm run build --workspace=packages/mdl-registry && npm run build --workspace=packages/mdl-analysis && npm run build --workspace=packages/mdl-workspace && npm run build --workspace=packages/mdl-formatter && npm run build --workspace=packages/mdl-lint && npm run build --workspace=packages/mdl-language-server && npm run build --workspace=packages/mdl-runtime && npm run build --workspace=packages/mdl-debug-adapter && npm run build --workspace=packages/vscode-mdl && node scripts/build-grammar.mjs",
+    "build": "npm run build --workspace=packages/mdl-syntax && npm run build --workspace=packages/mdl-registry && npm run build --workspace=packages/mdl-analysis && npm run build --workspace=packages/mdl-workspace && npm run build --workspace=packages/mdl-formatter && npm run build --workspace=packages/mdl-lint && npm run build --workspace=packages/mdl-language-server && npm run build --workspace=packages/mdl-runtime && npm run build --workspace=packages/mdl-repl && npm run build --workspace=packages/mdl-debug-adapter && npm run build --workspace=packages/vscode-mdl && node scripts/build-grammar.mjs",
     "typecheck": "node scripts/lint-codebase.mjs",
     "lint:codebase": "node scripts/lint-codebase.mjs",
     "test": "npm test --workspaces --if-present && node scripts/test-grammar-freshness.mjs && npm run test:grammar",
