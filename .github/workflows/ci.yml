@@ -199,6 +199,23 @@ jobs:
           MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
         run: npm run test:real-listener --workspace=packages/mdl-runtime
 
+      - name: Run mdl-repl CLI tests with mandatory real listener
+        timeout-minutes: 5
+        env:
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
+        run: npm run test:real-listener --workspace=packages/mdl-repl
+
+      - name: Install Emacs (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends emacs-nox
+
+      - name: Run headless Emacs integration tests (real listener)
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        env:
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
+        run: make -C integrations/emacs test
+
       - name: Verify examples including interactive listener
         timeout-minutes: 5
         env:

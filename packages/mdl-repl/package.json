@@ -1,0 +1,31 @@
+{
+  "name": "@mdl-tools/repl",
+  "version": "0.7.1",
+  "private": true,
+  "license": "MIT-0",
+  "description": "Standalone terminal MDL REPL (mdl-repl) backed by the persistent MDL-Racket listener protocol",
+  "main": "./out/src/index.js",
+  "types": "./out/src/index.d.ts",
+  "bin": {
+    "mdl-repl": "./dist/mdl-repl.js"
+  },
+  "files": [
+    "dist/",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "test": "mocha out/test/*.test.js",
+    "test:offline": "mocha out/test/args.test.js out/test/repl-unit.test.js",
+    "test:real-listener": "mocha out/test/repl-live.test.js"
+  },
+  "dependencies": {
+    "@mdl-tools/analysis": "0.7.1",
+    "@mdl-tools/runtime": "0.7.1",
+    "@mdl-tools/syntax": "0.7.1"
+  }
+}

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Standalone MDL REPL and GNU Emacs Integration
+
+- **`@mdl-tools/repl` (`packages/mdl-repl`, `mdl-repl`, `ADR-0035`)**: standalone terminal REPL over `MdlListenerSession` with multi-line input, `:help`/`:load`/`:eval`/`:reset`/`:interrupt`/`:types`/`:quit`, type-ahead program input, `SIGINT` interruption, clean shutdown on EOF/`SIGTERM`/`SIGHUP`, `#lang mdl` refusal, and `--form-at`/`--form-before` editor helpers. Unit tests and real-subprocess listener tests (including orphan-process checks).
+- **Shared form helpers**: `extractCurrentForm`, new `extractPrecedingForm`, new `classifyListenerInput`, and `isIncompleteMdlInput` moved to `@mdl-tools/analysis`; `vscode-mdl` re-exports them. Fixed: stray/mismatched closing delimiters no longer leave the listener terminal waiting for more input.
+- **GNU Emacs integration (`integrations/emacs`)**: `mdl-mode` (MDL `;` object comments, CHARACTER literals, highlighting, conservative indentation), `inferior-mdl-mode` (`comint`, per-project sessions, `mdl-eval-*`, `mdl-load-file`, `mdl-run-file`, interrupt/reset/stop), optional Eglot with `mdl-language-server`, ERT tests (offline, real listener, Eglot), and a headless CI job.
+- **`scripts/install-local.sh`**: idempotent user-local installer/uninstaller for `mdl-repl`, `mdl-language-server`, and the Emacs package (init file backed up; marked, removable block).
+- **Example 06**: header rewritten as a real MDL comment (`;` comments only the next object), and Emacs walkthrough added.
+
 ## 0.7.0 (Unreleased) — M6B Native MDL Source-Level Debugger
 
 - **Native MDL Debugger (`M6B`, `ADR-0018`–`ADR-0025`)**:
