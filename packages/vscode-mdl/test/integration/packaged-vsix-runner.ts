@@ -303,7 +303,7 @@ export async function run(): Promise<void> {
       assert.strictEqual(rAfterInt?.results[0]?.value, "21");
 
       // Request-correlated terminal input handling
-      const inputExpr = '<PROG ((B <ISTRING 16>) (N <READSTRING .B ,INCHAN "\\n">)) <SUBSTRUC .B 0 .N>>';
+      const inputExpr = "<PROG ((B <ISTRING 7>)) <READSTRING .B ,INCHAN> .B>";
       await lisEd.edit((eb) => {
         eb.replace(new vscode.Range(0, 0, lisDoc.lineCount, 0), `${inputExpr}\n`);
       });
