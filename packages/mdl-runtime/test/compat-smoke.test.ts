@@ -71,6 +71,10 @@ describe("@mdl-tools/runtime debugger-runtime compatibility smoke", function () 
     sessions.push(session);
     await session.start();
 
+    const warmup = await session.evaluate("<+ 1 1>");
+    assert.strictEqual(warmup.status, "ok");
+    assert.strictEqual(warmup.results[0]?.value, "2");
+
     const evalReady = new Promise<void>((resolve, reject) => {
       const t = setTimeout(() => {
         off();
