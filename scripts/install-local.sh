@@ -270,7 +270,8 @@ cp "$REPO_ROOT/integrations/emacs/mdl-mode.el" "$REPO_ROOT/integrations/emacs/in
 with_timeout 300 "$EMACS_BIN" --batch -Q -L "$EL_DIR" --eval "
 (let* ((dir \"$EL_DIR\")
        (file (expand-file-name \"mdl-autoloads.el\" dir)))
-  (setq byte-compile-error-on-warn t)
+  ;; Warnings do not fail the installation: newer Emacs releases add new
+  ;; ones (CI compiles with byte-compile-error-on-warn); only errors do.
   (dolist (f '(\"mdl-mode.el\" \"inferior-mdl-mode.el\"))
     (unless (byte-compile-file (expand-file-name f dir)) (kill-emacs 1)))
   (if (fboundp 'loaddefs-generate)

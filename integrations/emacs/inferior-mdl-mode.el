@@ -93,7 +93,8 @@ able to widen it without confirmation."
   "Session root (a directory name) of this REPL buffer.")
 
 (defvar-local mdl-repl--state 'starting
-  "REPL state from the last prompt seen: `starting', `idle', `continuation', `busy'.")
+  "REPL state, from the last prompt seen.
+One of `starting', `idle', `continuation' or `busy'.")
 
 ;;;; Project roots
 

@@ -9,7 +9,8 @@ definitions, references, symbols, formatting) come from the existing
 
 Requires Emacs ≥ 27.1, Node.js ≥ 20, and Racket with MDL-Racket providing
 `mdl/listener-protocol` (check with `mdl-repl --check`). Nothing here depends on
-VS Code.
+VS Code. Tested with Emacs 27.1 and 29.3 (CI: Ubuntu 24.04 `emacs-nox`); the
+package also byte-compiles without warnings on Emacs 30.
 
 ## Install
 
