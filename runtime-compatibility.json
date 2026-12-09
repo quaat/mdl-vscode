@@ -7,14 +7,14 @@
       "role": "Pinned reader-oracle and legacy-runtime compatibility baseline (matches sources.lock.json)"
     },
     "listener": {
-      "commit": "c8e11db722d4f6c09c7c1e39052e8221ff726be3",
+      "commit": "84eb824096458d48a071c5ed8888b5506e86384b",
       "pr": 239,
-      "role": "Persistent interactive MDL listener runtime with Racket CS deadlock fix"
+      "role": "Persistent interactive MDL listener runtime with Racket CS deadlock fix (merged to main)"
     },
     "debugger": {
-      "commit": "4c0276df3d3fdebbf02c5732d1f99f8a245ce07f",
+      "commit": "450f2ab5e72d3489e0b27ecdb3cddc183b02a7ee",
       "pr": 240,
-      "role": "Native MDL source-level debugger runtime (includes listener deadlock fix)"
+      "role": "Native MDL source-level debugger runtime (merged to main; includes listener deadlock fix)"
     }
   }
 }
