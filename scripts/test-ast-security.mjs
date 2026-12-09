@@ -94,4 +94,4 @@ for (const c of positiveCases) {
   assert.deepStrictEqual(findings, [], `Unexpected finding for ${c.name}: ${JSON.stringify(findings)}`);
 }
 
-console.log(`[test-ast-security] PASS: ${negativeCases.length} negative + ${positiveCases.length} positive AST security checks verified`);
+console.log(`[test-ast-security] PASS: ${negativeCases.length} negative + ${positiveCases.length} positive structural security checks verified`);

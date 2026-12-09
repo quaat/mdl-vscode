@@ -31,10 +31,16 @@ with:
 >   4. **Preservation of historical semantics**: upstream changes MUST NOT
 >      alter historical Zork gameplay, persistence, `#lang mdl` non-printing
 >      module semantics, or pinned Confusion parity baselines.
->   5. **Documented dependency ordering**: `runtime-compatibility.json` and
->      `sources.lock.json` MUST be updated only after upstream acceptance,
->      with upstream PR/merge occurring before dependent `mdl-vscode`
->      production pins are finalized.
+>   5. **Documented dependency ordering & manifest separation**:
+>      `sources.lock.json` pins the historical language/reader conformance oracle
+>      and reference corpora (`mdl_docs`, `mit_zork`, `mdlzork`, `mdl_racket`
+>      reader baseline), whereas `runtime-compatibility.json` pins the
+>      developer-tooling runtime revisions (`listener`, `debugger`, future
+>      `testing`). Advancing a developer-tooling runtime in
+>      `runtime-compatibility.json` MUST NOT automatically advance the historical
+>      reader-oracle baseline in `sources.lock.json`. Both manifests MUST only
+>      be updated after upstream acceptance, with upstream PR/merge occurring
+>      before dependent `mdl-vscode` production pins are finalized.
 >   6. **Explicit maintainer approval**: production merges to `main` and
 >      release tags in either repository require explicit maintainer
 >      authorization. Experimental spikes MUST remain on unmerged

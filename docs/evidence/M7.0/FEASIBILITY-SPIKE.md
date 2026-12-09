@@ -45,3 +45,12 @@ node /path/to/mdl-racket-m70-exp/scripts/run_m70_spike.mjs
   - 10 tests: ~`12.1s`
   - 50 tests: ~`60.4s`
 - **Assessment**: Fresh-process isolation is viable for `0.8.0` sequential execution on typical MDL test suites; parallel worker pools can be evaluated post-`0.8.0` if larger suites require lower wall-clock latency.
+
+## 5. Corrected E5/E6 Evidence Supplement (M7.0 Acceptance Correction)
+
+The initial `8bc0148` spike killed `TEST-HANG` 400 ms after process spawn (before ~1.2 s runtime initialization) and waited a fixed 400 ms after `continueExecution()` in E6. Additionally, `<REPEAT () T>` exited early with `mdl-with-prog-activation: PROG or REPEAT requires a body expression` rather than looping.
+
+On updated `exp/m7.0-native-testing-spike`:
+- **E5 (`TEST-HANG` as `<REPEAT () <+ 1 1>>`)**: `mdl/exp-test-spike.rkt` emitted `{"event":"testStarted","requestId":"e5-hang","testId":"TEST-HANG"}` after initialization and registration completed; `run_m70_spike.mjs` started its 250 ms body deadline upon receiving `testStarted`, killed the running loop (`SIGKILL`) after `254.9 ms` inside the test body (`total=1478.7 ms`), and confirmed `close`/exit.
+- **E6 (`exp_m70_spike_debug_entry.mdl`)**: After `continueExecution()`, `run_m70_spike.mjs` awaited the actual `exited` protocol event (`exitCode = 0`) instead of sleeping 400 ms.
+

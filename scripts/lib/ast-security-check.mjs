@@ -46,9 +46,10 @@ function isModuleForbidden(specifier, allowChildProcess, staticOnly) {
 }
 
 /**
- * Tokenize TypeScript/JavaScript source into non-comment tokens with 1-based line/column.
- * Skips line comments, block comments, and normalizes string literals; template literals
- * without `${}` become string tokens, and template expressions are tokenized recursively.
+ * Custom tokenizer and structural scanner for TypeScript/JavaScript source.
+ * Note: this is a lightweight structural token scanner, not a complete TypeScript
+ * AST parser; it avoids raw regex matching on comments/strings while checking
+ * forbidden imports, dynamic import/require, eval/Function, exec/execSync, and shell: true.
  */
 function tokenizeTs(text) {
   const tokens = [];

@@ -1,19 +1,26 @@
 # ADR-0030: Test Execution and Timeout Semantics
 
-- **Status**: Proposed (M7.0)
+- **Status**: Proposed (Amended for M7.1, awaiting maintainer approval)
 - **Date**: 2026-12-09
-- **Context**: Non-terminating MDL tests (`<REPEAT () T>`) and host-level errors must be contained deterministically without hanging CI or VS Code Test Explorer.
+- **Context**: Non-terminating MDL tests (`<REPEAT () T>`), hanging file initialization, and host-level errors must be contained deterministically without mistaking process startup kills for test-body interruption.
 
 ## Decision
 
 1. Distinguish outcomes explicitly:
    - `passed`: test function returned normally without assertion failure or uncaught error.
    - `failed`: `TEST-ASSERT` / `TEST-ASSERT-EQ` raised `exn:fail:mdl-test-assertion` (carries `message`, `expected`, `actual`).
-   - `error`: uncaught MDL `ERROR` or Racket host exception (`exn:fail?`).
-   - `skipped`: explicitly skipped.
-   - `timeout` / `cancelled` / `infrastructure-failure`: host-enforced deadline or cancellation via `killProcessTree`.
-2. Each test execution has a bounded host-enforced timeout (`DEFAULT_TEST_TIMEOUT_MS = 30_000`, configurable within `[1000, 600_000]` ms) that terminates the process tree cleanly.
-3. With 1.20s median per-process startup on Racket `v9.3 [cs]`, a 10-test sequential suite takes ~12.0s and a 50-test sequential suite takes ~60.2s (acceptable for initial `0.8.0` sequential execution; parallel workers remain a post-`0.8.0` optimization).
+   - `mdl-error` / `host-error` (or `error`): uncaught MDL `ERROR` vs Racket host exception (`exn:fail?`).
+   - `load-error`: reader, compiler, loader, or registration failure during initialization.
+   - `quit`: unexpected `<QUIT>` (`mdl-quit-signal?`).
+   - `skipped`: explicitly skipped via `TEST-SKIP`.
+   - `missing`: requested test name was not registered.
+   - `timeout` / `cancelled` / `infrastructure-failure`: host-enforced deadline, cancellation, or framing/exit failure.
+2. **Four Distinct Deadlines**:
+   - **Initialization deadline**: bounds runtime startup + file loading/registration before `testStarted`.
+   - **Test-body execution deadline**: starts only when the runtime emits `{"event":"testStarted",...}` immediately before entering the selected test body.
+   - **Overall subprocess deadline**: hard upper bound across the entire child process lifetime.
+   - **Bounded cleanup deadline**: grace period for `SIGTERM` -> `SIGKILL` process-tree termination and exit confirmation.
+3. With ~1.21s median per-process cost on Racket `v9.3 [cs]`, a 10-test sequential suite takes ~12.1s and a 50-test sequential suite takes ~60.4s (acceptable for initial `0.8.0` sequential execution; parallel workers remain a post-`0.8.0` optimization).
 
 ## Consequences
 
