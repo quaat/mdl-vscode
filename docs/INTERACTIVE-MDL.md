@@ -31,3 +31,13 @@ MDL Language Support `0.6.0` introduces a persistent interactive MDL listener (`
 - **One session per workspace root**: Each workspace folder gets an isolated `MdlListenerSession` subprocess (`shell: false`, sanitized environment, no network sockets).
 - **Framed local stdio**: Communication uses `Content-Length` UTF-8 JSON framing over stdio (`docs/LISTENER-PROTOCOL.md`) with bounded request (1 MiB), frame (4 MiB), queue (16), and per-eval output (1 MiB) limits.
 - **No TypeScript interpreter**: All parsing, compilation, and evaluation are performed by `mdl-racket`.
+
+## Using the Listener Outside VS Code
+
+The listener tooling does not depend on VS Code:
+
+- **`mdl-repl`** (`packages/mdl-repl`, [README](../packages/mdl-repl/README.md)) is a standalone terminal REPL over the same `MdlListenerSession` and protocol (persistent session, multi-line input, `:load`, `:reset`, `:interrupt`, program input, `:eval` for editors). It works on a TTY and over pipes.
+- **GNU Emacs** (`integrations/emacs`, [README](../integrations/emacs/README.md)) provides `mdl-mode` and a `comint`-based REPL (`M-x mdl-repl`, `C-M-x`, `C-x C-e`, `C-c C-r`, `C-c C-l`, `C-c C-c`, `C-c C-k`) with one listener per project, plus optional Eglot integration with `mdl-language-server --stdio`.
+- `scripts/install-local.sh` installs both user-locally (see ADR-0035).
+
+Form extraction and input-completeness checks used by all frontends live in `@mdl-tools/analysis` (`forms.ts`). Unlike earlier versions, input that contains a stray or mismatched closing delimiter is sent to MDL-Racket (which reports the reader error) instead of waiting for more input.
