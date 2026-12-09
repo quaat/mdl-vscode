@@ -1,0 +1,24 @@
+{
+  "name": "@mdl-tools/test",
+  "version": "0.7.1",
+  "private": true,
+  "license": "MIT-0",
+  "description": "Standalone test runner CLI for historical MDL and modern MDL-Racket",
+  "bin": {
+    "mdl-test": "./dist/cli.js"
+  },
+  "files": [
+    "dist/",
+    "LICENSE",
+    "README.md"
+  ],
+  "devDependencies": {
+    "@mdl-tools/runtime": "0.7.1",
+    "@mdl-tools/syntax": "0.7.1",
+    "@mdl-tools/workspace": "0.7.1"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node build.mjs",
+    "test": "mocha out/test/*.test.js"
+  }
+}

@@ -17,6 +17,12 @@
       "default": "historical",
       "description": "Semantic and reader compatibility profile."
     },
+    "testFramework": {
+      "type": "string",
+      "enum": ["legacy-markers", "native"],
+      "default": "legacy-markers",
+      "description": "Test framework mode: 'legacy-markers' (default) or 'native' (mdl/test-protocol)."
+    },
     "runtimeRevision": {
       "type": "string",
       "description": "Optional target runtime revision identifier."

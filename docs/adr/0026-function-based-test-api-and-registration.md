@@ -1,6 +1,6 @@
 # ADR-0026: Function-Based Test API and Registration
 
-- **Status**: Proposed (Amended for M7.1, awaiting maintainer approval)
+- **Status**: Accepted (2026-12-09)
 - **Date**: 2026-12-09
 - **Context**: Native MDL tests must execute compiled MDL code while preserving source locations, local/global binding semantics, and debugging fidelity without introducing a quoted-formal interpreter or new compiler forms.
 

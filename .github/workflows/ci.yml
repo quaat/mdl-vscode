@@ -70,7 +70,7 @@ jobs:
         run: npm run test:integration
 
       - name: Package VSIX and smoke test standalone packages
-        run: npm run package && node scripts/smoke-lint-pkg.mjs && node scripts/smoke-lsp-pkg.mjs && node scripts/smoke-fmt-pkg.mjs && node scripts/verify-package-contents.mjs
+        run: npm run package && node scripts/smoke-lint-pkg.mjs && node scripts/smoke-lsp-pkg.mjs && node scripts/smoke-fmt-pkg.mjs && node scripts/smoke-test-pkg.mjs && node scripts/verify-package-contents.mjs
 
       - name: Verify packaged VSIX runtime & Restricted Mode (Linux)
         if: runner.os == 'Linux' && matrix.node == 22
@@ -218,6 +218,56 @@ jobs:
         env:
           MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
         run: npm run package && xvfb-run -a node scripts/smoke-vsix.mjs
+
+  real-testing:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            racket-version: "8.14"
+            racket-variant: CS
+            racket-arch: x64
+          - os: ubuntu-24.04
+            racket-version: "8.10"
+            racket-variant: BC
+            racket-arch: x64
+          - os: windows-2022
+            racket-version: "8.14"
+            racket-variant: CS
+            racket-arch: x64
+
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      MDL_CI_STRICT: "1"
+      MDL_REQUIRE_RACKET: "1"
+      MDL_REQUIRE_TESTING: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup MDL runtime environment (testing)
+        id: setup-runtime
+        uses: ./.github/actions/setup-mdl-runtime
+        with:
+          racket-version: ${{ matrix.racket-version }}
+          racket-variant: ${{ matrix.racket-variant }}
+          racket-arch: ${{ matrix.racket-arch }}
+          runtime-role: testing
+
+      - name: Run native-testing runtime and CLI suites with mandatory real runtime
+        timeout-minutes: 5
+        env:
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
+        run: npm run test:real-testing --workspace=packages/mdl-runtime && npm test --workspace=packages/mdl-test
+
+      - name: Verify isolated packaged mdl-test CLI against real runtime
+        timeout-minutes: 5
+        env:
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
+        run: node scripts/smoke-test-pkg.mjs
 
   real-debugger:
     strategy:

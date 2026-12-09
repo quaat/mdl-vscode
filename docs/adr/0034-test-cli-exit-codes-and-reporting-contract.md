@@ -1,6 +1,6 @@
 # ADR-0034: Test CLI Exit Codes and Reporting Contract
 
-- **Status**: Proposed (M7.0)
+- **Status**: Accepted (2026-12-09)
 - **Date**: 2026-12-09
 - **Context**: Future `mdl-test` CLI (`0.8.0`) needs deterministic exit codes for CI pipelines and a concrete, consumer-verified JUnit XML reporting target.
 

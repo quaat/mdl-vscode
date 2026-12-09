@@ -1,0 +1,20 @@
+#lang mdl
+
+<DEFINE ADD-NUMS (A B) <+ .A .B>>
+
+<DEFINE TEST-ADDITION ()
+  <TEST-ASSERT-EQ 5 <ADD-NUMS 2 3>>>
+
+<DEFINE TEST-SKIPPED ()
+  <TEST-SKIP "Pending feature">>
+
+<DEFINE TEST-EXPECTED-FAIL ()
+  <TEST-ASSERT-EQ 42 <ADD-NUMS 1 1> "Intentional mismatch demo">>
+
+<DEFINE TEST-RUNTIME-ERR ()
+  </ 1 0>>
+
+<TEST-REGISTER "addition" ,TEST-ADDITION>
+<TEST-REGISTER "skipped-demo" ,TEST-SKIPPED>
+<TEST-REGISTER "intentional-failure" ,TEST-EXPECTED-FAIL>
+<TEST-REGISTER "runtime-error-demo" ,TEST-RUNTIME-ERR>

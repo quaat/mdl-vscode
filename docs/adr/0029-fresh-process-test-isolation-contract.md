@@ -1,6 +1,6 @@
 # ADR-0029: Fresh-Process Test Isolation Contract
 
-- **Status**: Proposed (M7.0)
+- **Status**: Accepted (2026-12-09)
 - **Date**: 2026-12-09
 - **Context**: MDL programs mutate global bindings (`SETG`), OBLISTs, `READ-TABLE`/`PARSE-TABLE`, and channels, which can leak across tests in a shared session.
 

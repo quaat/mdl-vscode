@@ -1,6 +1,6 @@
 # ADR-0027: Native Versus Legacy Test-File Declaration
 
-- **Status**: Proposed (M7.0)
+- **Status**: Accepted (2026-12-09)
 - **Date**: 2026-12-09
 - **Context**: `mdl-vscode` currently supports legacy marker-based test files (`MDL-TEST-PASS`, `MDL-TEST-FAIL`, `MDL-TEST-SKIP`, and `MDL-TEST-V2`) that execute as whole files via `racket <file>` or `mdl/loader`.
 

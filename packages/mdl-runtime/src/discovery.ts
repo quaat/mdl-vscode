@@ -207,10 +207,12 @@ export async function probeRuntime(
 
   let listenerSupported = false;
   let debugSupported = false;
+  let testSupported = false;
   let listenerCapabilities: ListenerCapabilities | undefined;
   let packageVersion: string | undefined;
   let listenerProtocolVersions: string[] | undefined;
   let debugProtocolVersions: string[] | undefined;
+  let testProtocolVersions: string[] | undefined;
 
   const capArgs: string[] = [];
   if (mdlRacketPath) {
@@ -223,6 +225,8 @@ export async function probeRuntime(
       const parsed = JSON.parse(capRes.stdout.trim()) as Partial<ListenerCapabilities> & {
         debugSupported?: unknown;
         debugProtocolVersions?: unknown;
+        testSupported?: unknown;
+        testProtocolVersions?: unknown;
       };
       if (typeof parsed?.packageVersion === "string" && parsed.packageVersion.trim().length > 0) {
         packageVersion = parsed.packageVersion.trim();
@@ -242,6 +246,14 @@ export async function probeRuntime(
           (v): v is string => typeof v === "string"
         );
       }
+      if (parsed && parsed.testSupported === true) {
+        testSupported = true;
+      }
+      if (Array.isArray(parsed?.testProtocolVersions)) {
+        testProtocolVersions = parsed.testProtocolVersions.filter(
+          (v): v is string => typeof v === "string"
+        );
+      }
     } catch {
       // Older or non-conforming mdl-racket installation; keep listenerSupported = false
     }
@@ -255,7 +267,7 @@ export async function probeRuntime(
   }
   colArgs.push(
     "-e",
-    '(require json) (define (res f) (let ([p (collection-file-path f "mdl" #:fail (lambda (_) #f))]) (and p (path->string (simplify-path p))))) (displayln (jsexpr->string (hasheq \'langMain (res "lang/main.rkt") \'loader (res "loader.rkt") \'capabilities (res "capabilities.rkt") \'listener (res "listener.rkt") \'debugProtocol (res "debug-protocol.rkt"))))'
+    '(require json) (define (res f) (let ([p (collection-file-path f "mdl" #:fail (lambda (_) #f))]) (and p (path->string (simplify-path p))))) (displayln (jsexpr->string (hasheq \'langMain (res "lang/main.rkt") \'loader (res "loader.rkt") \'capabilities (res "capabilities.rkt") \'listener (res "listener.rkt") \'debugProtocol (res "debug-protocol.rkt") \'testProtocol (res "test-protocol.rkt"))))'
   );
   const colRes = await runBoundedProbeCommand(adapter, racketPath, colArgs, env, timeoutMs);
   if (!colRes.timedOut && !colRes.spawnError && colRes.exitCode === 0) {
@@ -268,6 +280,7 @@ export async function probeRuntime(
           ...(typeof raw.capabilities === "string" ? { capabilities: raw.capabilities } : {}),
           ...(typeof raw.listener === "string" ? { listener: raw.listener } : {}),
           ...(typeof raw.debugProtocol === "string" ? { debugProtocol: raw.debugProtocol } : {}),
+          ...(typeof raw.testProtocol === "string" ? { testProtocol: raw.testProtocol } : {}),
         };
         if (resolvedModules.loader) {
           resolvedCollectionDir = path.dirname(resolvedModules.loader);
@@ -329,12 +342,14 @@ export async function probeRuntime(
       packageVersion,
       listenerProtocolVersions,
       debugProtocolVersions,
+      testProtocolVersions,
       compatibilityStatus,
       warnings,
       langMdlSupported: true,
       loaderSupported: true,
       listenerSupported,
       debugSupported,
+      testSupported,
       listenerCapabilities,
     },
     message: `Racket v${version} (${vmKind}) with MDL-Racket ready.`,

@@ -1,6 +1,6 @@
 # ADR-0032: Test Protocol Transport and Failure Handling
 
-- **Status**: Proposed (M7.0)
+- **Status**: Accepted (2026-12-09)
 - **Date**: 2026-12-09
 - **Context**: Mixing test output (`PRINC`/`PRINT`) with line-based markers allows ordinary program output to forge or corrupt test results.
 

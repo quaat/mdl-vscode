@@ -101,7 +101,21 @@ export function discoverTestsStaticDetailed(
     if (head.kind !== "Atom" || head.token?.kind !== "atom") continue;
     const headName = head.token.pname;
 
-    if (headName === "DEFTEST") {
+    if (headName === "TEST-REGISTER" && elems.length >= 3) {
+      const name = unquoteString(elems[1]);
+      if (name !== undefined && name.length > 0) {
+        const pos = lineIndex.positionAt(top.start);
+        pushCandidate({
+          id: `${filePath}::${name}`,
+          name,
+          kind: "test-register",
+          candidateKind: "test-register",
+          filePath,
+          line: pos.line + 1,
+          column: pos.character + 1,
+        });
+      }
+    } else if (headName === "DEFTEST") {
       const name = unquoteString(elems[1]);
       if (name !== undefined && name.length > 0) {
         const pos = lineIndex.positionAt(top.start);

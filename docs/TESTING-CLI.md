@@ -1,0 +1,38 @@
+# Standalone `mdl-test` CLI & Reporting Specification
+
+## 1. Installation (Independent of VS Code)
+
+Install `@mdl-tools/test` from a release tarball (`mdl-tools-test-<version>.tgz`) or workspace:
+
+```bash
+npm install -g ./mdl-tools-test-0.7.1.tgz
+mdl-test --version
+```
+
+Requires Node.js `>= 20.0.0` and an installed MDL-Racket runtime (`racket` with `testSupported: true`, protocol `1.0`).
+
+## 2. Discovery Modes (`--list`)
+
+- `mdl-test --list` (default `--list-mode static`): parses `.mdl`/`.mud` files using `@mdl-tools/syntax` without executing MDL code or invoking Racket. Recognizes `<TEST-REGISTER "name" ...>`, `<DEFINE TEST-... () ...>`, and legacy `<DEFTEST "name" ...>` candidates.
+- `mdl-test --list --list-mode runtime`: invokes `mdl/test-protocol` (`listTests`) in a fresh Racket subprocess per file. **Warning**: `listTests` loads and executes top-level file initialization code; it is **not** side-effect-free.
+
+## 3. Native vs Legacy Mode
+
+- `mdl.project.json` defaults to `"testFramework": "legacy-markers"`.
+- Opt in to native mode via `"testFramework": "native"` in `mdl.project.json` or `--framework native`.
+- Legacy mode (`--framework legacy`) executes whole files and parses `MDL-TEST-PASS` / `MDL-TEST-FAIL` / `MDL-TEST-SKIP` / `MDL-TEST-V2` markers; unselected tests in the same file are **not** isolated.
+
+## 4. Reporters
+
+- `--reporter console` (default): human-readable, color-independent output with status, test name, relative file/line, duration, and bounded failure/expected/actual details.
+- `--reporter json`: versioned JSON report (`schemaVersion: 1`) containing `framework`, `suiteId`, `workspaceRoot`, `protocolVersion`, `runtime`, `inventory`, `outcomes`, `summary`, `abortedByCancellation`, `abortedByInfrastructure`, and `exitCode`.
+- `--reporter junit`: ADR-0034 `java-junit` XML compatible with Jenkins JUnit Plugin and `dorny/test-reporter` (`classname` = workspace-relative file, `name` = test name, `<failure>`, `<error type="...">`, `<skipped>`, XML 1.0 character sanitization).
+
+## 5. Exit Codes (ADR-0034)
+
+Precedence: `2 > 3 > 1 > 0`.
+
+- `0`: All selected tests passed (or all skipped unless `--strict-skipped`).
+- `1`: Test failure, runtime/load/quit error, timeout, missing/stale test, or empty suite (unless `--allow-empty`).
+- `2`: Invalid CLI arguments or invalid `mdl.project.json`.
+- `3`: Missing/incompatible runtime (`testSupported !== true`), I/O error, cancellation, or protocol/infrastructure failure.

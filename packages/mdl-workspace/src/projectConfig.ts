@@ -46,9 +46,12 @@ export const FORBIDDEN_PROJECT_ENV_KEYS = new Set([
   "RACKET_EXE",
 ]);
 
+export type TestFrameworkMode = "legacy-markers" | "native";
+
 export interface MdlProjectConfig {
   schemaVersion: 1;
   profile: AnalysisProfile;
+  testFramework?: TestFrameworkMode;
   runtimeRevision?: string;
   sourceRoots: string[];
   entryPoints: string[];
@@ -79,6 +82,7 @@ const hasOwn = Object.prototype.hasOwnProperty;
 const ALLOWED_TOP_KEYS = new Set([
   "schemaVersion",
   "profile",
+  "testFramework",
   "runtimeRevision",
   "sourceRoots",
   "entryPoints",
@@ -184,6 +188,14 @@ export function validateProjectConfig(raw: unknown): {
       errors.push("'runtimeRevision' must be a string.");
     } else {
       config.runtimeRevision = obj.runtimeRevision;
+    }
+  }
+
+  if (hasOwn.call(obj, "testFramework") && obj.testFramework !== undefined) {
+    if (obj.testFramework !== "legacy-markers" && obj.testFramework !== "native") {
+      errors.push("'testFramework' must be 'legacy-markers' or 'native'.");
+    } else {
+      config.testFramework = obj.testFramework;
     }
   }
 
