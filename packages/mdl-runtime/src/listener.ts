@@ -27,7 +27,8 @@ import { ProcessAdapter, RuntimeConfig, SpawnedProcessHandle } from "./types";
 export const DEFAULT_MAX_OUTPUT_BYTES_PER_EVAL = 1024 * 1024; // 1 MiB
 export const DEFAULT_MAX_QUEUE_DEPTH = 16;
 export const DEFAULT_START_TIMEOUT_MS = 15_000;
-const SHUTDOWN_TIMEOUT_MS = 2_000;
+export const DEFAULT_CONTROL_TIMEOUT_MS = 10_000;
+export const DEFAULT_SHUTDOWN_TIMEOUT_MS = 2_000;
 const EXIT_AFTER_KILL_TIMEOUT_MS = 3_000;
 const MAX_STARTUP_STDERR_BYTES = 16 * 1024;
 
@@ -48,12 +49,25 @@ export class MdlListenerCompatibilityError extends MdlListenerError {
   }
 }
 
+export interface ListenerDiagnosticEntry {
+  elapsedMs: number;
+  pid: number | undefined;
+  requestId?: string;
+  op?: string;
+  state: ListenerState;
+  pendingCount: number;
+  message: string;
+}
+
 export interface MdlListenerSessionOptions {
   rootDir: string;
   config?: RuntimeConfig;
   maxOutputBytesPerEval?: number;
   maxQueueDepth?: number;
   startTimeoutMs?: number;
+  controlTimeoutMs?: number;
+  shutdownTimeoutMs?: number;
+  onDiagnostic?: (entry: ListenerDiagnosticEntry) => void;
 }
 
 interface PendingRpc {
@@ -80,6 +94,10 @@ export class MdlListenerSession {
   private readonly maxOutputBytesPerEval: number;
   private readonly maxQueueDepth: number;
   private readonly startTimeoutMs: number;
+  private readonly controlTimeoutMs: number;
+  private readonly shutdownTimeoutMs: number;
+  private readonly onDiagnostic?: (entry: ListenerDiagnosticEntry) => void;
+  private readonly createdAtMs = Date.now();
 
   private state: ListenerState = "starting";
   private capabilities: ListenerCapabilities | undefined;
@@ -118,6 +136,33 @@ export class MdlListenerSession {
       options.maxOutputBytesPerEval ?? DEFAULT_MAX_OUTPUT_BYTES_PER_EVAL;
     this.maxQueueDepth = options.maxQueueDepth ?? DEFAULT_MAX_QUEUE_DEPTH;
     this.startTimeoutMs = options.startTimeoutMs ?? DEFAULT_START_TIMEOUT_MS;
+    this.controlTimeoutMs = options.controlTimeoutMs ?? DEFAULT_CONTROL_TIMEOUT_MS;
+    this.shutdownTimeoutMs = options.shutdownTimeoutMs ?? DEFAULT_SHUTDOWN_TIMEOUT_MS;
+    this.onDiagnostic = options.onDiagnostic;
+  }
+
+  getPid(): number | undefined {
+    return this.handle?.pid;
+  }
+
+  private emitDiagnostic(
+    message: string,
+    opts?: { requestId?: string; op?: string }
+  ): void {
+    if (!this.onDiagnostic) return;
+    try {
+      this.onDiagnostic({
+        elapsedMs: Date.now() - this.createdAtMs,
+        pid: this.handle?.pid,
+        requestId: opts?.requestId,
+        op: opts?.op,
+        state: this.state,
+        pendingCount: this.pendingRpcs.size,
+        message,
+      });
+    } catch {
+      // Never let diagnostic hooks disrupt protocol handling
+    }
   }
 
   getState(): ListenerState {
@@ -159,6 +204,7 @@ export class MdlListenerSession {
   private setState(next: ListenerState): void {
     if (this.state === next) return;
     this.state = next;
+    this.emitDiagnostic(`state -> ${next}`);
     for (const listener of this.stateListeners) {
       listener(next);
     }
@@ -274,6 +320,7 @@ export class MdlListenerSession {
     });
     handle.onExit((code, signal) => {
       this.exited = true;
+      this.emitDiagnostic(`exit code=${String(code)} signal=${String(signal)}`);
       this.resolveExit?.();
       const tail = stderrDecoder.end();
       if (tail.length > 0 && this.startupStderr.length < MAX_STARTUP_STDERR_BYTES) {
@@ -388,6 +435,7 @@ export class MdlListenerSession {
 
     if (eventName === "waitingForInput") {
       const requestId = typeof frame.requestId === "string" ? frame.requestId : undefined;
+      this.emitDiagnostic("event waitingForInput", { requestId });
       const ev: ListenerWaitingForInputEvent = { event: "waitingForInput", requestId };
       for (const listener of this.waitingListeners) {
         listener(ev);
@@ -433,6 +481,7 @@ export class MdlListenerSession {
     if (pending.kind === "control" && this.pendingControlCount > 0) {
       this.pendingControlCount--;
     }
+    this.emitDiagnostic(`recv response ok=${String(frame.ok)}`, { requestId: id });
 
     if (frame.ok === true) {
       if (!frame.result || typeof frame.result !== "object" || Array.isArray(frame.result)) {
@@ -477,7 +526,8 @@ export class MdlListenerSession {
 
   private sendRpc(
     payload: Record<string, unknown>,
-    kind: "eval" | "control"
+    kind: "eval" | "control",
+    explicitId?: string
   ): Promise<Record<string, unknown>> {
     if (!this.handle) {
       return Promise.reject(
@@ -496,7 +546,8 @@ export class MdlListenerSession {
       );
     }
 
-    const id = String(this.nextRequestSeq++);
+    const id = explicitId ?? String(this.nextRequestSeq++);
+    const op = typeof payload.op === "string" ? payload.op : undefined;
     if (kind === "eval") {
       this.activeEvalRequestId = id;
     } else {
@@ -515,6 +566,7 @@ export class MdlListenerSession {
       return Promise.reject(err instanceof Error ? err : new Error(String(err)));
     }
 
+    this.emitDiagnostic(`send ${op ?? "rpc"}`, { requestId: id, op });
     return new Promise((resolve, reject) => {
       this.pendingRpcs.set(id, { id, kind, resolve, reject });
       try {
@@ -539,23 +591,48 @@ export class MdlListenerSession {
   private sendRpcWithTimeout(
     payload: Record<string, unknown>,
     kind: "eval" | "control",
-    timeoutMs: number
+    timeoutMs: number,
+    timeoutCode: "START_TIMEOUT" | "CONTROL_TIMEOUT" | "SHUTDOWN_TIMEOUT" = "START_TIMEOUT"
   ): Promise<Record<string, unknown>> {
+    const id = String(this.nextRequestSeq++);
+    const op = typeof payload.op === "string" ? payload.op : "rpc";
     return new Promise((resolve, reject) => {
+      let settled = false;
       const timer = setTimeout(() => {
-        reject(
-          new MdlListenerError(
-            "START_TIMEOUT",
-            `Listener initialization timed out after ${timeoutMs}ms.`
-          )
+        if (settled) return;
+        settled = true;
+        const pending = this.pendingRpcs.get(id);
+        if (pending) {
+          this.pendingRpcs.delete(id);
+          if (pending.kind === "control" && this.pendingControlCount > 0) {
+            this.pendingControlCount--;
+          }
+        }
+        const err = new MdlListenerError(
+          timeoutCode,
+          timeoutCode === "START_TIMEOUT"
+            ? `Listener initialization timed out after ${timeoutMs}ms.`
+            : `Listener control request '${op}' timed out after ${timeoutMs}ms.`
         );
+        this.emitDiagnostic(`timeout ${op} (${timeoutCode})`, { requestId: id, op });
+        if (timeoutCode === "CONTROL_TIMEOUT") {
+          this.failSessionTerminal(err);
+        }
+        reject(err);
       }, timeoutMs);
-      this.sendRpc(payload, kind).then(
+      if (typeof timer.unref === "function") {
+        timer.unref();
+      }
+      this.sendRpc(payload, kind, id).then(
         (res) => {
+          if (settled) return;
+          settled = true;
           clearTimeout(timer);
           resolve(res);
         },
         (err) => {
+          if (settled) return;
+          settled = true;
           clearTimeout(timer);
           reject(err);
         }
@@ -680,7 +757,12 @@ export class MdlListenerSession {
       return { interrupted: false };
     }
     this.setState("interrupting");
-    const res = await this.sendRpc({ op: "interrupt" }, "control");
+    const res = await this.sendRpcWithTimeout(
+      { op: "interrupt" },
+      "control",
+      this.controlTimeoutMs,
+      "CONTROL_TIMEOUT"
+    );
     return { interrupted: Boolean(res.interrupted) };
   }
 
@@ -710,7 +792,12 @@ export class MdlListenerSession {
     if (targetReqId) {
       payload.requestId = targetReqId;
     }
-    const res = await this.sendRpc(payload, "control");
+    const res = await this.sendRpcWithTimeout(
+      payload,
+      "control",
+      this.controlTimeoutMs,
+      "CONTROL_TIMEOUT"
+    );
     return { accepted: Boolean(res.accepted) };
   }
 
@@ -735,13 +822,15 @@ export class MdlListenerSession {
 
     const waitExit = this.exitPromise ?? Promise.resolve();
     try {
-      await Promise.race([
-        this.sendRpc({ op: "shutdown" }, "control"),
-        new Promise<void>((resolve) => setTimeout(resolve, SHUTDOWN_TIMEOUT_MS)),
-      ]);
+      await this.sendRpcWithTimeout(
+        { op: "shutdown" },
+        "control",
+        this.shutdownTimeoutMs,
+        "SHUTDOWN_TIMEOUT"
+      );
       await Promise.race([
         waitExit,
-        new Promise<void>((resolve) => setTimeout(resolve, SHUTDOWN_TIMEOUT_MS)),
+        new Promise<void>((resolve) => setTimeout(resolve, this.shutdownTimeoutMs)),
       ]);
     } catch {
       // Fall through to forced process-tree termination
