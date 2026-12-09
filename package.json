@@ -17,6 +17,7 @@
     "test:grammar": "node scripts/test-grammar.mjs",
     "test:integration": "npm run test:integration --workspace=packages/vscode-mdl",
     "test:differential": "node scripts/differential.mjs",
+    "test:emacs": "make -C integrations/emacs test",
     "fetch-corpora": "node scripts/fetch-corpora.mjs",
     "package": "node scripts/package-vsix.mjs"
   },
