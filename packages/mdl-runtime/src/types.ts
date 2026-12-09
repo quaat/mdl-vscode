@@ -20,11 +20,26 @@ export type ProbeErrorCode =
   | "PROBE_TIMEOUT"
   | "PROBE_FAILED";
 
+export interface ResolvedMdlModules {
+  langMain?: string;
+  loader?: string;
+  capabilities?: string;
+  listener?: string;
+  debugProtocol?: string;
+}
+
 export interface RuntimeCapabilities {
   racketPath: string;
   racketVersion: string;
   vmKind: RuntimeVmKind;
   mdlRacketPath?: string;
+  resolvedCollectionDir?: string;
+  resolvedModules?: ResolvedMdlModules;
+  packageVersion?: string;
+  listenerProtocolVersions?: string[];
+  debugProtocolVersions?: string[];
+  compatibilityStatus?: "verified" | "partial" | "unverified";
+  warnings?: string[];
   langMdlSupported: boolean;
   loaderSupported: boolean;
   listenerSupported?: boolean;
@@ -104,6 +119,13 @@ export interface TestCaseInfo {
   id: string;
   name: string;
   kind: "deftest" | "define-test";
+  /**
+   * Static discovery classification:
+   * - `"define-test"`: zero-argument `<DEFINE TEST-... () ...>` candidate
+   * - `"static-candidate"`: `<DEFTEST "name" ...>` convention (not a native runtime primitive)
+   */
+  candidateKind?: "define-test" | "static-candidate";
+  duplicate?: boolean;
   filePath: string;
   /** 1-based line number. */
   line: number;

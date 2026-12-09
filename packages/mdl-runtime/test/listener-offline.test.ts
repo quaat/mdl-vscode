@@ -159,7 +159,13 @@ describe("@mdl-tools/runtime listener protocol framing", () => {
     );
 
     parser.feed(Buffer.from(`Content-Length: ${MAX_FRAME_BYTES + 1}\r\n\r\n`, "utf8"));
+    // Fail-closed: subsequent feeds without reset() are ignored
+    parser.feed(Buffer.from("Content-Length: 10\r\n\r\n{\"a\":1234}", "utf8"));
+    assert.strictEqual(errors.length, 1);
+
+    parser.reset();
     parser.feed(Buffer.from("Bad-Header: nope\r\n\r\n", "utf8"));
+    parser.reset();
     parser.feed(Buffer.from("Content-Length: 4\r\n\r\n{bad", "utf8"));
 
     assert.strictEqual(errors.length, 3);

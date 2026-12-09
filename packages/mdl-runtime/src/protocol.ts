@@ -267,6 +267,9 @@ function parseContentLength(headerText: string): number | null {
   for (const line of lines) {
     const match = /^Content-Length:\s*([0-9]+)\s*$/i.exec(line);
     if (match) {
+      if (contentLength !== null) {
+        return null;
+      }
       const parsed = Number.parseInt(match[1], 10);
       if (Number.isSafeInteger(parsed) && parsed >= 0) {
         contentLength = parsed;
@@ -280,6 +283,7 @@ function parseContentLength(headerText: string): number | null {
 
 export class FrameParser {
   private buffer: Buffer = Buffer.alloc(0);
+  private failed = false;
 
   constructor(
     private readonly onFrame: (frame: Record<string, unknown>) => void,
@@ -288,16 +292,21 @@ export class FrameParser {
     private readonly maxHeaderBytes: number = MAX_HEADER_BYTES
   ) {}
 
+  private fail(error: FrameParseError): void {
+    this.failed = true;
+    this.buffer = Buffer.alloc(0);
+    this.onError(error);
+  }
+
   feed(chunk: Buffer): void {
-    if (chunk.length === 0) return;
+    if (this.failed || chunk.length === 0) return;
     this.buffer = this.buffer.length === 0 ? chunk : Buffer.concat([this.buffer, chunk]);
 
-    while (this.buffer.length > 0) {
+    while (!this.failed && this.buffer.length > 0) {
       const delim = findHeaderDelimiter(this.buffer);
       if (!delim) {
         if (this.buffer.length > this.maxHeaderBytes) {
-          this.buffer = Buffer.alloc(0);
-          this.onError({
+          this.fail({
             code: "HEADER_TOO_LARGE",
             message: `Protocol frame header exceeded ${this.maxHeaderBytes}-byte limit without delimiter.`,
           });
@@ -306,8 +315,7 @@ export class FrameParser {
       }
 
       if (delim.index > this.maxHeaderBytes) {
-        this.buffer = Buffer.alloc(0);
-        this.onError({
+        this.fail({
           code: "HEADER_TOO_LARGE",
           message: `Protocol frame header (${delim.index} bytes) exceeds ${this.maxHeaderBytes}-byte limit.`,
         });
@@ -319,17 +327,15 @@ export class FrameParser {
       const bodyStart = delim.index + delim.sepLen;
 
       if (contentLength === null) {
-        this.buffer = this.buffer.subarray(bodyStart);
-        this.onError({
+        this.fail({
           code: "INVALID_FRAME",
           message: "Missing or invalid Content-Length header in protocol frame.",
         });
-        continue;
+        return;
       }
 
       if (contentLength > this.maxFrameBytes) {
-        this.buffer = Buffer.alloc(0);
-        this.onError({
+        this.fail({
           code: "FRAME_TOO_LARGE",
           message: `Protocol frame (${contentLength} bytes) exceeds ${this.maxFrameBytes}-byte limit.`,
         });
@@ -347,19 +353,19 @@ export class FrameParser {
       try {
         parsed = JSON.parse(bodySlice.toString("utf8"));
       } catch (err) {
-        this.onError({
+        this.fail({
           code: "INVALID_FRAME",
           message: `Invalid JSON in protocol frame: ${err instanceof Error ? err.message : String(err)}`,
         });
-        continue;
+        return;
       }
 
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        this.onError({
+        this.fail({
           code: "INVALID_FRAME",
           message: "Protocol frame JSON payload must be an object.",
         });
-        continue;
+        return;
       }
 
       this.onFrame(parsed as Record<string, unknown>);
@@ -367,6 +373,7 @@ export class FrameParser {
   }
 
   reset(): void {
+    this.failed = false;
     this.buffer = Buffer.alloc(0);
   }
 }

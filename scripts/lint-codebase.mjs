@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { scanTypeScriptSource } from "./lib/ast-security-check.mjs";
 import { verifyReleaseVersion } from "./verify-release-version.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -82,6 +83,13 @@ for (const dir of pkgDirs) {
           }
           if (RAW_ANY_RE.test(text)) {
             throw new Error(`Raw 'any' type annotation/cast found in ${path.relative(ROOT, full)}`);
+          }
+          const astFindings = scanTypeScriptSource(full, text, { allowChildProcess, staticOnly });
+          if (astFindings.length > 0) {
+            const first = astFindings[0];
+            throw new Error(
+              `AST security violation (${first.rule}) in ${path.relative(ROOT, full)}:${first.line}:${first.column}: ${first.message}`
+            );
           }
         }
       }

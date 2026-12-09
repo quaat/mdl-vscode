@@ -20,5 +20,6 @@
          <CRLF>
          #FALSE ())>>
 
-<COND (<AND <TEST-ADD> <TEST-MUL>> T)
-      (T <ERROR TEST-FAILURE "One or more MDL tests failed">)>
+<PROG ((R1 <TEST-ADD>) (R2 <TEST-MUL>))
+  <COND (<AND .R1 .R2> T)
+        (T <ERROR TEST-FAILURE "One or more MDL tests failed">)>>

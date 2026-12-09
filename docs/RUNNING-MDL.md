@@ -7,9 +7,12 @@ MDL Language Support integrates with an external, user-installed [MDL-Racket](ht
 
 ## Prerequisites
 
-1. **Racket** (verified on Racket `v9.3 [cs]` and `v8.10 [bc]`).
+1. **Racket** (see [COMPATIBILITY-MATRIX.md](COMPATIBILITY-MATRIX.md) for verified `8.10 BC`, `8.14 CS`, `9.3 CS`, and informational `7.9 BC` status).
 2. **MDL-Racket**: either installed as a Racket package (`raco pkg install --auto --link ...`) or checked out locally and configured via user/machine setting `mdl.runtime.mdlRacketPath`.
 3. **Trusted Workspace**: `mdl-vscode` never spawns `racket` in Restricted Mode or virtual workspaces.
+
+> [!NOTE]
+> For legacy test suites (`MDL-TEST-PASS`, `MDL-TEST-FAIL`, `MDL-TEST-SKIP`), `MDL-TEST-FAIL <name>: <message>` splits at the first colon and is therefore ambiguous when a test name contains `:`. Use the versioned `MDL-TEST-V2 {"name":...,"status":...,"message":...}` line format when test names may contain colons.
 
 ## Commands
 

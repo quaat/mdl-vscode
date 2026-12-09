@@ -51,20 +51,51 @@ export function registerRuntimeFeatures(context: vscode.ExtensionContext): void 
       channel.clear();
       channel.appendLine(`[check-runtime] ${res.message}`);
       if (res.capabilities) {
-        channel.appendLine(`  racketPath: ${res.capabilities.racketPath}`);
-        channel.appendLine(`  version: ${res.capabilities.racketVersion} (${res.capabilities.vmKind})`);
-        if (res.capabilities.mdlRacketPath) {
-          channel.appendLine(`  mdlRacketPath: ${res.capabilities.mdlRacketPath}`);
+        const caps = res.capabilities;
+        channel.appendLine(`  racketPath: ${caps.racketPath}`);
+        channel.appendLine(`  version: ${caps.racketVersion} (${caps.vmKind})`);
+        if (caps.mdlRacketPath) {
+          channel.appendLine(`  mdlRacketPath (configured): ${caps.mdlRacketPath}`);
         }
-        channel.appendLine(`  #lang mdl: ${res.capabilities.langMdlSupported}`);
-        channel.appendLine(`  mdl/loader (FLOAD): ${res.capabilities.loaderSupported}`);
-        channel.appendLine(`  listener (persistent): ${res.capabilities.listenerSupported ?? false}`);
-        channel.appendLine(`  debugger (native): ${res.capabilities.debugSupported ?? false}`);
+        if (caps.resolvedCollectionDir) {
+          channel.appendLine(`  resolvedCollectionDir: ${caps.resolvedCollectionDir}`);
+        }
+        if (caps.packageVersion) {
+          channel.appendLine(`  packageVersion (runtime-reported): ${caps.packageVersion}`);
+        } else {
+          channel.appendLine("  packageVersion (runtime-reported): unknown");
+        }
+        if (caps.resolvedModules) {
+          for (const [k, v] of Object.entries(caps.resolvedModules)) {
+            if (v) channel.appendLine(`  module[${k}]: ${v}`);
+          }
+        }
+        channel.appendLine(`  #lang mdl: ${caps.langMdlSupported}`);
+        channel.appendLine(`  mdl/loader (FLOAD): ${caps.loaderSupported}`);
+        channel.appendLine(
+          `  listener (persistent): ${caps.listenerSupported ?? false} (protocols: ${caps.listenerProtocolVersions?.join(", ") || "none"})`
+        );
+        channel.appendLine(
+          `  debugger (native): ${caps.debugSupported ?? false} (protocols: ${caps.debugProtocolVersions?.join(", ") || "none"})`
+        );
+        if (caps.compatibilityStatus) {
+          channel.appendLine(`  compatibilityStatus: ${caps.compatibilityStatus}`);
+        }
+        for (const w of caps.warnings ?? []) {
+          channel.appendLine(`  WARNING: ${w}`);
+        }
       } else if (res.stderr) {
         channel.appendLine(res.stderr);
       }
       if (res.ok) {
-        void vscode.window.showInformationMessage(res.message);
+        if (res.capabilities?.warnings && res.capabilities.warnings.length > 0) {
+          channel.show(true);
+          void vscode.window.showWarningMessage(
+            `${res.message} (${res.capabilities.warnings.length} compatibility warning(s); see MDL Runtime output).`
+          );
+        } else {
+          void vscode.window.showInformationMessage(res.message);
+        }
       } else {
         channel.show(true);
         void vscode.window.showErrorMessage(res.message);

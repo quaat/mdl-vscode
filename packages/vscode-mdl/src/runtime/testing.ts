@@ -11,6 +11,7 @@ import {
 import {
   HARD_MAX_DIR_ENTRIES,
   HARD_MAX_TRAVERSAL_DEPTH,
+  canonicalizeRootPath,
   checkPathWithinRoot,
   compileGlob,
   readBoundedRegularFileWithinRoot,
@@ -24,11 +25,15 @@ import {
   readUserScopedRuntimeConfig,
 } from "./config";
 import { RuntimeDiagnosticManager } from "./diagnostics";
+import { SelectableTestFile, resolveSelectedTestPlan } from "./testSelection";
 
 const DEFAULT_TEST_PATTERN = "**/*test*.mdl";
 const MAX_TEST_FILE_READ_BYTES = 1024 * 1024;
 const MAX_DISCOVERED_TEST_FILES = 200;
 const MAX_TOTAL_TEST_BYTES = 10 * 1024 * 1024;
+const FS_WATCH_DEBOUNCE_MS = 150;
+const DOC_CHANGE_DEBOUNCE_MS = 200;
+const FS_BATCH_RESCAN_THRESHOLD = 50;
 
 interface DiscoveredTestEntry {
   filePath: string;
@@ -108,29 +113,72 @@ export function registerMdlTestController(
       return;
     }
     const uri = vscode.Uri.file(entry.filePath);
-    const fileItem = testController.createTestItem(
-      fileItemId,
-      path.basename(entry.filePath),
-      uri
-    );
+    const label = path.basename(entry.filePath);
+    let fileItem = testController.items.get(fileItemId);
+    if (!fileItem) {
+      fileItem = testController.createTestItem(fileItemId, label, uri);
+      testController.items.add(fileItem);
+    } else if (fileItem.label !== label) {
+      fileItem.label = label;
+    }
+
     const seenChildIds = new Set<string>();
+    const desiredChildIds = new Set<string>();
+    const desiredChildren: Array<{ id: string; name: string; range: vscode.Range }> = [];
     for (const tc of entry.cases) {
       let childId = tc.id;
       if (seenChildIds.has(childId)) {
         childId = `${tc.id}#${tc.line}:${tc.column}`;
       }
       seenChildIds.add(childId);
-      const child = testController.createTestItem(childId, tc.name, uri);
+      desiredChildIds.add(childId);
       const line0 = Math.max(0, tc.line - 1);
-      child.range = new vscode.Range(line0, 0, line0, 0);
-      fileItem.children.add(child);
+      desiredChildren.push({
+        id: childId,
+        name: tc.name,
+        range: new vscode.Range(line0, 0, line0, 0),
+      });
     }
-    testController.items.add(fileItem);
+
+    const toRemove: string[] = [];
+    fileItem.children.forEach((existingChild) => {
+      if (!desiredChildIds.has(existingChild.id)) {
+        toRemove.push(existingChild.id);
+      }
+    });
+    for (const id of toRemove) {
+      fileItem.children.delete(id);
+    }
+
+    for (const desired of desiredChildren) {
+      const existing = fileItem.children.get(desired.id);
+      if (existing) {
+        if (existing.label !== desired.name) {
+          existing.label = desired.name;
+        }
+        if (
+          !existing.range ||
+          existing.range.start.line !== desired.range.start.line ||
+          existing.range.start.character !== desired.range.start.character
+        ) {
+          existing.range = desired.range;
+        }
+      } else {
+        const child = testController.createTestItem(desired.id, desired.name, uri);
+        child.range = desired.range;
+        fileItem.children.add(child);
+      }
+    }
+  };
+
+  const canonicalUriString = (filePath: string): string => {
+    const canon = canonicalizeRootPath(filePath);
+    return vscode.Uri.file(canon ?? path.resolve(filePath)).toString();
   };
 
   const refreshTestsForDocument = (doc: vscode.TextDocument): void => {
     if (doc.languageId !== "mdl" || doc.uri.scheme !== "file") return;
-    const uriStr = doc.uri.toString();
+    const uriStr = canonicalUriString(doc.fileName);
     const byteLength = Buffer.byteLength(doc.getText(), "utf8");
     const totalUsedFiles = projectDiscoveredFiles.size + (openDocumentOverlays.has(uriStr) ? 0 : 1);
     let totalUsedBytes = byteLength;
@@ -260,39 +308,39 @@ export function registerMdlTestController(
           1000,
           Math.min(600_000, Number.isFinite(rawTimeout) ? rawTimeout : 30_000)
         );
-        const excludedIds = new Set((request.exclude ?? []).map((i) => i.id));
+        const fileItemsList: SelectableTestFile[] = [];
+        const fileItemMap = new Map<string, vscode.TestItem>();
+        testController.items.forEach((item) => {
+          fileItemMap.set(item.id, item);
+          const children: Array<{ id: string; label: string }> = [];
+          item.children.forEach((c) => children.push({ id: c.id, label: c.label }));
+          fileItemsList.push({ id: item.id, children });
+        });
 
-        const items: vscode.TestItem[] = [];
-        if (request.include) {
-          items.push(...request.include);
-          if (request.include.some((i) => i.parent !== undefined)) {
-            run.appendOutput(
-              "Note: running an individual test executes its containing file; unselected tests are excluded from reporting.\r\n"
-            );
-          }
-        } else {
-          testController.items.forEach((item) => items.push(item));
+        const plans = resolveSelectedTestPlan(fileItemsList, request.include, request.exclude);
+        if (plans.some((p) => p.isPartial)) {
+          run.appendOutput(
+            "Note: legacy MDL test execution runs the entire containing file; only the selected test(s) are reported (not isolated execution).\r\n"
+          );
         }
 
-        const seenFiles = new Set<string>();
         const myGen = diagManager.nextGeneration();
         diagManager.clearAll();
 
-        for (const item of items) {
+        for (const plan of plans) {
           if (token.isCancellationRequested) break;
-          if (excludedIds.has(item.id)) continue;
-          const target = item.parent ?? item;
-          if (excludedIds.has(target.id)) continue;
-          if (!target.uri || seenFiles.has(target.uri.toString())) continue;
-          seenFiles.add(target.uri.toString());
-          if (target.uri.scheme !== "file") continue;
+          const target = fileItemMap.get(plan.fileId);
+          if (!target || !target.uri || target.uri.scheme !== "file") continue;
+          const selectedChildIdSet = new Set(plan.selectedChildIds);
 
           const doc = vscode.workspace.textDocuments.find(
             (d) => d.uri.toString() === target.uri?.toString()
           );
           if (doc && !(await ensureSavedIfDirty(doc))) {
             run.skipped(target);
-            target.children.forEach((c) => run.skipped(c));
+            target.children.forEach((c) => {
+              if (selectedChildIdSet.has(c.id)) run.skipped(c);
+            });
             continue;
           }
 
@@ -302,7 +350,7 @@ export function registerMdlTestController(
             const errMsg = new vscode.TestMessage(proj.error ?? "Invalid mdl.project.json.");
             run.failed(target, errMsg);
             target.children.forEach((c) => {
-              if (!excludedIds.has(c.id)) run.failed(c, errMsg);
+              if (selectedChildIdSet.has(c.id)) run.failed(c, errMsg);
             });
             continue;
           }
@@ -313,7 +361,7 @@ export function registerMdlTestController(
             const errMsg = new vscode.TestMessage(headerRes.error);
             run.failed(target, errMsg);
             target.children.forEach((c) => {
-              if (!excludedIds.has(c.id)) run.failed(c, errMsg);
+              if (selectedChildIdSet.has(c.id)) run.failed(c, errMsg);
             });
             continue;
           }
@@ -325,15 +373,14 @@ export function registerMdlTestController(
             );
             run.errored(target, trustMsg);
             target.children.forEach((c) => {
-              if (!excludedIds.has(c.id)) run.errored(c, trustMsg);
+              if (selectedChildIdSet.has(c.id)) run.errored(c, trustMsg);
             });
             continue;
           }
 
-          const discoveredNames: string[] = [];
+          const discoveredNames = [...plan.selectedChildLabels];
           target.children.forEach((c) => {
-            if (!excludedIds.has(c.id)) {
-              discoveredNames.push(c.label);
+            if (selectedChildIdSet.has(c.id)) {
               run.started(c);
             }
           });
@@ -362,7 +409,7 @@ export function registerMdlTestController(
             const msg = err instanceof Error ? err.message : String(err);
             const testMsg = new vscode.TestMessage(msg);
             target.children.forEach((child) => {
-              if (!excludedIds.has(child.id)) run.errored(child, testMsg);
+              if (selectedChildIdSet.has(child.id)) run.errored(child, testMsg);
             });
             run.errored(target, testMsg);
             continue;
@@ -377,7 +424,7 @@ export function registerMdlTestController(
           diagManager.publishIfCurrent(myGen, res.outcome.diagnostics, diagBase, target.uri);
 
           target.children.forEach((child) => {
-            if (excludedIds.has(child.id)) return;
+            if (!selectedChildIdSet.has(child.id)) return;
             if (res.status === "cancelled") {
               run.errored(child, new vscode.TestMessage("Test run cancelled."));
               return;
@@ -429,34 +476,175 @@ export function registerMdlTestController(
     refreshTestsForDocument(doc);
   }
 
+  const refreshSingleProjectFile = (uri: vscode.Uri): void => {
+    if (uri.scheme !== "file") return;
+    const uriStr = canonicalUriString(uri.fsPath);
+    const folder = vscode.workspace.getWorkspaceFolder(uri);
+    if (!folder || folder.uri.scheme !== "file") {
+      projectDiscoveredFiles.delete(uriStr);
+      reconcileTestItem(uriStr);
+      return;
+    }
+    const proj = loadProjectExecutionConfig(folder.uri.fsPath);
+    if (!proj.ok || !proj.canonicalRoot) {
+      projectDiscoveredFiles.delete(uriStr);
+      reconcileTestItem(uriStr);
+      return;
+    }
+    const pathCheck = checkPathWithinRoot(proj.canonicalRoot, uri.fsPath);
+    if (!pathCheck.ok) {
+      projectDiscoveredFiles.delete(uriStr);
+      reconcileTestItem(uriStr);
+      return;
+    }
+    const rel = path.relative(proj.canonicalRoot, pathCheck.canonicalPath);
+    const relPosix = rel.replace(/\\/g, "/");
+    const matcher = compileGlob(proj.testPattern ?? DEFAULT_TEST_PATTERN);
+    if (!matcher(relPosix)) {
+      projectDiscoveredFiles.delete(uriStr);
+      reconcileTestItem(uriStr);
+      return;
+    }
+
+    let usedBytes = 0;
+    let usedFiles = 0;
+    for (const [k, v] of projectDiscoveredFiles.entries()) {
+      if (k !== uriStr) {
+        usedFiles += 1;
+        usedBytes += v.byteLength;
+      }
+    }
+    for (const [k, v] of openDocumentOverlays.entries()) {
+      if (k !== uriStr && !projectDiscoveredFiles.has(k)) {
+        usedFiles += 1;
+        usedBytes += v.byteLength;
+      }
+    }
+    if (usedFiles >= MAX_DISCOVERED_TEST_FILES || usedBytes >= MAX_TOTAL_TEST_BYTES) {
+      return;
+    }
+    const remainingBytes = Math.min(MAX_TEST_FILE_READ_BYTES, MAX_TOTAL_TEST_BYTES - usedBytes);
+    const readRes = readBoundedRegularFileWithinRoot(proj.canonicalRoot, rel, remainingBytes);
+    if (!readRes.ok) {
+      projectDiscoveredFiles.delete(uriStr);
+      reconcileTestItem(uriStr);
+      return;
+    }
+    const detailed = discoverTestsStaticDetailed(readRes.text, pathCheck.canonicalPath);
+    if (detailed.truncated) {
+      outputChannel?.appendLine(
+        `[test-discovery] Truncated static test cases in ${pathCheck.canonicalPath} at limit.`
+      );
+    }
+    const canonicalUriStr = vscode.Uri.file(pathCheck.canonicalPath).toString();
+    projectDiscoveredFiles.set(canonicalUriStr, {
+      filePath: pathCheck.canonicalPath,
+      cases: detailed.tests,
+      byteLength: readRes.byteLength,
+    });
+    reconcileTestItem(canonicalUriStr);
+  };
+
+  let fsDebounceTimer: NodeJS.Timeout | undefined;
+  let pendingProjectRescan = false;
+  const pendingFsUris = new Map<string, vscode.Uri>();
+  const docDebounceTimers = new Map<string, NodeJS.Timeout>();
+
+  const flushFsEvents = (): void => {
+    fsDebounceTimer = undefined;
+    const doFull = pendingProjectRescan || pendingFsUris.size > FS_BATCH_RESCAN_THRESHOLD;
+    pendingProjectRescan = false;
+    const uris = Array.from(pendingFsUris.values());
+    pendingFsUris.clear();
+    if (doFull) {
+      discoverProjectTests();
+      return;
+    }
+    for (const uri of uris) {
+      refreshSingleProjectFile(uri);
+    }
+  };
+
+  const scheduleFsFlush = (): void => {
+    if (fsDebounceTimer) clearTimeout(fsDebounceTimer);
+    fsDebounceTimer = setTimeout(flushFsEvents, FS_WATCH_DEBOUNCE_MS);
+  };
+
   const watcher = vscode.workspace.createFileSystemWatcher("**/*.{mdl,mud}");
-  const onWatcherEvent = (): void => {
-    discoverProjectTests();
+  const projectConfigWatcher = vscode.workspace.createFileSystemWatcher("**/mdl.project.json");
+  const onWatcherEvent = (uri: vscode.Uri): void => {
+    pendingFsUris.set(uri.toString(), uri);
+    scheduleFsFlush();
+  };
+  const onProjectConfigEvent = (): void => {
+    pendingProjectRescan = true;
+    scheduleFsFlush();
   };
 
   context.subscriptions.push(
     testController,
     watcher,
+    projectConfigWatcher,
     watcher.onDidCreate(onWatcherEvent),
     watcher.onDidDelete(onWatcherEvent),
     watcher.onDidChange(onWatcherEvent),
+    projectConfigWatcher.onDidCreate(onProjectConfigEvent),
+    projectConfigWatcher.onDidDelete(onProjectConfigEvent),
+    projectConfigWatcher.onDidChange(onProjectConfigEvent),
     vscode.workspace.onDidChangeWorkspaceFolders((e) => {
       for (const removed of e.removed) {
         if (removed.uri.scheme === "file") {
           diagManager.clearFolderPrefix(removed.uri.fsPath);
         }
       }
-      discoverProjectTests();
+      pendingProjectRescan = true;
+      scheduleFsFlush();
     }),
     vscode.workspace.onDidOpenTextDocument(refreshTestsForDocument),
+    vscode.workspace.onDidSaveTextDocument((doc) => {
+      if (doc.uri.scheme !== "file") return;
+      const uriStr = canonicalUriString(doc.fileName);
+      const t = docDebounceTimers.get(uriStr);
+      if (t) {
+        clearTimeout(t);
+        docDebounceTimers.delete(uriStr);
+      }
+      refreshTestsForDocument(doc);
+    }),
     vscode.workspace.onDidCloseTextDocument((doc) => {
-      const uriStr = doc.uri.toString();
+      if (doc.uri.scheme !== "file") return;
+      const uriStr = canonicalUriString(doc.fileName);
+      const t = docDebounceTimers.get(uriStr);
+      if (t) {
+        clearTimeout(t);
+        docDebounceTimers.delete(uriStr);
+      }
       openDocumentOverlays.delete(uriStr);
       reconcileTestItem(uriStr);
     }),
     vscode.workspace.onDidChangeTextDocument((e) => {
       diagManager.clearUri(e.document.uri);
-      refreshTestsForDocument(e.document);
+      if (e.document.languageId !== "mdl" || e.document.uri.scheme !== "file") return;
+      const uriStr = canonicalUriString(e.document.fileName);
+      const prev = docDebounceTimers.get(uriStr);
+      if (prev) clearTimeout(prev);
+      docDebounceTimers.set(
+        uriStr,
+        setTimeout(() => {
+          docDebounceTimers.delete(uriStr);
+          refreshTestsForDocument(e.document);
+        }, DOC_CHANGE_DEBOUNCE_MS)
+      );
+    }),
+    new vscode.Disposable(() => {
+      if (fsDebounceTimer) {
+        clearTimeout(fsDebounceTimer);
+        fsDebounceTimer = undefined;
+      }
+      for (const t of docDebounceTimers.values()) {
+        clearTimeout(t);
+      }
+      docDebounceTimers.clear();
     })
   );
 
