@@ -718,4 +718,44 @@ describe("@mdl-tools/debug-adapter DAP Session (offline)", function () {
     });
     assert.equal(exitCode, 0);
   });
+
+  it("B1: fails closed on malformed DAP stdin frame, disposes active session, and exits non-zero", async () => {
+    const { EventEmitter } = await import("node:events");
+    const { PassThrough } = await import("node:stream");
+    const { attachDapStdioTransport } = await import("../src/transport.js");
+
+    const stdin = new EventEmitter() as unknown as NodeJS.ReadableStream;
+    const stderr = new PassThrough();
+    let stderrText = "";
+    stderr.on("data", (c: Buffer) => {
+      stderrText += c.toString("utf8");
+    });
+
+    let disposeCalls = 0;
+    const fakeSession = {
+      handleRequest: async () => undefined,
+      dispose: async () => {
+        disposeCalls += 1;
+      },
+    } as unknown as DapSession;
+
+    let exitedWith: number | undefined;
+    attachDapStdioTransport({
+      session: fakeSession,
+      stdin,
+      stderr,
+      onExit: (code: number) => {
+        exitedWith = code;
+      },
+    });
+
+    stdin.emit("data", Buffer.from("Content-Length: 999999999\r\n\r\n{}", "utf8"));
+    // Subsequent valid frame must not be dispatched after failure
+    stdin.emit("data", encodeFrame({ seq: 1, type: "request", command: "initialize" }));
+
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(disposeCalls, 1);
+    assert.equal(exitedWith, 1);
+    assert.ok(stderrText.includes("DAP frame error (FRAME_TOO_LARGE)"));
+  });
 });

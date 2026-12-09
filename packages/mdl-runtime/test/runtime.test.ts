@@ -562,4 +562,196 @@ describe("@mdl-tools/runtime (M5)", () => {
     assert.strictEqual(detailed.truncated, true);
     assert.strictEqual(detailed.tests.length, 500);
   });
+
+  it("A2: validates zero-arg DEFINE TEST-* candidates, decodes DEFTEST escapes, and flags duplicates", () => {
+    const src = [
+      '<DEFINE TEST-ZERO () T>',
+      '<DEFINE TEST-OPT ("OPTIONAL" X) T>',
+      '<DEFINE TEST-AUX ("AUX" (Y 1)) T>',
+      '<DEFINE TEST-ACT ACT () T>',
+      '<DEFINE TEST-REQ-ARG (X) .X>',
+      '<DEFINE TEST-BAD-ARGLIST "not-a-list">',
+      '<DEFTEST "escaped\\"name\\\\here" T>',
+      '<DEFINE TEST-ZERO () T>',
+    ].join("\n");
+
+    const res = discoverTestsStaticDetailed(src, "/ws/suite.test.mdl");
+    assert.deepStrictEqual(
+      res.tests.map((t) => ({ name: t.name, kind: t.kind, candidateKind: t.candidateKind, duplicate: t.duplicate })),
+      [
+        { name: "TEST-ZERO", kind: "define-test", candidateKind: "define-test", duplicate: true },
+        { name: "TEST-OPT", kind: "define-test", candidateKind: "define-test", duplicate: undefined },
+        { name: "TEST-AUX", kind: "define-test", candidateKind: "define-test", duplicate: undefined },
+        { name: "TEST-ACT", kind: "define-test", candidateKind: "define-test", duplicate: undefined },
+        { name: 'escaped"name\\here', kind: "deftest", candidateKind: "static-candidate", duplicate: undefined },
+        { name: "TEST-ZERO", kind: "define-test", candidateKind: "define-test", duplicate: true },
+      ]
+    );
+    assert.deepStrictEqual(res.skippedNonZeroArg, ["TEST-REQ-ARG", "TEST-BAD-ARGLIST"]);
+    assert.deepStrictEqual(res.duplicateNames, ["TEST-ZERO"]);
+  });
+
+  it("A3: parses versioned MDL-TEST-V2 markers unambiguously and tracks malformed lines", () => {
+    const stdout = [
+      'MDL-TEST-V2 {"name":"suite:colon:case","status":"failed","message":"expected 42: got 0"}',
+      'MDL-TEST-V2 {"name":"suite:pass","status":"passed"}',
+      'MDL-TEST-V2 {"name":"suite:skip","status":"skipped"}',
+      'MDL-TEST-V2 not-json',
+      'MDL-TEST-V2 {"name":"","status":"passed"}',
+      'MDL-TEST-V2 {"name":"bad-status","status":"unknown"}',
+      'MDL-TEST-FAIL legacy-name: failed msg: with colons',
+      'MDL-TEST-FAIL missing-colon-only',
+    ].join("\n");
+
+    const parsed = parseTestMarkers(stdout);
+    assert.deepStrictEqual(parsed.cases, [
+      { name: "suite:colon:case", status: "failed", message: "expected 42: got 0" },
+      { name: "suite:pass", status: "passed" },
+      { name: "suite:skip", status: "skipped" },
+      { name: "legacy-name", status: "failed", message: "failed msg: with colons" },
+    ]);
+    assert.strictEqual(parsed.malformedLines.length, 4);
+    assert.deepStrictEqual(parsed.duplicateNames, []);
+  });
+
+  it("A4: non-short-circuiting example pattern executes second test even when first test fails", async function () {
+    this.timeout(15_000);
+    const mdlRacketPath = process.env.MDL_RACKET_DIR;
+    const probe = await probeRuntime({ mdlRacketPath });
+    if (!probe.ok) {
+      if (process.env.MDL_CI_STRICT === "1" && process.env.MDL_REQUIRE_RACKET === "1") {
+        assert.fail(`Racket runtime is required in strict CI: ${probe.message}`);
+      }
+      this.skip();
+      return;
+    }
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-m70-a4-"));
+    try {
+      const testFile = path.join(tmpDir, "nonshort.test.mdl");
+      fs.writeFileSync(
+        testFile,
+        [
+          "#lang mdl",
+          "",
+          "<DEFINE TEST-ONE ()",
+          '  <PRINC "MDL-TEST-FAIL TEST-ONE: intentional failure">',
+          "  <CRLF>",
+          "  #FALSE ()>",
+          "",
+          "<DEFINE TEST-TWO ()",
+          '  <PRINC "MDL-TEST-PASS TEST-TWO">',
+          "  <CRLF>",
+          "  T>",
+          "",
+          "<PROG ((R1 <TEST-ONE>) (R2 <TEST-TWO>))",
+          "  <COND (<AND .R1 .R2> T)",
+          '        (T <ERROR TEST-FAILURE "One or more MDL tests failed">)>>',
+          "",
+        ].join("\n"),
+        "utf8"
+      );
+
+      const runner = new MdlRuntimeRunner();
+      const suite = await runMdlTests(
+        {
+          filePath: testFile,
+          workingDirectory: tmpDir,
+          mode: "lang-mdl",
+          runtime: { mdlRacketPath },
+          discoveredNames: ["TEST-ONE", "TEST-TWO"],
+        },
+        runner
+      );
+      assert.strictEqual(suite.status, "failed");
+      assert.strictEqual(suite.cases.find((c) => c.name === "TEST-ONE")?.status, "failed");
+      assert.strictEqual(suite.cases.find((c) => c.name === "TEST-TWO")?.status, "passed");
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("C: probeRuntime reports collection resolution, compatibilityStatus, and shadowing warnings", async () => {
+    const { adapter } = createMockAdapter((_cmd, args, _opts, emit) => {
+      if (args.includes("--version")) {
+        emit.stdout("Welcome to Racket v9.3 [cs].\n");
+        emit.exit(0, null);
+      } else if (args.includes("-l") && args.includes("mdl/capabilities")) {
+        emit.stderr("collection not found");
+        emit.exit(1, null);
+      } else if (args.some((a) => a.includes("collection-file-path"))) {
+        emit.stdout(
+          JSON.stringify({
+            langMain: "/other/stale-pkg/mdl/lang/main.rkt",
+            loader: "/other/stale-pkg/mdl/loader.rkt",
+            capabilities: false,
+            listener: false,
+            debugProtocol: false,
+          }) + "\n"
+        );
+        emit.exit(0, null);
+      } else {
+        emit.stdout("mdl-ok\n");
+        emit.exit(0, null);
+      }
+    });
+
+    const res = await probeRuntime(
+      { racketPath: "/usr/bin/racket", mdlRacketPath: "/configured/mdl-racket" },
+      adapter,
+      stubResolver
+    );
+    assert.strictEqual(res.ok, true);
+    assert.strictEqual(res.capabilities?.resolvedCollectionDir, "/other/stale-pkg/mdl");
+    assert.strictEqual(res.capabilities?.resolvedModules?.loader, "/other/stale-pkg/mdl/loader.rkt");
+    assert.strictEqual(res.capabilities?.compatibilityStatus, "partial");
+    assert.ok(
+      res.capabilities?.warnings?.some((w) => w.includes("outside configured mdl.runtime.mdlRacketPath")),
+      "Expected collection shadowing warning"
+    );
+    assert.ok(
+      res.capabilities?.warnings?.some((w) => w.includes("raco pkg show mdl")),
+      "Expected actionable raco pkg show mdl guidance"
+    );
+  });
+
+  it("C (isolated real Racket): reproduces stale/incomplete mdl collection without touching user registry", async function () {
+    let racketExe: string;
+    try {
+      racketExe = resolveTrustedExecutable("racket");
+    } catch {
+      this.skip();
+      return;
+    }
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-m70-c-iso-"));
+    try {
+      const addonDir = path.join(tmpDir, "addon");
+      const colRoot = path.join(tmpDir, "stale-col");
+      fs.mkdirSync(addonDir, { recursive: true });
+      fs.mkdirSync(path.join(colRoot, "mdl", "lang"), { recursive: true });
+      fs.writeFileSync(path.join(colRoot, "mdl", "lang", "main.rkt"), "#lang racket/base\n", "utf8");
+      fs.writeFileSync(path.join(colRoot, "mdl", "loader.rkt"), "#lang racket/base\n", "utf8");
+
+      const res = await probeRuntime({
+        racketPath: racketExe,
+        mdlRacketPath: colRoot,
+        env: { PLTADDONDIR: addonDir },
+      });
+      assert.strictEqual(res.ok, true);
+      assert.strictEqual(res.capabilities?.loaderSupported, true);
+      assert.strictEqual(res.capabilities?.listenerSupported, false);
+      assert.strictEqual(res.capabilities?.debugSupported, false);
+      assert.strictEqual(res.capabilities?.compatibilityStatus, "partial");
+      assert.strictEqual(
+        fs.realpathSync(res.capabilities?.resolvedCollectionDir ?? ""),
+        fs.realpathSync(path.join(colRoot, "mdl"))
+      );
+      assert.ok(
+        res.capabilities?.warnings?.some((w) => w.includes("lacks full interactive/debugger support"))
+      );
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

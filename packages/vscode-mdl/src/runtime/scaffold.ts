@@ -52,7 +52,7 @@ export function registerCreateProjectCommand(context: vscode.ExtensionContext): 
         ],
         [
           "tests/main.test.mdl",
-          '#lang mdl\n\n<DEFINE TEST-ADD ()\n  <COND (<==? <+ 1 2> 3>\n         <PRINC "MDL-TEST-PASS TEST-ADD">\n         <CRLF>\n         T)\n        (T\n         <PRINC "MDL-TEST-FAIL TEST-ADD: expected 3">\n         <CRLF>\n         #FALSE ())>>\n\n<COND (<TEST-ADD> T)\n      (T <ERROR TEST-FAILURE "One or more MDL tests failed">)>\n',
+          '#lang mdl\n\n<DEFINE TEST-ADD ()\n  <COND (<==? <+ 1 2> 3>\n         <PRINC "MDL-TEST-PASS TEST-ADD">\n         <CRLF>\n         T)\n        (T\n         <PRINC "MDL-TEST-FAIL TEST-ADD: expected 3">\n         <CRLF>\n         #FALSE ())>>\n\n<DEFINE TEST-SUB ()\n  <COND (<==? <- 5 2> 3>\n         <PRINC "MDL-TEST-PASS TEST-SUB">\n         <CRLF>\n         T)\n        (T\n         <PRINC "MDL-TEST-FAIL TEST-SUB: expected 3">\n         <CRLF>\n         #FALSE ())>>\n\n<PROG ((R1 <TEST-ADD>) (R2 <TEST-SUB>))\n  <COND (<AND .R1 .R2> T)\n        (T <ERROR TEST-FAILURE "One or more MDL tests failed">)>>\n',
         ],
         [
           "README.md",

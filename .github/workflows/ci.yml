@@ -52,8 +52,8 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Codebase lint, typecheck, and release guards
-        run: npm run lint:codebase && node scripts/test-release-guards.mjs
+      - name: Codebase lint, AST security, typecheck, and release guards
+        run: npm run lint:codebase && node scripts/test-ast-security.mjs && node scripts/test-release-guards.mjs
 
       - name: Run unit, grammar, and corpus tests
         run: npm test
@@ -121,28 +121,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Setup MDL runtime environment
+        uses: ./.github/actions/setup-mdl-runtime
         with:
-          node-version: 22
-          cache: npm
-
-      - name: Setup Racket (${{ matrix.racket-version }} ${{ matrix.racket-variant }})
-        uses: Bogdanp/setup-racket@2466913449df77df2bad149d1f2fc4e1ea4795dd # v1.15
-        with:
-          architecture: ${{ matrix.racket-arch }}
-          distribution: full
-          variant: ${{ matrix.racket-variant }}
-          version: ${{ matrix.racket-version }}
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Fetch pinned corpora
-        run: npm run fetch-corpora
-
-      - name: Build
-        run: npm run build
+          racket-version: ${{ matrix.racket-version }}
+          racket-variant: ${{ matrix.racket-variant }}
+          racket-arch: ${{ matrix.racket-arch }}
 
       - name: Run @mdl-tools/runtime tests with real MDL-Racket
         timeout-minutes: 5
@@ -200,69 +184,39 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Setup MDL runtime environment (listener)
+        id: setup-runtime
+        uses: ./.github/actions/setup-mdl-runtime
         with:
-          node-version: 22
-          cache: npm
-
-      - name: Setup Racket (${{ matrix.racket-version }} ${{ matrix.racket-variant }})
-        uses: Bogdanp/setup-racket@2466913449df77df2bad149d1f2fc4e1ea4795dd # v1.15
-        with:
-          architecture: ${{ matrix.racket-arch }}
-          distribution: full
-          variant: ${{ matrix.racket-variant }}
-          version: ${{ matrix.racket-version }}
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Fetch pinned corpora
-        run: npm run fetch-corpora
-
-      - name: Resolve pinned runtime revisions
-        id: runtime-pins
-        run: |
-          node -e '
-            const fs = require("fs");
-            const c = JSON.parse(fs.readFileSync("runtime-compatibility.json", "utf8"));
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, `listener_ref=${c.runtimes.listener.commit}\n`);
-          '
-
-      - name: Checkout listener-enabled mdl-racket candidate (PR #239)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          repository: quaat/mdl-racket
-          ref: ${{ steps.runtime-pins.outputs.listener_ref }}
-          path: .cache/corpora/mdl_racket_listener
-
-      - name: Build
-        run: npm run build
+          racket-version: ${{ matrix.racket-version }}
+          racket-variant: ${{ matrix.racket-variant }}
+          racket-arch: ${{ matrix.racket-arch }}
+          runtime-role: listener
 
       - name: Run @mdl-tools/runtime tests with mandatory real listener
         timeout-minutes: 5
         env:
-          MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_listener
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
         run: npm run test:real-listener --workspace=packages/mdl-runtime
 
       - name: Verify examples including interactive listener
         timeout-minutes: 5
         env:
-          MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_listener
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
         run: node scripts/verify-examples.mjs
 
       - name: Run VS Code real-listener integration tests (Linux)
         if: matrix.run-vscode
         timeout-minutes: 10
         env:
-          MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_listener
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
         run: xvfb-run -a npm run test:integration
 
       - name: Verify packaged VSIX real-listener execution (Linux)
         if: matrix.run-vscode
         timeout-minutes: 10
         env:
-          MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_listener
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
         run: npm run package && xvfb-run -a node scripts/smoke-vsix.mjs
 
   real-debugger:
@@ -303,67 +257,63 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Setup MDL runtime environment (debugger)
+        id: setup-runtime
+        uses: ./.github/actions/setup-mdl-runtime
         with:
-          node-version: 22
-          cache: npm
-
-      - name: Setup Racket (${{ matrix.racket-version }} ${{ matrix.racket-variant }})
-        uses: Bogdanp/setup-racket@2466913449df77df2bad149d1f2fc4e1ea4795dd # v1.15
-        with:
-          architecture: ${{ matrix.racket-arch }}
-          distribution: full
-          variant: ${{ matrix.racket-variant }}
-          version: ${{ matrix.racket-version }}
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Fetch pinned corpora
-        run: npm run fetch-corpora
-
-      - name: Resolve pinned runtime revisions
-        id: runtime-pins
-        run: |
-          node -e '
-            const fs = require("fs");
-            const c = JSON.parse(fs.readFileSync("runtime-compatibility.json", "utf8"));
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, `debugger_ref=${c.runtimes.debugger.commit}\n`);
-          '
-
-      - name: Checkout debugger-enabled mdl-racket candidate (PR #240)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          repository: quaat/mdl-racket
-          ref: ${{ steps.runtime-pins.outputs.debugger_ref }}
-          path: .cache/corpora/mdl_racket_debugger
-
-      - name: Build
-        run: npm run build
+          racket-version: ${{ matrix.racket-version }}
+          racket-variant: ${{ matrix.racket-variant }}
+          racket-arch: ${{ matrix.racket-arch }}
+          runtime-role: debugger
 
       - name: Run debugger, offline runtime, and compat-smoke tests with mandatory real debugger
         timeout-minutes: 5
         env:
-          MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_debugger
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
         run: npm run test:offline --workspace=packages/mdl-runtime && npm run test:compat-smoke --workspace=packages/mdl-runtime && npm test --workspace=packages/mdl-debug-adapter
 
       - name: Verify examples including debugger examples
         timeout-minutes: 5
         env:
-          MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_debugger
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
         run: node scripts/verify-examples.mjs
 
       - name: Run VS Code real-debugger integration tests (Linux)
         if: matrix.run-vscode
         timeout-minutes: 10
         env:
-          MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_debugger
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
         run: xvfb-run -a npm run test:integration
 
       - name: Verify packaged VSIX real-debugger execution (Linux)
         if: matrix.run-vscode
         timeout-minutes: 10
         env:
-          MDL_RACKET_DIR: ${{ github.workspace }}/.cache/corpora/mdl_racket_debugger
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
         run: npm run package && xvfb-run -a node scripts/smoke-vsix.mjs
+
+  racket-79-informational:
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 15
+    env:
+      MDL_CI_STRICT: "1"
+      MDL_REQUIRE_RACKET: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup MDL runtime environment (Racket 7.9 BC informational)
+        id: setup-runtime
+        uses: ./.github/actions/setup-mdl-runtime
+        with:
+          racket-version: "7.9"
+          racket-variant: BC
+          racket-arch: x64
+          runtime-role: debugger
+
+      - name: Run bounded Racket 7.9 BC informational compatibility check
+        timeout-minutes: 5
+        env:
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
+        run: npm run test:real-runtime --workspace=packages/mdl-runtime && npm run test:compat-smoke --workspace=packages/mdl-runtime

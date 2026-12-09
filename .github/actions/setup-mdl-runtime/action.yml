@@ -1,0 +1,115 @@
+name: Setup MDL Runtime Verification Environment
+description: Consolidates Node.js, Racket, dependencies, pinned corpora, runtime checkout, build, and capability verification.
+inputs:
+  node-version:
+    description: Node.js version
+    required: false
+    default: "22"
+  racket-version:
+    description: Racket version (e.g. 8.14, 8.10, 7.9)
+    required: true
+  racket-variant:
+    description: Racket VM variant (CS or BC)
+    required: true
+  racket-arch:
+    description: Racket architecture (x64 or aarch64)
+    required: false
+    default: "x64"
+  runtime-role:
+    description: Optional runtime role in runtime-compatibility.json (listener or debugger)
+    required: false
+    default: ""
+  fetch-corpora:
+    description: Whether to fetch pinned corpora
+    required: false
+    default: "true"
+  build:
+    description: Whether to run npm run build
+    required: false
+    default: "true"
+outputs:
+  mdl-racket-dir:
+    description: Path to checked-out mdl-racket runtime (when runtime-role is set)
+    value: ${{ steps.runtime-dir.outputs.dir }}
+  runtime-ref:
+    description: Resolved commit SHA from runtime-compatibility.json
+    value: ${{ steps.runtime-pins.outputs.ref }}
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: npm
+
+    - name: Setup Racket (${{ inputs.racket-version }} ${{ inputs.racket-variant }})
+      uses: Bogdanp/setup-racket@2466913449df77df2bad149d1f2fc4e1ea4795dd # v1.15
+      with:
+        architecture: ${{ inputs.racket-arch }}
+        distribution: full
+        variant: ${{ inputs.racket-variant }}
+        version: ${{ inputs.racket-version }}
+
+    - name: Install dependencies
+      shell: bash
+      run: npm ci
+
+    - name: Fetch pinned corpora
+      if: inputs.fetch-corpora == 'true'
+      shell: bash
+      run: npm run fetch-corpora
+
+    - name: Resolve pinned runtime revision
+      id: runtime-pins
+      if: inputs.runtime-role != ''
+      shell: bash
+      run: |
+        node -e '
+          const fs = require("fs");
+          const role = process.env.RUNTIME_ROLE;
+          const c = JSON.parse(fs.readFileSync("runtime-compatibility.json", "utf8"));
+          const commit = c.runtimes?.[role]?.commit;
+          if (!commit) {
+            throw new Error(`Missing runtime-compatibility.json entry for role: ${role}`);
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `ref=${commit}\n`);
+        '
+      env:
+        RUNTIME_ROLE: ${{ inputs.runtime-role }}
+
+    - name: Set runtime directory output
+      id: runtime-dir
+      shell: bash
+      env:
+        RUNTIME_ROLE: ${{ inputs.runtime-role }}
+      run: |
+        if [ -n "$RUNTIME_ROLE" ]; then
+          echo "dir=${{ github.workspace }}/.cache/corpora/mdl_racket_${RUNTIME_ROLE}" >> "$GITHUB_OUTPUT"
+        else
+          echo "dir=" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Checkout mdl-racket runtime (${{ inputs.runtime-role }})
+      if: inputs.runtime-role != ''
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        repository: quaat/mdl-racket
+        ref: ${{ steps.runtime-pins.outputs.ref }}
+        path: .cache/corpora/mdl_racket_${{ inputs.runtime-role }}
+
+    - name: Build
+      if: inputs.build == 'true'
+      shell: bash
+      run: npm run build
+
+    - name: Verify Racket and MDL runtime capabilities
+      shell: bash
+      env:
+        RUNTIME_ROLE: ${{ inputs.runtime-role }}
+      run: |
+        racket --version
+        if [ -n "$RUNTIME_ROLE" ]; then
+          racket -S "${{ github.workspace }}/.cache/corpora/mdl_racket_${RUNTIME_ROLE}" -l mdl/capabilities
+        fi

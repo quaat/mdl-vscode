@@ -317,6 +317,9 @@ export class MdlDebugClient {
   private capabilities: DebugCapabilities | undefined;
   private startupStderr = "";
   private exited = false;
+  private protocolFailed = false;
+  private protocolFailureError: MdlDebugError | undefined;
+  private terminatedEmitted = false;
   private startPromise: Promise<DebugCapabilities> | undefined;
   private terminatePromise: Promise<void> | undefined;
 
@@ -377,7 +380,7 @@ export class MdlDebugClient {
     const parser = new FrameParser(
       (msg) => this.handleIncomingFrame(msg),
       (err) => {
-        this.failAllPending(new MdlDebugError(err.code, err.message));
+        this.handleProtocolFailure(new MdlDebugError(err.code, err.message));
       }
     );
     this.parser = parser;
@@ -732,6 +735,12 @@ export class MdlDebugClient {
     op: string,
     params: Record<string, unknown>
   ): Promise<Record<string, unknown>> {
+    if (this.protocolFailed) {
+      return Promise.reject(
+        this.protocolFailureError ??
+          new MdlDebugError("PROTOCOL_FAILED", "Debug session invalidated by protocol framing error")
+      );
+    }
     const handle = this.handle;
     if (!handle || this.exited) {
       return Promise.reject(
@@ -789,7 +798,29 @@ export class MdlDebugClient {
     }
   }
 
+  private handleProtocolFailure(err: MdlDebugError): void {
+    if (this.protocolFailed) {
+      return;
+    }
+    this.protocolFailed = true;
+    this.protocolFailureError = err;
+    this.emitEvent({
+      event: "output",
+      stream: "stderr",
+      text: `[debug-protocol] Fatal framing error (${err.code}): ${err.message}\n`,
+    });
+    this.failAllPending(err);
+    this.emitEvent({ event: "terminated" });
+    void this.forceKill();
+  }
+
   private emitEvent(ev: DebugProtocolEvent): void {
+    if (ev.event === "terminated") {
+      if (this.terminatedEmitted) {
+        return;
+      }
+      this.terminatedEmitted = true;
+    }
     for (const listener of this.eventListeners) {
       try {
         listener(ev);

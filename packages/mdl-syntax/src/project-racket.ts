@@ -35,6 +35,24 @@ function unescapeString(raw: string): string {
   return out;
 }
 
+/**
+ * Decode a quoted MDL string literal token using MDL backslash-escape rules.
+ * Returns `undefined` if `raw` is not a complete double-quoted string literal.
+ */
+export function decodeMdlStringLiteral(raw: string): string | undefined {
+  if (raw.length < 2 || !raw.startsWith('"') || !raw.endsWith('"')) {
+    return undefined;
+  }
+  let trailingBackslashes = 0;
+  for (let i = raw.length - 2; i >= 1 && raw[i] === "\\"; i--) {
+    trailingBackslashes += 1;
+  }
+  if (trailingBackslashes % 2 === 1) {
+    return undefined;
+  }
+  return unescapeString(raw);
+}
+
 function unescapeAtomText(raw: string): string {
   let out = "";
   for (let i = 0; i < raw.length; i++) {

@@ -61,6 +61,10 @@ class FakeHandle implements SpawnedProcessHandle {
     this.parser.feed(Buffer.from(data, "utf8"));
   }
 
+  public emitRawStdout(buf: Buffer): void {
+    for (const l of this.stdoutListeners) l(buf);
+  }
+
   public endStdin(): void {}
 
   public kill(signal?: NodeJS.Signals): boolean {
@@ -415,5 +419,46 @@ describe("@mdl-tools/runtime MdlDebugClient (offline)", function () {
         err.message.includes("mdl/debug-protocol") &&
         err.message.includes("mdl.runtime.mdlRacketPath")
     );
+  });
+
+  it("B1: invalidates session, rejects pending/future RPCs, emits terminated, and kills process on framing error", async () => {
+    const { adapter, killedPids, lastHandle } = makeFakeAdapter((req, h) => {
+      if (req.op === "initialize") {
+        queueMicrotask(() => h.emitFrame(validInitReply(req.id)));
+      }
+      // stackTrace left pending
+    });
+    const client = new MdlDebugClient(
+      { rootDir: process.cwd(), config: { racketPath: process.execPath } },
+      adapter
+    );
+    activeClients.push(client);
+    const events: string[] = [];
+    const stderrs: string[] = [];
+    client.onEvent((ev) => {
+      events.push(ev.event);
+      if (ev.event === "output" && ev.stream === "stderr") {
+        stderrs.push(ev.text);
+      }
+    });
+
+    await client.start();
+    const pendingStack = client.stackTrace();
+    lastHandle()?.emitRawStdout(Buffer.from("Content-Length: 5\r\n\r\n{bad!", "utf8"));
+    // Second frame after corruption must be ignored (no resync)
+    lastHandle()?.emitRawStdout(encodeFrame({ event: "continued" }));
+
+    await assert.rejects(
+      () => pendingStack,
+      (err: unknown) => err instanceof MdlDebugError && err.code === "INVALID_FRAME"
+    );
+    await assert.rejects(
+      () => client.stackTrace(),
+      (err: unknown) => err instanceof MdlDebugError && err.code === "INVALID_FRAME"
+    );
+    assert.ok(events.includes("terminated"));
+    assert.ok(!events.includes("continued"));
+    assert.ok(stderrs.some((s) => s.includes("Fatal framing error")));
+    assert.ok(killedPids.length >= 1);
   });
 });
