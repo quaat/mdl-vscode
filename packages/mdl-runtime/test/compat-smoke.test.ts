@@ -91,7 +91,7 @@ describe("@mdl-tools/runtime debugger-runtime compatibility smoke", function () 
     assert.strictEqual((await loop).status, "interrupted");
 
     const post = await session.evaluate("<+ 2 3>");
-    assert.strictEqual(post.status, "ok");
+    assert.strictEqual(post.status, "ok", `Expected post-interrupt eval ok, got: ${JSON.stringify(post)}`);
     assert.strictEqual(post.results[0]?.value, "5");
 
     await session.shutdown();
