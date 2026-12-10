@@ -1,6 +1,6 @@
 # Proposed Amendment to `mdl-vscode/AGENTS.md` — Controlled Cross-Repository Development Policy
 
-- **Status**: Proposed (requires maintainer review and approval before modifying `mdl-vscode/AGENTS.md`)
+- **Status**: Approved and Applied to `AGENTS.md` (2026-12-09)
 - **Date**: 2026-12-09
 - **Context**: `mdl-vscode` M6A (persistent listener), M6B (native debugger), and M7.0 (native testing feasibility) demonstrated that IDE-runtime integration requires coordinated changes in both `quaat/mdl-vscode` and `quaat/mdl-racket`, while preserving `mdl-racket`'s historical Zork/MDL semantics and `mdl-vscode`'s static/non-evaluating guarantees.
 

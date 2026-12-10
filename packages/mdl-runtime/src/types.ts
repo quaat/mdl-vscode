@@ -18,6 +18,7 @@ export type ProbeErrorCode =
   | "INVALID_EXECUTABLE"
   | "MDL_PACKAGE_MISSING"
   | "PROBE_TIMEOUT"
+  | "PROBE_CANCELLED"
   | "PROBE_FAILED";
 
 export interface ResolvedMdlModules {
@@ -26,6 +27,7 @@ export interface ResolvedMdlModules {
   capabilities?: string;
   listener?: string;
   debugProtocol?: string;
+  testProtocol?: string;
 }
 
 export interface RuntimeCapabilities {
@@ -38,12 +40,14 @@ export interface RuntimeCapabilities {
   packageVersion?: string;
   listenerProtocolVersions?: string[];
   debugProtocolVersions?: string[];
+  testProtocolVersions?: string[];
   compatibilityStatus?: "verified" | "partial" | "unverified";
   warnings?: string[];
   langMdlSupported: boolean;
   loaderSupported: boolean;
   listenerSupported?: boolean;
   debugSupported?: boolean;
+  testSupported?: boolean;
   listenerCapabilities?: ListenerCapabilities;
 }
 
@@ -118,13 +122,14 @@ export interface ExecutionOutcome {
 export interface TestCaseInfo {
   id: string;
   name: string;
-  kind: "deftest" | "define-test";
+  kind: "deftest" | "define-test" | "test-register";
   /**
    * Static discovery classification:
    * - `"define-test"`: zero-argument `<DEFINE TEST-... () ...>` candidate
+   * - `"test-register"`: `<TEST-REGISTER "name" ...>` static candidate
    * - `"static-candidate"`: `<DEFTEST "name" ...>` convention (not a native runtime primitive)
    */
-  candidateKind?: "define-test" | "static-candidate";
+  candidateKind?: "define-test" | "test-register" | "static-candidate";
   duplicate?: boolean;
   filePath: string;
   /** 1-based line number. */

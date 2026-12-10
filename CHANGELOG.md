@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — M7.0–M7.2.1 Native MDL Testing Runtime, Shared Orchestration & `mdl-test` CLI
+
+- **Shared native-testing orchestration (`@mdl-tools/runtime`, `ADR-0026`–`ADR-0034`)**: Added `nativeTestProtocol.ts` (strict `1.0` framed stdio validator, bounded timeouts `1..3_600_000` ms, race-safe bounded process-tree cleanup), `nativeTestPlan.ts` (workspace-qualified identities, `DiscoveryCompleteness`, runtime `registrationIndex` verification, halt-on-cleanup-failure), and `testService.ts` (`loadTestProject`, `discoverProjectTestFiles`, `listProjectTests`, `runProjectTests` reusing `@mdl-tools/workspace` `fsPolicy` and eliminating legacy whole-file false-pass paths).
+- **Standalone `@mdl-tools/test` CLI (`packages/mdl-test`, `mdl-test`)**: Added `mdl-test` supporting `--list` (`static` / `runtime`), `--framework native|legacy`, `--file`, `--name`, `--exclude`, `--filter`, `--reporter console|json|junit`, `--output`, `SIGINT`/`SIGTERM` cancellation, fail-closed incomplete discovery (`--allow-empty` never overrides), and ADR-0034 exit codes (`0`/`1`/`2`/`3`).
+- **Release & JUnit verification**: Added `scripts/verify-junit-consumer.mjs` (Python XML 1.0 ElementTree consumer validation), 7-artifact release inventory checks (`mdl-tools-test-<ver>.tgz`), and `real-testing` + `combined-latest-runtime` CI gates.
+
 ## Unreleased — Standalone MDL REPL and GNU Emacs Integration
 
 - **`@mdl-tools/repl` (`packages/mdl-repl`, `mdl-repl`, `ADR-0035`)**: standalone terminal REPL over `MdlListenerSession` with multi-line input, `:help`/`:load`/`:eval`/`:reset`/`:interrupt`/`:types`/`:quit`, type-ahead program input, `SIGINT` interruption, clean shutdown on EOF/`SIGTERM`/`SIGHUP`, `#lang mdl` refusal, and `--form-at`/`--form-before` editor helpers. Unit tests and real-subprocess listener tests (including orphan-process checks).

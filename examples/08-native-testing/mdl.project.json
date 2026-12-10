@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "profile": "mdl-racket",
+  "testFramework": "native",
+  "include": ["**/*.mdl", "**/*.mud"],
+  "exclude": ["**/.git/**", "**/node_modules/**"],
+  "execution": {
+    "testPattern": "tests/**/*.test.*"
+  }
+}

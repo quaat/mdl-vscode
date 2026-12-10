@@ -1,0 +1,5 @@
+#lang mdl
+; Legacy marker-based suite (run with: mdl-test --framework legacy --file tests/legacy_markers.mdl)
+<DEFINE TEST-LEGACY ()
+  <PRINC "MDL-TEST-PASS\n">>
+<TEST-LEGACY>

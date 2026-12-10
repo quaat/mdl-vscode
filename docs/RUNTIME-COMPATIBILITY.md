@@ -23,3 +23,8 @@ Every entry in `packages/mdl-registry/data/registry.json` maps `mdl-racket`'s
 A `NOT_TESTED` entry is never presented as verified. Under `--profile mdl-racket`
 (or `mdl.analysis.profile: "mdl-racket"`), `unsupported` and `divergent`
 primitives surface `MDL-CMP-001` warnings.
+
+## Dual Manifest Governance (`sources.lock.json` vs `runtime-compatibility.json`)
+
+- **`sources.lock.json`** pins the immutable **historical reader-oracle** (`mdl_racket` @ `f17e7b9a3458443a8cbfcb00e36e822cd0da6c41`) and historical corpora (`mdl_docs`, `mit_zork`, `mdlzork`). Advancing developer-tooling features never automatically advances the historical reader-oracle baseline.
+- **`runtime-compatibility.json`** pins the accepted developer-tooling runtime revisions (`listener`, `debugger`, and `testing` @ `fc09b27af2dfaac32d8c8b946606bd7bbb96c0a8`). Both manifests are validated by `scripts/test-release-guards.mjs` and recorded in `PROVENANCE.json`.

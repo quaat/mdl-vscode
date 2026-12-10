@@ -22,14 +22,19 @@ function runBoundedProbeCommand(
   command: string,
   args: string[],
   env: NodeJS.ProcessEnv,
-  timeoutMs: number
+  timeoutMs: number,
+  signal?: AbortSignal
 ): Promise<{
   timedOut: boolean;
+  cancelled?: boolean;
   spawnError?: NodeJS.ErrnoException;
   exitCode: number | null;
   stdout: string;
   stderr: string;
 }> {
+  if (signal?.aborted) {
+    return Promise.resolve({ timedOut: false, cancelled: true, exitCode: null, stdout: "", stderr: "" });
+  }
   return new Promise((resolve) => {
     const stdoutDecoder = new StringDecoder("utf8");
     const stderrDecoder = new StringDecoder("utf8");
@@ -42,14 +47,30 @@ function runBoundedProbeCommand(
       detached: process.platform !== "win32",
     });
 
-    const timer = setTimeout(() => {
-      if (settled) return;
-      settled = true;
+    const killChild = (): void => {
       if (handle.pid !== undefined) {
         void adapter.killProcessTree(handle.pid, "SIGKILL");
       } else {
         handle.kill("SIGKILL");
       }
+    };
+
+    const onAbort = (): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      killChild();
+      stdout += stdoutDecoder.end();
+      stderr += stderrDecoder.end();
+      resolve({ timedOut: false, cancelled: true, exitCode: null, stdout, stderr });
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener("abort", onAbort);
+      killChild();
       stdout += stdoutDecoder.end();
       stderr += stderrDecoder.end();
       resolve({ timedOut: true, exitCode: null, stdout, stderr });
@@ -83,6 +104,7 @@ function runBoundedProbeCommand(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
       stdout += stdoutDecoder.end();
       stderr += stderrDecoder.end();
       resolve({
@@ -97,6 +119,7 @@ function runBoundedProbeCommand(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
       stdout += stdoutDecoder.end();
       stderr += stderrDecoder.end();
       resolve({ timedOut: false, exitCode: code, stdout, stderr });
@@ -111,8 +134,16 @@ function runBoundedProbeCommand(
 export async function probeRuntime(
   config: RuntimeConfig = {},
   adapter: ProcessAdapter = defaultProcessAdapter,
-  resolveExecutable: (configured?: string) => string = resolveTrustedExecutable
+  resolveExecutable: (configured?: string) => string = resolveTrustedExecutable,
+  signal?: AbortSignal
 ): Promise<ProbeResult> {
+  if (signal?.aborted) {
+    return {
+      ok: false,
+      errorCode: "PROBE_CANCELLED",
+      message: "Runtime probe cancelled.",
+    };
+  }
   let racketPath: string;
   try {
     racketPath = resolveExecutable(config.racketPath);
@@ -142,7 +173,15 @@ export async function probeRuntime(
   const timeoutMs = config.probeTimeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
   const env = buildSafeSpawnEnv(config.env);
 
-  const verRes = await runBoundedProbeCommand(adapter, racketPath, ["--version"], env, timeoutMs);
+  const verRes = await runBoundedProbeCommand(adapter, racketPath, ["--version"], env, timeoutMs, signal);
+  if (verRes.cancelled) {
+    return {
+      ok: false,
+      errorCode: "PROBE_CANCELLED",
+      message: "Runtime probe cancelled.",
+      stderr: verRes.stderr,
+    };
+  }
   if (verRes.timedOut) {
     return {
       ok: false,
@@ -185,7 +224,15 @@ export async function probeRuntime(
     "(require (only-in mdl/lang/main) mdl/loader) (displayln 'mdl-ok)"
   );
 
-  const mdlRes = await runBoundedProbeCommand(adapter, racketPath, probeArgs, env, timeoutMs);
+  const mdlRes = await runBoundedProbeCommand(adapter, racketPath, probeArgs, env, timeoutMs, signal);
+  if (mdlRes.cancelled) {
+    return {
+      ok: false,
+      errorCode: "PROBE_CANCELLED",
+      message: "Runtime probe cancelled.",
+      stderr: mdlRes.stderr,
+    };
+  }
   if (mdlRes.timedOut) {
     return {
       ok: false,
@@ -207,22 +254,34 @@ export async function probeRuntime(
 
   let listenerSupported = false;
   let debugSupported = false;
+  let testSupported = false;
   let listenerCapabilities: ListenerCapabilities | undefined;
   let packageVersion: string | undefined;
   let listenerProtocolVersions: string[] | undefined;
   let debugProtocolVersions: string[] | undefined;
+  let testProtocolVersions: string[] | undefined;
 
   const capArgs: string[] = [];
   if (mdlRacketPath) {
     capArgs.push("-S", mdlRacketPath);
   }
   capArgs.push("-l", "mdl/capabilities");
-  const capRes = await runBoundedProbeCommand(adapter, racketPath, capArgs, env, timeoutMs);
+  const capRes = await runBoundedProbeCommand(adapter, racketPath, capArgs, env, timeoutMs, signal);
+  if (capRes.cancelled) {
+    return {
+      ok: false,
+      errorCode: "PROBE_CANCELLED",
+      message: "Runtime probe cancelled.",
+      stderr: capRes.stderr,
+    };
+  }
   if (!capRes.timedOut && !capRes.spawnError && capRes.exitCode === 0) {
     try {
       const parsed = JSON.parse(capRes.stdout.trim()) as Partial<ListenerCapabilities> & {
         debugSupported?: unknown;
         debugProtocolVersions?: unknown;
+        testSupported?: unknown;
+        testProtocolVersions?: unknown;
       };
       if (typeof parsed?.packageVersion === "string" && parsed.packageVersion.trim().length > 0) {
         packageVersion = parsed.packageVersion.trim();
@@ -242,6 +301,14 @@ export async function probeRuntime(
           (v): v is string => typeof v === "string"
         );
       }
+      if (parsed && parsed.testSupported === true) {
+        testSupported = true;
+      }
+      if (Array.isArray(parsed?.testProtocolVersions)) {
+        testProtocolVersions = parsed.testProtocolVersions.filter(
+          (v): v is string => typeof v === "string"
+        );
+      }
     } catch {
       // Older or non-conforming mdl-racket installation; keep listenerSupported = false
     }
@@ -255,7 +322,7 @@ export async function probeRuntime(
   }
   colArgs.push(
     "-e",
-    '(require json) (define (res f) (let ([p (collection-file-path f "mdl" #:fail (lambda (_) #f))]) (and p (path->string (simplify-path p))))) (displayln (jsexpr->string (hasheq \'langMain (res "lang/main.rkt") \'loader (res "loader.rkt") \'capabilities (res "capabilities.rkt") \'listener (res "listener.rkt") \'debugProtocol (res "debug-protocol.rkt"))))'
+    '(require json) (define (res f) (let ([p (collection-file-path f "mdl" #:fail (lambda (_) #f))]) (and p (path->string (simplify-path p))))) (displayln (jsexpr->string (hasheq \'langMain (res "lang/main.rkt") \'loader (res "loader.rkt") \'capabilities (res "capabilities.rkt") \'listener (res "listener.rkt") \'debugProtocol (res "debug-protocol.rkt") \'testProtocol (res "test-protocol.rkt"))))'
   );
   const colRes = await runBoundedProbeCommand(adapter, racketPath, colArgs, env, timeoutMs);
   if (!colRes.timedOut && !colRes.spawnError && colRes.exitCode === 0) {
@@ -268,6 +335,7 @@ export async function probeRuntime(
           ...(typeof raw.capabilities === "string" ? { capabilities: raw.capabilities } : {}),
           ...(typeof raw.listener === "string" ? { listener: raw.listener } : {}),
           ...(typeof raw.debugProtocol === "string" ? { debugProtocol: raw.debugProtocol } : {}),
+          ...(typeof raw.testProtocol === "string" ? { testProtocol: raw.testProtocol } : {}),
         };
         if (resolvedModules.loader) {
           resolvedCollectionDir = path.dirname(resolvedModules.loader);
@@ -329,12 +397,14 @@ export async function probeRuntime(
       packageVersion,
       listenerProtocolVersions,
       debugProtocolVersions,
+      testProtocolVersions,
       compatibilityStatus,
       warnings,
       langMdlSupported: true,
       loaderSupported: true,
       listenerSupported,
       debugSupported,
+      testSupported,
       listenerCapabilities,
     },
     message: `Racket v${version} (${vmKind}) with MDL-Racket ready.`,

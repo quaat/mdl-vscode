@@ -1,6 +1,6 @@
 # ADR-0030: Test Execution and Timeout Semantics
 
-- **Status**: Proposed (Amended for M7.1, awaiting maintainer approval)
+- **Status**: Accepted (2026-12-09)
 - **Date**: 2026-12-09
 - **Context**: Non-terminating MDL tests (`<REPEAT () T>`), hanging file initialization, and host-level errors must be contained deterministically without mistaking process startup kills for test-body interruption.
 

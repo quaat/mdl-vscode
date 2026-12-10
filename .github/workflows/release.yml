@@ -48,8 +48,8 @@ jobs:
       - name: Run codebase lint and typecheck
         run: npm run lint:codebase
 
-      - name: Run release guard and AST security tests
-        run: node scripts/test-ast-security.mjs && node scripts/test-release-guards.mjs
+      - name: Run release guard, provenance, publish-release, and AST security tests
+        run: node scripts/test-ast-security.mjs && node scripts/test-release-guards.mjs && node scripts/test-provenance.mjs && node scripts/test-publish-release.mjs && node scripts/verify-junit-consumer.mjs
 
   test-matrix:
     needs: validate-tag
@@ -312,8 +312,94 @@ jobs:
           MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
         run: node scripts/verify-examples.mjs
 
+  real-testing:
+    needs: validate-tag
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            racket-version: "8.14"
+            racket-variant: CS
+            racket-arch: x64
+          - os: ubuntu-24.04
+            racket-version: "8.10"
+            racket-variant: BC
+            racket-arch: x64
+          - os: windows-2022
+            racket-version: "8.14"
+            racket-variant: CS
+            racket-arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      MDL_CI_STRICT: "1"
+      MDL_REQUIRE_RACKET: "1"
+      MDL_REQUIRE_TESTING: "1"
+
+    steps:
+      - name: Checkout tagged revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup MDL runtime environment (testing)
+        id: setup-runtime
+        uses: ./.github/actions/setup-mdl-runtime
+        with:
+          racket-version: ${{ matrix.racket-version }}
+          racket-variant: ${{ matrix.racket-variant }}
+          racket-arch: ${{ matrix.racket-arch }}
+          runtime-role: testing
+
+      - name: Run native testing runtime, CLI, and package smoke tests
+        timeout-minutes: 10
+        env:
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
+        run: |
+          npm run test:real-testing --workspace=packages/mdl-runtime
+          npm test --workspace=packages/mdl-test
+          node scripts/smoke-test-pkg.mjs
+
+  combined-latest-runtime:
+    needs: validate-tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      MDL_CI_STRICT: "1"
+      MDL_REQUIRE_RACKET: "1"
+      MDL_REQUIRE_LISTENER: "1"
+      MDL_REQUIRE_DEBUGGER: "1"
+      MDL_REQUIRE_TESTING: "1"
+
+    steps:
+      - name: Checkout tagged revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup MDL runtime environment (latest accepted testing runtime)
+        id: setup-runtime
+        uses: ./.github/actions/setup-mdl-runtime
+        with:
+          racket-version: "8.14"
+          racket-variant: CS
+          racket-arch: x64
+          runtime-role: testing
+
+      - name: Verify ordinary, listener, debugger, and testing suites on one runtime
+        timeout-minutes: 10
+        env:
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
+        run: |
+          npm run test:real-runtime --workspace=packages/mdl-runtime
+          npm run test:real-listener --workspace=packages/mdl-runtime
+          npm run test:real-listener --workspace=packages/mdl-repl
+          npm run test:compat-smoke --workspace=packages/mdl-runtime
+          npm test --workspace=packages/mdl-debug-adapter
+          npm run test:real-testing --workspace=packages/mdl-runtime
+          npm test --workspace=packages/mdl-test
+          node scripts/smoke-test-pkg.mjs
+          node scripts/verify-examples.mjs
+
   package-and-verify:
-    needs: [test-matrix, differential, real-runtime, real-listener, real-debugger]
+    needs: [test-matrix, differential, real-runtime, real-listener, real-debugger, real-testing, combined-latest-runtime]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -321,27 +407,31 @@ jobs:
       MDL_REQUIRE_RACKET: "1"
       MDL_REQUIRE_LISTENER: "1"
       MDL_REQUIRE_DEBUGGER: "1"
+      MDL_REQUIRE_TESTING: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Setup MDL runtime environment (debugger)
+      - name: Setup MDL runtime environment (testing)
         id: setup-runtime
         uses: ./.github/actions/setup-mdl-runtime
         with:
           racket-version: "8.14"
           racket-variant: CS
           racket-arch: x64
-          runtime-role: debugger
+          runtime-role: testing
           build: "false"
 
       - name: Build and package artifacts
+        env:
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
         run: |
           npm run build
           npm run package
           node scripts/smoke-lint-pkg.mjs
           node scripts/smoke-lsp-pkg.mjs
           node scripts/smoke-fmt-pkg.mjs
+          node scripts/smoke-test-pkg.mjs
 
       - name: Verify package contents allowlists
         run: node scripts/verify-package-contents.mjs
@@ -358,7 +448,7 @@ jobs:
           VER="${GITHUB_REF_NAME#v}"
           node scripts/generate-provenance.mjs dist/PROVENANCE.json
           cd dist
-          sha256sum "mdl-language-${VER}.vsix" "mdl-tools-lint-${VER}.tgz" "mdl-tools-language-server-${VER}.tgz" "mdl-tools-formatter-${VER}.tgz" PROVENANCE.json > SHA256SUMS
+          sha256sum "mdl-language-${VER}.vsix" "mdl-tools-lint-${VER}.tgz" "mdl-tools-language-server-${VER}.tgz" "mdl-tools-formatter-${VER}.tgz" "mdl-tools-test-${VER}.tgz" PROVENANCE.json > SHA256SUMS
           sha256sum -c SHA256SUMS
           cd ..
 
@@ -371,6 +461,7 @@ jobs:
             dist/mdl-tools-lint-*.tgz
             dist/mdl-tools-language-server-*.tgz
             dist/mdl-tools-formatter-*.tgz
+            dist/mdl-tools-test-*.tgz
             dist/SHA256SUMS
             dist/PROVENANCE.json
           retention-days: 30

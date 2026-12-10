@@ -1,6 +1,6 @@
 # ADR-0033: Selected-Test Debugging Feasibility
 
-- **Status**: Proposed (M7.0)
+- **Status**: Accepted (2026-12-09)
 - **Date**: 2026-12-09
 - **Context**: Developers want to set breakpoints in a single MDL test function, step into application helpers, and inspect locals without running unrelated tests.
 

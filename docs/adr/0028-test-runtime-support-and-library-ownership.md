@@ -1,6 +1,6 @@
 # ADR-0028: Test Runtime Support and Library Ownership
 
-- **Status**: Proposed (M7.0)
+- **Status**: Accepted (2026-12-09)
 - **Date**: 2026-12-09
 - **Context**: Native MDL test assertions, registration, and error containment require MDL-side primitives (`TEST-REGISTER`, `TEST-ASSERT`, `TEST-ASSERT-EQ`) and Racket-side session orchestration.
 

@@ -1,6 +1,6 @@
 # ADR-0031: Structured Test Identities and Results
 
-- **Status**: Proposed (Amended for M7.1, awaiting maintainer approval)
+- **Status**: Accepted (2026-12-09)
 - **Date**: 2026-12-09
 - **Context**: Legacy `MDL-TEST-FAIL <name>: <message>` markers and concatenated string IDs suffer from delimiter ambiguity and lack structured expected/actual values or source attribution.
 
