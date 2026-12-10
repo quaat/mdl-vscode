@@ -47,23 +47,25 @@ try {
     ".bin",
     process.platform === "win32" ? "mdl-repl.cmd" : "mdl-repl"
   );
+  if (!fs.existsSync(binPath)) {
+    throw new Error(`Expected installed binary shim missing: ${binPath}`);
+  }
+  const entryJs = path.join(tmp, "node_modules", "@mdl-tools", "repl", "dist", "mdl-repl.js");
 
-  const verOut = execFileSync(binPath, ["--version"], {
+  const verOut = execFileSync(process.execPath, [entryJs, "--version"], {
     cwd: tmp,
     env: cleanEnv,
     encoding: "utf8",
-    shell: process.platform === "win32",
   }).trim();
   if (!verOut.includes(pkg.version)) {
     throw new Error(`Expected version '${pkg.version}' in '${verOut}'`);
   }
 
-  const formOut = execFileSync(binPath, ["--form-at", "2"], {
+  const formOut = execFileSync(process.execPath, [entryJs, "--form-at", "2"], {
     cwd: tmp,
     env: cleanEnv,
     input: "<+ 1 2>\n",
     encoding: "utf8",
-    shell: process.platform === "win32",
   }).trim();
   const formJson = JSON.parse(formOut);
   if (!formJson.ok || formJson.source !== "<+ 1 2>") {
@@ -72,22 +74,21 @@ try {
 
   const mdlRacketDir = process.env.MDL_RACKET_DIR;
   if (mdlRacketDir || process.env.MDL_REQUIRE_LISTENER === "1") {
-    const checkOut = execFileSync(binPath, ["--check"], {
+    const runtimeArgs = mdlRacketDir ? ["--mdl-racket-path", mdlRacketDir] : [];
+    const checkOut = execFileSync(process.execPath, [entryJs, "--check", ...runtimeArgs], {
       cwd: tmp,
       env: cleanEnv,
       encoding: "utf8",
-      shell: process.platform === "win32",
     });
     if (!checkOut.includes("OK")) {
       throw new Error(`Unexpected mdl-repl --check output: ${checkOut}`);
     }
 
-    const replOut = execFileSync(binPath, ["--no-banner", "--no-prompt"], {
+    const replOut = execFileSync(process.execPath, [entryJs, "--no-banner", "--no-prompt", ...runtimeArgs], {
       cwd: tmp,
       env: cleanEnv,
       input: "<+ 20 22>\n:quit\n",
       encoding: "utf8",
-      shell: process.platform === "win32",
     });
     if (!replOut.includes("42")) {
       throw new Error(`Expected '42' from mdl-repl live evaluation, got:\n${replOut}`);
