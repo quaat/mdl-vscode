@@ -35,8 +35,8 @@ fs.mkdirSync(extractRoot, { recursive: true });
 fs.mkdirSync(fakeHome, { recursive: true });
 
 try {
-  // Extract using tar (available on Linux, macOS, and Windows 10+)
-  execFileSync("tar", ["-xzf", outPath, "-C", extractRoot], { stdio: "inherit" });
+  // Extract using tar into cwd so non-ASCII directory names work cleanly across Windows/POSIX
+  execFileSync("tar", ["-xzf", outPath], { cwd: extractRoot, stdio: "inherit" });
   const unpackedDir = path.join(extractRoot, `mdl-emacs-${version}`);
   if (!fs.existsSync(path.join(unpackedDir, "mdl-mode.el"))) {
     throw new Error(`Unpacked directory missing mdl-mode.el: ${unpackedDir}`);
