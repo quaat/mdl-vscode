@@ -34,6 +34,8 @@ try {
     "mdl-tools-language-server-0.5.1.tgz",
     "mdl-tools-formatter-0.5.1.tgz",
     "mdl-tools-test-0.5.1.tgz",
+    "mdl-tools-repl-0.5.1.tgz",
+    "mdl-emacs-0.5.1.tar.gz",
   ];
 
   // 1. Reject missing expected artifact

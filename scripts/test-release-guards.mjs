@@ -66,6 +66,14 @@ try {
     path.join(tmp, "dist", "mdl-tools-test-0.3.1.tgz"),
     zlib.gzipSync(tarBlock)
   );
+  fs.writeFileSync(
+    path.join(tmp, "dist", "mdl-tools-repl-0.3.1.tgz"),
+    zlib.gzipSync(tarBlock)
+  );
+  fs.writeFileSync(
+    path.join(tmp, "dist", "mdl-emacs-0.3.1.tar.gz"),
+    zlib.gzipSync(tarBlock)
+  );
   assert.throws(() => verifyPackageContents({ rootDir: tmp, version: "0.3.1" }));
 
   // Minimal valid ZIP builder (STORE, no compression) to test VSIX required-entry guard

@@ -19,16 +19,15 @@ Triggered on tag push `v*.*.*` with per-tag concurrency (`release-${{ github.ref
 1. **`validate-tag`**:
    - Checks out full history (`fetch-depth: 0`), verifies `GITHUB_SHA` is an ancestor of `origin/main`.
    - Enforces strict SemVer without leading zeros (`verify-release-version.mjs`) and runs `npm run build`, `npm run lint:codebase`, and `test-release-guards.mjs`.
-2. **`test-matrix`, `differential`, `real-runtime`, `real-listener`, `real-debugger`**:
-   - Runs all CI verification gates including Racket `8.10-bc` differential conformance, legacy `real-runtime` compatibility (`sources.lock.json` `mdl_racket`), and mandatory `real-listener` (`MDL_REQUIRE_LISTENER=1`) + `real-debugger` (`MDL_REQUIRE_DEBUGGER=1`) checks pinned via `runtime-compatibility.json`.
+2. **`test-matrix`, `differential`, `real-runtime`, `real-listener`, `real-debugger`, `real-testing`, `combined-latest-runtime`**:
+   - Runs all CI verification gates including Racket `8.10-bc` differential conformance, legacy `real-runtime` compatibility (`sources.lock.json` `mdl_racket`), mandatory `real-listener` (`MDL_REQUIRE_LISTENER=1`, including `mdl-repl` and Linux Emacs ERT tests), `real-debugger` (`MDL_REQUIRE_DEBUGGER=1`), `real-testing` (`MDL_REQUIRE_TESTING=1`), and `combined-latest-runtime` pinned via `runtime-compatibility.json`.
 3. **`package-and-verify`**:
-   - Builds once and packages `mdl-language-<ver>.vsix` and the three standalone `.tgz` packages.
-   - Smoke-tests all three npm tarballs, verifies package content allowlists, and verifies VSIX execution, persistent listener (evaluation, interruption, input), native debugger (breakpoints, stack trace, locals), and Restricted Mode on both VS Code `1.90.2` and `1.96.4` under `xvfb-run -a` with `MDL_REQUIRE_LISTENER=1` and `MDL_REQUIRE_DEBUGGER=1` against the pinned `runtime-compatibility.json` `debugger` runtime.
-   - Generates `dist/PROVENANCE.json` (`schemaVersion: 1` build metadata including `sourcesLock` and `runtimeCompatibility` — not a cryptographic attestation) and `dist/SHA256SUMS`, rejects any missing expected artifact, verifies `sha256sum -c SHA256SUMS`, and uploads artifacts with `retention-days: 30`.
+   - Builds once and packages all 7 package artifacts (`mdl-language-<ver>.vsix`, `mdl-tools-lint-<ver>.tgz`, `mdl-tools-language-server-<ver>.tgz`, `mdl-tools-formatter-<ver>.tgz`, `mdl-tools-test-<ver>.tgz`, `mdl-tools-repl-<ver>.tgz`, `mdl-emacs-<ver>.tar.gz`).
+   - Smoke-tests all 5 npm tarballs + the standalone Emacs archive in clean isolated environments, verifies package content allowlists, and verifies VSIX execution, persistent listener, native debugger, and Restricted Mode on both VS Code `1.90.2` and `1.96.4` under `xvfb-run -a` with `MDL_REQUIRE_LISTENER=1`, `MDL_REQUIRE_DEBUGGER=1`, and `MDL_REQUIRE_TESTING=1`.
+   - Generates `dist/PROVENANCE.json` (`schemaVersion: 1` build metadata including `sourcesLock` and `runtimeCompatibility` — not a cryptographic attestation) and `dist/SHA256SUMS` (9-artifact release inventory), rejects any missing expected artifact, verifies `sha256sum -c SHA256SUMS`, and uploads artifacts with `retention-days: 30`.
 4. **`publish-release` (`scripts/publish-release.mjs`)**:
-   - Downloads the exact verified artifacts, re-verifies `sha256sum -c SHA256SUMS` and tag immutability (`TAG_SHA == PROVENANCE.commit`), creates a draft GitHub Release (or safely recovers missing assets on an existing editable release without overwriting conflicting digests), verifies the final remote inventory, and cleans up only a draft created by the current run on failure.
-
-   - If a release is already published, verifies the SHA-256 digest of each existing expected asset and uploads only missing assets to an editable release. Conflicting assets and drafts require inspection.
+   - Downloads the exact verified artifacts, re-verifies `sha256sum -c SHA256SUMS` (rejecting duplicate or unexpected entries), `PROVENANCE.json` consistency, and tag immutability (`TAG_SHA == PROVENANCE.commit`).
+   - Uses an explicit 8-state publication lifecycle (`absent -> owned-draft -> verified-draft -> publish-attempted -> published -> verified-published`, or `unknown`): verifies draft inventory before publishing, rechecks tag SHA immediately before and after publication, binds pre-publish draft cleanup strictly to the invocation-owned `releaseId`, and **never** automatically deletes a published release, externally created draft, or unknown-state release. Non-404 GitHub API errors are never treated as release absence.
 
 ## Recovery Procedures
 

@@ -1,4 +1,5 @@
 import * as crypto from "node:crypto";
+import { performance } from "node:perf_hooks";
 import { StringDecoder } from "node:string_decoder";
 import {
   buildSafeSpawnEnv,
@@ -56,11 +57,38 @@ export interface NativeTestSourceAttribution {
   column?: number;
 }
 
+export interface MonotonicSuiteDeadline {
+  readonly startMs: number;
+  readonly timeoutMs: number;
+  readonly deadlineMs: number;
+  remainingMs(): number;
+  expired(): boolean;
+}
+
+export function createMonotonicDeadline(timeoutMs: number): MonotonicSuiteDeadline {
+  const validTimeoutMs = validateTimeoutMs(timeoutMs, 60_000, "suite");
+  const startMs = performance.now();
+  const deadlineMs = startMs + validTimeoutMs;
+  return {
+    startMs,
+    timeoutMs: validTimeoutMs,
+    deadlineMs,
+    remainingMs(): number {
+      return Math.max(0, deadlineMs - performance.now());
+    },
+    expired(): boolean {
+      return performance.now() >= deadlineMs;
+    },
+  };
+}
+
 export interface NativeProtocolTimeouts {
   initTimeoutMs?: number;
   testTimeoutMs?: number;
   overallTimeoutMs?: number;
   cleanupTimeoutMs?: number;
+  suiteTimeoutMs?: number;
+  suiteDeadline?: MonotonicSuiteDeadline;
 }
 
 export function validateTimeoutMs(value: number | undefined, defaultMs: number, label: string): number {

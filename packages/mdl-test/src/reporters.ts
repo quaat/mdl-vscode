@@ -6,6 +6,19 @@ import {
 } from "@mdl-tools/runtime";
 
 export const JSON_REPORT_SCHEMA_VERSION = 1;
+export const MAX_SERIALIZED_REPORT_BYTES = 16 * 1024 * 1024;
+
+export class ReportSizeLimitError extends Error {
+  readonly code = "REPORT_SIZE_LIMIT_EXCEEDED";
+  constructor(message: string) {
+    super(message);
+    this.name = "ReportSizeLimitError";
+  }
+}
+
+export type JsonReportResult =
+  | { ok: true; text: string }
+  | { ok: false; text: string; exitCode: 3 };
 
 export interface JsonTestReport {
   schemaVersion: number;
@@ -96,6 +109,9 @@ export function formatConsoleReport(result: NativeTestSuiteResult, framework: "n
       if (o.cleanupError) {
         lines.push(`             cleanupError: ${o.cleanupError}`);
       }
+      if (o.outputOmitted && !o.stdout && !o.stderr) {
+        lines.push("             output: [omitted]");
+      }
     }
   }
 
@@ -107,11 +123,33 @@ export function formatConsoleReport(result: NativeTestSuiteResult, framework: "n
   return lines.join("\n") + "\n";
 }
 
-export function formatJsonReport(
+function estimateVariableFieldBytes(result: NativeTestSuiteResult): number {
+  let chars = 0;
+  for (const o of result.outcomes) {
+    chars += o.stdout.length + o.stderr.length;
+    chars += o.message?.length ?? 0;
+    chars += o.expected?.length ?? 0;
+    chars += o.actual?.length ?? 0;
+    chars += o.cleanupError?.length ?? 0;
+  }
+  const c = result.completeness;
+  if (c) {
+    chars += (c.unreadablePaths.length + c.encodingErrors.length + c.runtimeDiscoveryFailures.length + c.duplicateIdentities.length) * 128;
+  }
+  return chars * 3;
+}
+
+function capStr(s: string | undefined, maxLen: number): string | undefined {
+  if (s === undefined) return undefined;
+  return s.length <= maxLen ? s : s.slice(0, maxLen);
+}
+
+export function formatJsonReportSafe(
   result: NativeTestSuiteResult,
   framework: "native" | "legacy-markers",
-  exitCode: number
-): string {
+  exitCode: number,
+  maxBytes: number = MAX_SERIALIZED_REPORT_BYTES
+): JsonReportResult {
   const report: JsonTestReport = {
     schemaVersion: JSON_REPORT_SCHEMA_VERSION,
     framework,
@@ -131,7 +169,106 @@ export function formatJsonReport(
     abortedByInfrastructure: result.abortedByInfrastructure,
     exitCode,
   };
-  return JSON.stringify(report, null, 2) + "\n";
+
+  // Avoid large pretty-printed intermediate allocations when raw fields already approach maxBytes
+  if (estimateVariableFieldBytes(result) < maxBytes) {
+    const serialized = JSON.stringify(report, null, 2) + "\n";
+    if (Buffer.byteLength(serialized, "utf8") <= maxBytes) {
+      return { ok: true, text: serialized };
+    }
+  }
+
+  const compactOutcomes = report.outcomes.map((o) => {
+    const outTrunc = o.stdout.length > 1024 || o.stderr.length > 1024;
+    const msgTrunc = o.message !== undefined && o.message.length > 2048;
+    const expTrunc = o.expected !== undefined && o.expected.length > 2048;
+    const actTrunc = o.actual !== undefined && o.actual.length > 2048;
+    const clnTrunc = o.cleanupError !== undefined && o.cleanupError.length > 1024;
+    const diagTrunc = msgTrunc || expTrunc || actTrunc || clnTrunc;
+    return {
+      ...o,
+      message: capStr(o.message, 2048),
+      expected: capStr(o.expected, 2048),
+      actual: capStr(o.actual, 2048),
+      cleanupError: capStr(o.cleanupError, 1024),
+      expectedTruncated: o.expectedTruncated || expTrunc || undefined,
+      actualTruncated: o.actualTruncated || actTrunc || undefined,
+      ...(diagTrunc ? { diagnosticTruncated: true } : {}),
+      stdout: o.stdout.slice(0, 1024),
+      stderr: o.stderr.slice(0, 1024),
+      outputTruncated: o.outputTruncated || outTrunc,
+    };
+  });
+  const compactJson = JSON.stringify({ ...report, outcomes: compactOutcomes }, null, 2) + "\n";
+  if (Buffer.byteLength(compactJson, "utf8") <= maxBytes) {
+    return { ok: true, text: compactJson };
+  }
+
+  // F-24: Preserve COMPLETE inventory, completeness, identities, outcomes, and summary.
+  // Never silently drop inventory or completeness entries; if even compacted JSON exceeds maxBytes,
+  // fail explicitly with REPORT_SIZE_LIMIT_EXCEEDED and exit code 3.
+  const strippedOutcomes = report.outcomes.map((o) => {
+    const msgTrunc = o.message !== undefined && o.message.length > 256;
+    const expTrunc = o.expected !== undefined && o.expected.length > 256;
+    const actTrunc = o.actual !== undefined && o.actual.length > 256;
+    const clnTrunc = o.cleanupError !== undefined && o.cleanupError.length > 256;
+    const diagTrunc = msgTrunc || expTrunc || actTrunc || clnTrunc;
+    return {
+      ...o,
+      message: capStr(o.message, 256),
+      expected: capStr(o.expected, 256),
+      actual: capStr(o.actual, 256),
+      cleanupError: capStr(o.cleanupError, 256),
+      expectedTruncated: o.expectedTruncated || expTrunc || undefined,
+      actualTruncated: o.actualTruncated || actTrunc || undefined,
+      ...(diagTrunc ? { diagnosticTruncated: true } : {}),
+      stdout: "",
+      stderr: "",
+      outputTruncated: o.outputTruncated || o.stdout.length > 0 || o.stderr.length > 0,
+      ...(o.stdout.length > 0 || o.stderr.length > 0 || o.outputOmitted ? { outputOmitted: true } : {}),
+    };
+  });
+  const strippedJson = JSON.stringify({ ...report, outcomes: strippedOutcomes }) + "\n";
+  if (Buffer.byteLength(strippedJson, "utf8") <= maxBytes) {
+    return { ok: true, text: strippedJson };
+  }
+
+  const errPayload = {
+    schemaVersion: JSON_REPORT_SCHEMA_VERSION,
+    framework,
+    suiteId: capStr(result.planId, 128) ?? "unknown",
+    workspaceRoot: capStr(result.workspaceRoot, 256) ?? ".",
+    summary: result.summary,
+    reportError: {
+      code: "REPORT_SIZE_LIMIT_EXCEEDED",
+      message: `Serialized test report exceeds ${maxBytes} byte limit across ${result.outcomes.length} outcomes.`,
+      maxBytes,
+      outcomeCount: result.outcomes.length,
+    },
+    abortedByCancellation: result.abortedByCancellation,
+    abortedByInfrastructure: true,
+    exitCode: 3,
+  };
+  return {
+    ok: false,
+    text: JSON.stringify(errPayload) + "\n",
+    exitCode: 3,
+  };
+}
+
+export function formatJsonReport(
+  result: NativeTestSuiteResult,
+  framework: "native" | "legacy-markers",
+  exitCode: number,
+  maxBytes: number = MAX_SERIALIZED_REPORT_BYTES
+): string {
+  const res = formatJsonReportSafe(result, framework, exitCode, maxBytes);
+  if (!res.ok) {
+    throw new ReportSizeLimitError(
+      `Serialized test report exceeds ${maxBytes} byte limit across ${result.outcomes.length} outcomes.`
+    );
+  }
+  return res.text;
 }
 
 /**

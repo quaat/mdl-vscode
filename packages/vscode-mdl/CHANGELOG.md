@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (M7.2 / M7.2.1 / M7.2.2 — Pre-`0.8.0`)
+
+- **Native Testing Orchestration & Standalone `mdl-test` CLI (`M7.2`, `M7.2.1`)**:
+  - Added `@mdl-tools/test` (`mdl-test`) with JSON v1 and JUnit XML reporters, `--suite-timeout`, bounded legacy child output, and strict freshness/path-containment checks.
+- **Standalone REPL & GNU Emacs Distribution (`M7.2.2`)**:
+  - Integrated `@mdl-tools/repl` (`mdl-tools-repl-<ver>.tgz`) and `mdl-emacs-<ver>.tar.gz` into the 9-artifact release manifest with transactional draft/publish recovery and isolated smoke tests.
+- **Platform Support Note**: Linux (BC/CS) and Windows (CS) are verified; macOS remains explicitly `UNVERIFIED` pending hosted runner availability.
+
 ## 0.7.1
 
 - **Release Recovery & Production Debugger Release**:

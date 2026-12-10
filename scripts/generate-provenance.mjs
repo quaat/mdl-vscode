@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { expectedPackageArtifacts } from "./lib/release-manifest.mjs";
 
 const DEFAULT_ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -19,13 +20,7 @@ export function generateProvenance({
   const rootPkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8"));
   const ver = rootPkg.version;
 
-  const expectedArtifacts = [
-    `mdl-language-${ver}.vsix`,
-    `mdl-tools-lint-${ver}.tgz`,
-    `mdl-tools-language-server-${ver}.tgz`,
-    `mdl-tools-formatter-${ver}.tgz`,
-    `mdl-tools-test-${ver}.tgz`,
-  ];
+  const expectedArtifacts = expectedPackageArtifacts(ver);
 
   const artifacts = {};
   for (const name of expectedArtifacts) {

@@ -23,7 +23,7 @@
     "test:offline": "mocha out/test/args.test.js out/test/repl-unit.test.js",
     "test:real-listener": "mocha out/test/repl-live.test.js"
   },
-  "dependencies": {
+  "devDependencies": {
     "@mdl-tools/analysis": "0.7.1",
     "@mdl-tools/runtime": "0.7.1",
     "@mdl-tools/syntax": "0.7.1"

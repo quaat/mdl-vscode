@@ -17,10 +17,10 @@
       "role": "Native MDL source-level debugger runtime (merged to main; includes listener deadlock fix)"
     },
     "testing": {
-      "commit": "af4f7fa42d43afe49d9c67361f420e6c21519c67",
-      "pr": 245,
+      "commit": "ec509b6a4f895f9eef99eaff1b7516c5a3c9bfe7",
+      "pr": 246,
       "protocolVersion": "1.0",
-      "role": "Production native MDL testing runtime with Issue #120 pre-allocation guard (mdl/test, mdl/test-protocol v1.0; merged to main)"
+      "role": "Production native MDL testing runtime with Issue #120 pre-allocation & parameter guards and resource-safety docs (mdl/test, mdl/test-protocol v1.0; merged to main)"
     }
   }
 }

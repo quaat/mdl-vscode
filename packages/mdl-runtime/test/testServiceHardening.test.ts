@@ -4,6 +4,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import {
   buildNativeTestPlan,
+  clampTimeoutsToDeadline,
+  createMonotonicDeadline,
   discoverProjectTestFiles,
   encodeTestProtocolFrame,
   executeNativeTestPlan,
@@ -647,6 +649,255 @@ describe("@mdl-tools/runtime M7.2.1 Production Hardening", function () {
       assert.throws(() => discoverProjectTestFiles(proj, ["../etc/passwd"]), TestConfigurationError);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("Workstream D: bounds legacy output amplification, respects dynamic markers, enforces suiteTimeoutMs, and halts legacy after infra failure", async function () {
+    // 1. Legacy 200-marker file with ~50 KiB stdout must NOT amplify to O(N * 50 KiB)
+    {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-wsD-amp-"));
+      try {
+        const defs = Array.from({ length: 200 }, (_, i) => `<DEFINE TEST-M-${i} () T>`).join("\n");
+        const f = path.join(tmp, "t_test.mdl");
+        fs.writeFileSync(f, `#lang mdl\n${defs}\n`, "utf8");
+        fs.writeFileSync(path.join(tmp, "mdl.project.json"), JSON.stringify({ schemaVersion: 1, testFramework: "legacy-markers" }), "utf8");
+
+        const markers = Array.from({ length: 200 }, (_, i) => `MDL-TEST-PASS TEST-M-${i}`).join("\n");
+        // Keep stdout below runner maxOutputBytes so outputTruncated=false;
+        // before Workstream D this amplified to 200 * 50KiB (~10MB) across child outcomes.
+        const bigPad = "X".repeat(50 * 1024);
+        const { adapter } = createFakeProcessHarness((_cmd, args, c) => {
+          if (handleProbeSpawn(args, c)) return;
+          c.emitStdout(`${markers}\n${bigPad}\n`);
+          c.emitExit(0);
+        });
+        const suite = await runProjectTests(
+          { workspaceDir: tmp, framework: "legacy-markers", runtime: { racketPath: "/usr/bin/racket" } },
+          adapter,
+          () => "/usr/bin/racket"
+        );
+        assert.equal(suite.outcomes.length, 200);
+        const serializedBytes = Buffer.byteLength(JSON.stringify(suite.outcomes), "utf8");
+        assert.ok(serializedBytes < 100_000, `Expected bounded serialized outcomes (<100KB), got ${serializedBytes}`);
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    }
+
+    // 2. Dynamic legacy markers emitted during whole-file execution are captured
+    {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-wsD-dyn-"));
+      try {
+        fs.writeFileSync(path.join(tmp, "t_test.mdl"), `#lang mdl\n<DEFINE RUN-ALL () T>\n`, "utf8");
+        fs.writeFileSync(path.join(tmp, "mdl.project.json"), JSON.stringify({ schemaVersion: 1, testFramework: "legacy-markers" }), "utf8");
+        const { adapter } = createFakeProcessHarness((_cmd, args, c) => {
+          if (handleProbeSpawn(args, c)) return;
+          c.emitStdout("MDL-TEST-PASS DYN-CASE-1\nMDL-TEST-FAIL DYN-CASE-2: reason\n");
+          c.emitExit(1);
+        });
+        const suite = await runProjectTests(
+          { workspaceDir: tmp, framework: "legacy-markers", runtime: { racketPath: "/usr/bin/racket" } },
+          adapter,
+          () => "/usr/bin/racket"
+        );
+        assert.ok(suite.outcomes.some((o) => o.identity.testName === "DYN-CASE-1" && o.status === "passed"));
+        assert.ok(suite.outcomes.some((o) => o.identity.testName === "DYN-CASE-2" && o.status === "failed"));
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    }
+
+    // 3. suiteTimeoutMs stops remaining native tests cleanly as timeout
+    {
+      const plan = {
+        planId: "p-suite-to",
+        workspaceRoot: "/tmp",
+        duplicateIdentities: [],
+        truncated: false,
+        items: [
+          { identity: { workspaceRoot: "/tmp", canonicalFile: "/tmp/t.mdl", relativeFile: "t.mdl", testName: "t1", registrationIndex: 0 }, sourceSha256: "", registrationIndex: 0 },
+          { identity: { workspaceRoot: "/tmp", canonicalFile: "/tmp/t.mdl", relativeFile: "t.mdl", testName: "t2", registrationIndex: 1 }, sourceSha256: "", registrationIndex: 1 },
+        ],
+      };
+      let calls = 0;
+      const { adapter } = createFakeProcessHarness((_cmd, _args, c) => {
+        calls += 1;
+        const req = parseReqFromStdin(c.stdinChunks);
+        c.emitStdout(encodeTestProtocolFrame({ event: "ready", protocolVersion: "1.0" }));
+        setTimeout(() => {
+          c.emitStdout(encodeTestProtocolFrame({
+            event: "testResult",
+            requestId: req.requestId,
+            test: { name: "t1", registrationIndex: 0 },
+            status: "passed",
+            durationMs: 30,
+            initDurationMs: 5,
+          }));
+          c.emitExit(0);
+        }, 40);
+      });
+      const suite = await executeNativeTestPlan(
+        plan,
+        {
+          capabilities: {
+            racketPath: "/usr/bin/racket",
+            racketVersion: "8.14",
+            vmKind: "cs",
+            langMdlSupported: true,
+            loaderSupported: true,
+            testSupported: true,
+            testProtocolVersions: ["1.0"],
+          },
+          timeouts: { suiteTimeoutMs: 25 },
+        },
+        adapter,
+        () => "/usr/bin/racket"
+      );
+      assert.equal(calls, 1);
+      assert.equal(suite.outcomes.length, 2);
+      assert.equal(suite.outcomes[0].status, "timeout");
+      assert.equal(suite.outcomes[1].status, "timeout");
+    }
+
+    // 4. Legacy suite halts subsequent files after abortedByInfrastructure (spawn error)
+    {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-wsD-infra-"));
+      try {
+        fs.writeFileSync(path.join(tmp, "a_test.mdl"), "#lang mdl\n<DEFINE TEST-A () T>\n", "utf8");
+        fs.writeFileSync(path.join(tmp, "b_test.mdl"), "#lang mdl\n<DEFINE TEST-B () T>\n", "utf8");
+        fs.writeFileSync(path.join(tmp, "mdl.project.json"), JSON.stringify({ schemaVersion: 1, testFramework: "legacy-markers" }), "utf8");
+        let spawnCalls = 0;
+        const { adapter } = createFakeProcessHarness((_cmd, args, c) => {
+          if (handleProbeSpawn(args, c)) return;
+          if (args.includes("-e")) {
+            c.emitStdout("{}\n");
+            c.emitExit(0);
+            return;
+          }
+          spawnCalls += 1;
+          c.emitError(new Error("EACCES"));
+        });
+        const suite = await runProjectTests(
+          { workspaceDir: tmp, framework: "legacy-markers", runtime: { racketPath: "/usr/bin/racket" } },
+          adapter,
+          () => "/usr/bin/racket"
+        );
+        assert.equal(spawnCalls, 1);
+        assert.equal(suite.abortedByInfrastructure, true);
+        assert.ok(suite.outcomes.some((o) => o.identity.testName === "<file:a_test.mdl>" && o.status === "infrastructure-failure"));
+        assert.ok(suite.outcomes.some((o) => o.identity.testName === "<file:b_test.mdl>" && o.status === "infrastructure-failure" && (o.message ?? "").includes("halted")));
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("M7.2.3 F-19/F-20: enforces monotonic suite deadline across probe/discovery/exec and aggregate output retention budget", async function () {
+    // 1. Expired deadline stops probeRuntime with timeout (not infrastructure-failure) and avoids further spawns
+    {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-f19-probe-"));
+      try {
+        fs.writeFileSync(path.join(tmp, "a_test.mdl"), "#lang mdl\n<DEFINE TEST-A () T>\n", "utf8");
+        fs.writeFileSync(path.join(tmp, "mdl.project.json"), JSON.stringify({ schemaVersion: 1, testFramework: "native" }), "utf8");
+        let spawnCount = 0;
+        const { adapter } = createFakeProcessHarness((_cmd, args, c) => {
+          spawnCount += 1;
+          // Stall on --version longer than suiteTimeoutMs=15
+          setTimeout(() => {
+            if (handleProbeSpawn(args, c)) return;
+            c.emitExit(0);
+          }, 80);
+        });
+        const suite = await runProjectTests(
+          { workspaceDir: tmp, framework: "native", runtime: { racketPath: "/usr/bin/racket" }, timeouts: { suiteTimeoutMs: 15 } },
+          adapter,
+          () => "/usr/bin/racket"
+        );
+        assert.equal(spawnCount, 1);
+        assert.equal(suite.abortedByInfrastructure, false);
+        assert.equal(suite.outcomes.length, 1);
+        assert.equal(suite.outcomes[0].status, "timeout");
+
+        const listRes = await listProjectTests(
+          { workspaceDir: tmp, listMode: "runtime", framework: "native", runtime: { racketPath: "/usr/bin/racket" }, timeouts: { suiteTimeoutMs: 15 } },
+          adapter,
+          () => "/usr/bin/racket"
+        );
+        assert.equal(listRes.error?.status, "timeout");
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    }
+
+    // 2. clampTimeoutsToDeadline clamps init/test/overall while preserving independent cleanupTimeoutMs
+    {
+      const deadline = createMonotonicDeadline(50);
+      const clamped = clampTimeoutsToDeadline(
+        { initTimeoutMs: 15_000, testTimeoutMs: 30_000, overallTimeoutMs: 60_000, cleanupTimeoutMs: 5_000 },
+        deadline
+      );
+      assert.ok(clamped && clamped.initTimeoutMs! <= 50);
+      assert.ok(clamped && clamped.testTimeoutMs! <= 50);
+      assert.ok(clamped && clamped.overallTimeoutMs! <= 50);
+      assert.equal(clamped?.cleanupTimeoutMs, 5_000);
+    }
+
+    // 3. Aggregate suite output retention budget distinguishes empty, truncated, and omitted output
+    {
+      const plan = {
+        planId: "p-agg-out",
+        workspaceRoot: "/tmp",
+        duplicateIdentities: [],
+        truncated: false,
+        items: [
+          { identity: { workspaceRoot: "/tmp", canonicalFile: "/tmp/t.mdl", relativeFile: "t.mdl", testName: "emptyCase", registrationIndex: 0 }, sourceSha256: "", registrationIndex: 0 },
+          { identity: { workspaceRoot: "/tmp", canonicalFile: "/tmp/t.mdl", relativeFile: "t.mdl", testName: "partialCase", registrationIndex: 1 }, sourceSha256: "", registrationIndex: 1 },
+          { identity: { workspaceRoot: "/tmp", canonicalFile: "/tmp/t.mdl", relativeFile: "t.mdl", testName: "omittedCase", registrationIndex: 2 }, sourceSha256: "", registrationIndex: 2 },
+        ],
+      };
+      const { adapter } = createFakeProcessHarness((_cmd, _args, c) => {
+        const req = parseReqFromStdin(c.stdinChunks);
+        c.emitStdout(encodeTestProtocolFrame({ event: "ready", protocolVersion: "1.0" }));
+        if (req.testName === "partialCase" || req.testName === "omittedCase") {
+          c.emitStdout(encodeTestProtocolFrame({ event: "output", requestId: req.requestId, stream: "stdout", text: "A".repeat(120) }));
+        }
+        c.emitStdout(encodeTestProtocolFrame({
+          event: "testResult",
+          requestId: req.requestId,
+          test: { name: req.testName, registrationIndex: req.testName === "emptyCase" ? 0 : req.testName === "partialCase" ? 1 : 2 },
+          status: "passed",
+          durationMs: 1,
+          initDurationMs: 1,
+        }));
+        c.emitExit(0);
+      });
+      const suite = await executeNativeTestPlan(
+        plan,
+        {
+          capabilities: {
+            racketPath: "/usr/bin/racket",
+            racketVersion: "8.14",
+            vmKind: "cs",
+            langMdlSupported: true,
+            loaderSupported: true,
+            testSupported: true,
+            testProtocolVersions: ["1.0"],
+          },
+          maxSuiteOutputBytes: 64,
+        },
+        adapter,
+        () => "/usr/bin/racket"
+      );
+      assert.equal(suite.outcomes.length, 3);
+      assert.equal(suite.outcomes[0].stdout, "");
+      assert.equal(suite.outcomes[0].outputTruncated, false);
+      assert.ok(!suite.outcomes[0].outputOmitted);
+      assert.equal(Buffer.byteLength(suite.outcomes[1].stdout, "utf8"), 64);
+      assert.equal(suite.outcomes[1].outputTruncated, true);
+      assert.ok(!suite.outcomes[1].outputOmitted);
+      assert.equal(suite.outcomes[2].stdout, "");
+      assert.equal(suite.outcomes[2].outputTruncated, true);
+      assert.equal(suite.outcomes[2].outputOmitted, true);
     }
   });
 });

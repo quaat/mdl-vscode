@@ -1,6 +1,6 @@
-# Installing MDL Toolchain (`0.7.0`)
+# Installing MDL Toolchain
 
-All official release artifacts are attached to GitHub Releases (`mdl-language-<version>.vsix`, `mdl-tools-lint-<version>.tgz`, `mdl-tools-language-server-<version>.tgz`, `mdl-tools-formatter-<version>.tgz`, `SHA256SUMS`, and `PROVENANCE.json`).
+Published GitHub Releases up to `v0.7.1` attach `mdl-language-<version>.vsix`, `mdl-tools-lint-<version>.tgz`, `mdl-tools-language-server-<version>.tgz`, `mdl-tools-formatter-<version>.tgz`, `SHA256SUMS`, and `PROVENANCE.json`. Beginning with `0.8.0` (prepared in M7.2.2), releases also attach `mdl-tools-test-<version>.tgz`, `mdl-tools-repl-<version>.tgz`, and `mdl-emacs-<version>.tar.gz` (9 artifacts total).
 
 ## 1. Verify SHA-256 Checksums
 
@@ -62,7 +62,38 @@ mdl-language-server --stdio
 
 Configure your LSP-capable editor (Neovim, Emacs `eglot`/`lsp-mode`, Helix, Zed, etc.) to launch `mdl-language-server --stdio` for `.mdl` and `.mud` files.
 
-## 6. Optional MDL-Racket Runtime (for Execution, Listener & Debugger)
+## 6. Standalone Test Runner (`mdl-tools-test-<version>.tgz`, 0.8.0+)
+
+```bash
+npm install -g ./mdl-tools-test-<version>.tgz
+mdl-test --version
+mdl-test --list .
+```
+
+## 7. Standalone Listener REPL (`mdl-tools-repl-<version>.tgz`, 0.8.0+)
+
+```bash
+npm install -g ./mdl-tools-repl-<version>.tgz
+mdl-repl --version
+mdl-repl --check
+mdl-repl .
+```
+
+## 8. GNU Emacs Integration (`mdl-emacs-<version>.tar.gz`, 0.8.0+)
+
+Install without cloning or building the monorepo:
+
+```bash
+tar -xzf mdl-emacs-<version>.tar.gz -C ~/.local/share/
+# Add to ~/.emacs.d/init.el:
+#   (add-to-list 'load-path "~/.local/share/mdl-emacs-<version>")
+#   (require 'mdl-mode)
+#   (require 'inferior-mdl-mode)
+```
+
+For developers working from a git checkout, `scripts/install-local.sh` remains supported for building and linking `mdl-repl`, `mdl-language-server`, and `integrations/emacs` from source.
+
+## 9. Optional MDL-Racket Runtime (for Execution, Listener & Debugger)
 
 Syntax, diagnostics, navigation, and formatting work offline without Racket. To enable running MDL programs, the persistent interactive listener, and the native source-level debugger in trusted workspaces, configure **User** or **Machine** settings:
 

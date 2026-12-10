@@ -251,6 +251,23 @@ jobs:
           MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
         run: npm run test:real-listener --workspace=packages/mdl-runtime
 
+      - name: Run mdl-repl CLI tests with mandatory real listener
+        timeout-minutes: 5
+        env:
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
+        run: npm run test:real-listener --workspace=packages/mdl-repl
+
+      - name: Install Emacs (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends emacs-nox
+
+      - name: Run headless Emacs integration tests (real listener)
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        env:
+          MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
+        run: make -C integrations/emacs test
+
       - name: Verify examples including interactive listener
         timeout-minutes: 5
         env:
@@ -432,6 +449,8 @@ jobs:
           node scripts/smoke-lsp-pkg.mjs
           node scripts/smoke-fmt-pkg.mjs
           node scripts/smoke-test-pkg.mjs
+          node scripts/smoke-repl-pkg.mjs
+          node scripts/smoke-emacs-pkg.mjs
 
       - name: Verify package contents allowlists
         run: node scripts/verify-package-contents.mjs
@@ -448,7 +467,7 @@ jobs:
           VER="${GITHUB_REF_NAME#v}"
           node scripts/generate-provenance.mjs dist/PROVENANCE.json
           cd dist
-          sha256sum "mdl-language-${VER}.vsix" "mdl-tools-lint-${VER}.tgz" "mdl-tools-language-server-${VER}.tgz" "mdl-tools-formatter-${VER}.tgz" "mdl-tools-test-${VER}.tgz" PROVENANCE.json > SHA256SUMS
+          sha256sum "mdl-language-${VER}.vsix" "mdl-tools-lint-${VER}.tgz" "mdl-tools-language-server-${VER}.tgz" "mdl-tools-formatter-${VER}.tgz" "mdl-tools-test-${VER}.tgz" "mdl-tools-repl-${VER}.tgz" "mdl-emacs-${VER}.tar.gz" PROVENANCE.json > SHA256SUMS
           sha256sum -c SHA256SUMS
           cd ..
 
@@ -462,6 +481,8 @@ jobs:
             dist/mdl-tools-language-server-*.tgz
             dist/mdl-tools-formatter-*.tgz
             dist/mdl-tools-test-*.tgz
+            dist/mdl-tools-repl-*.tgz
+            dist/mdl-emacs-*.tar.gz
             dist/SHA256SUMS
             dist/PROVENANCE.json
           retention-days: 30

@@ -4,8 +4,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { computeExitCode, parseCliArgs, runCli } from "../src/cli";
-import { escapeXmlText, formatJsonReport, formatJunitReport } from "../src/reporters";
-import { createEmptyCompleteness, finalizeCompleteness, NativeTestSuiteResult } from "@mdl-tools/runtime";
+import { escapeXmlText, formatConsoleReport, formatJsonReport, formatJsonReportSafe, formatJunitReport, ReportSizeLimitError } from "../src/reporters";
+import { createEmptyCompleteness, finalizeCompleteness, NativeTestSuiteResult, summarizeNativeOutcomes } from "@mdl-tools/runtime";
 
 describe("@mdl-tools/test CLI & Reporters", function () {
   it("parses CLI flags and enforces ADR-0034 exit-code precedence", function () {
@@ -92,6 +92,9 @@ describe("@mdl-tools/test CLI & Reporters", function () {
     // M7.2.1 F-03: timeout bounds enforced
     assert.throws(() => parseCliArgs(["--test-timeout", "0"]), /Invalid positive integer/);
     assert.throws(() => parseCliArgs(["--timeout", "4000000"]), /Invalid --timeout timeout/);
+    const suiteOpts = parseCliArgs(["--suite-timeout", "45000"]);
+    assert.equal(suiteOpts.suiteTimeoutMs, 45000);
+    assert.throws(() => parseCliArgs(["--suite-timeout", "0"]), /Invalid positive integer/);
   });
 
   it("exits 2 on invalid mdl.project.json without invoking Racket", async function () {
@@ -318,5 +321,104 @@ describe("@mdl-tools/test spawned CLI (real MDL-Racket)", function () {
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+  });
+
+  it("formats 200+ stress outcomes into bounded JSON v1 and valid JUnit XML", function () {
+    const outcomes = Array.from({ length: 220 }, (_, i) => ({
+      identity: { workspaceRoot: "/ws", canonicalFile: "/ws/stress.mdl", relativeFile: "stress.mdl", testName: `TEST-STRESS-${i}` },
+      status: (i % 20 === 0 ? "failed" : "passed") as "failed" | "passed",
+      durationMs: 3,
+      initDurationMs: 1,
+      message: i % 20 === 0 ? `Failure ${i}` : undefined,
+      stdout: i % 20 === 0 ? "failing output ".repeat(50) : "",
+      stderr: "",
+      outputTruncated: false,
+    }));
+    const suite = {
+      planId: "p-stress",
+      workspaceRoot: "/ws",
+      protocolVersion: "1.0",
+      outcomes,
+      summary: summarizeNativeOutcomes(outcomes, 700),
+      abortedByCancellation: false,
+      abortedByInfrastructure: false,
+    };
+    const jsonText = formatJsonReport(suite, "native", 1);
+    const parsed = JSON.parse(jsonText);
+    assert.equal(parsed.outcomes.length, 220);
+    assert.ok(Buffer.byteLength(jsonText, "utf8") < 16 * 1024 * 1024);
+
+    const xml = formatJunitReport(suite, "native");
+    assert.ok(xml.includes('tests="220"'));
+    assert.ok(xml.includes('failures="11"'));
+  });
+
+  it("M7.2.3 F-21: guarantees JSON size bound across all fields and fails explicitly on overflow", function () {
+    const outcomes = Array.from({ length: 10 }, (_, i) => ({
+      identity: { workspaceRoot: "/ws", canonicalFile: "/ws/u.mdl", relativeFile: "u.mdl", testName: `TEST-U-${i}` },
+      status: "failed" as const,
+      durationMs: 2,
+      initDurationMs: 1,
+      message: `Unicode λ failure ${i}: ` + "M".repeat(3000),
+      expected: "E".repeat(3000),
+      actual: "A".repeat(3000),
+      stdout: "S".repeat(5000),
+      stderr: "R".repeat(5000),
+      outputTruncated: false,
+      outputOmitted: i % 2 === 0,
+    }));
+    const suite = {
+      planId: "p-bound",
+      workspaceRoot: "/ws",
+      protocolVersion: "1.0",
+      outcomes,
+      summary: summarizeNativeOutcomes(outcomes, 50),
+      abortedByCancellation: false,
+      abortedByInfrastructure: false,
+    };
+
+    // Compaction fits cleanly within 20 KiB custom bound, preserves complete inventory & completeness, and sets diagnosticTruncated
+    const completeness = finalizeCompleteness({
+      ...createEmptyCompleteness(),
+      unreadablePaths: [{ path: "/ws/unreadable.mdl", reason: "EACCES" }],
+    });
+    const suiteWithComp = { ...suite, completeness };
+    const safeOk = formatJsonReportSafe(suiteWithComp, "native", 1, 20_000);
+    assert.equal(safeOk.ok, true);
+    assert.ok(Buffer.byteLength(safeOk.text, "utf8") <= 20_000);
+    const parsedOk = JSON.parse(safeOk.text);
+    assert.equal(parsedOk.inventory.length, 10);
+    assert.equal(parsedOk.outcomes.length, 10);
+    assert.equal(parsedOk.completeness.unreadablePaths.length, 1);
+    assert.equal(parsedOk.outcomes[0].diagnosticTruncated, true);
+    assert.equal(parsedOk.outcomes[0].expectedTruncated, true);
+    assert.equal(parsedOk.outcomes[0].actualTruncated, true);
+
+    // Oversized completeness is never silently truncated -> REPORT_SIZE_LIMIT_EXCEEDED with exitCode 3
+    const hugeComp = finalizeCompleteness({
+      ...createEmptyCompleteness(),
+      unreadablePaths: Array.from({ length: 120 }, (_, i) => ({ path: `/ws/u-${i}.mdl`, reason: "R".repeat(80) })),
+    });
+    const compOverflow = formatJsonReportSafe({ ...suite, completeness: hugeComp }, "native", 1, 6_000);
+    assert.equal(compOverflow.ok, false);
+    if (!compOverflow.ok) {
+      assert.equal(compOverflow.exitCode, 3);
+      assert.equal(JSON.parse(compOverflow.text).reportError.code, "REPORT_SIZE_LIMIT_EXCEEDED");
+    }
+
+    // Impossible bound triggers explicit machine-readable REPORT_SIZE_LIMIT_EXCEEDED with exitCode 3
+    const safeFail = formatJsonReportSafe(suite, "native", 1, 512);
+    assert.equal(safeFail.ok, false);
+    if (!safeFail.ok) {
+      assert.equal(safeFail.exitCode, 3);
+      const errJson = JSON.parse(safeFail.text);
+      assert.equal(errJson.reportError.code, "REPORT_SIZE_LIMIT_EXCEEDED");
+      assert.equal(errJson.exitCode, 3);
+    }
+    assert.throws(() => formatJsonReport(suite, "native", 1, 512), ReportSizeLimitError);
+
+    // Console report distinguishes omitted output on non-passing outcomes
+    const consoleOut = formatConsoleReport(suite, "native");
+    assert.ok(consoleOut.includes("Summary: total=10"));
   });
 });

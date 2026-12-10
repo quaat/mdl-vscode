@@ -16,20 +16,26 @@ import {
 import * as fs from "node:fs";
 import { probeRuntime } from "./discovery";
 import {
+  buildNativeTestPlan,
+  clampTimeoutsToDeadline,
   createEmptyCompleteness,
+  DEFAULT_MAX_SUITE_OUTPUT_BYTES,
   DiscoveryCompleteness,
   discoverNativeTestsRuntime,
+  enforceAggregateOutcomeOutput,
   executeNativeTestPlan,
   finalizeCompleteness,
+  HARD_MAX_SUITE_OUTPUT_BYTES,
   NativeDiscoveryResult,
   NativeTestIdentity,
   NativeTestOutcome,
   NativeTestPlanItem,
   NativeTestSuiteResult,
-  buildNativeTestPlan,
   summarizeNativeOutcomes,
 } from "./nativeTestPlan";
 import {
+  createMonotonicDeadline,
+  MonotonicSuiteDeadline,
   NATIVE_TEST_PROTOCOL_VERSION,
   NativeProtocolTimeouts,
   NativeTestOutcomeStatus,
@@ -39,6 +45,7 @@ import {
   defaultProcessAdapter,
   MdlRuntimeRunner,
   resolveTrustedExecutable,
+  sliceUtf8Safe,
 } from "./runner";
 import {
   aggregateTestSuite,
@@ -55,6 +62,13 @@ import {
 
 export const HARD_MAX_TEST_FILES = 5_000;
 export const HARD_MAX_PLAN_ITEMS = 4_096;
+export const MAX_LEGACY_CHILD_OUTPUT_BYTES = 4_096;
+
+function capUtf8String(text: string, maxBytes: number): { text: string; truncated: boolean } {
+  const buf = Buffer.from(text, "utf8");
+  if (buf.length <= maxBytes) return { text, truncated: false };
+  return { text: sliceUtf8Safe(buf, maxBytes).toString("utf8"), truncated: true };
+}
 
 export interface TestDiscoveryLimits {
   maxFiles?: number;
@@ -63,6 +77,7 @@ export interface TestDiscoveryLimits {
   maxFileSizeBytes?: number;
   maxStaticTests?: number;
   maxPlanItems?: number;
+  maxSuiteOutputBytes?: number;
 }
 
 export interface LoadedTestProject {
@@ -102,7 +117,7 @@ export interface ProjectTestListResult {
   runtimeItems?: RuntimeTestListItem[];
   completeness: DiscoveryCompleteness;
   error?: {
-    status: "invalid-config" | "infrastructure-failure" | "discovery-failure" | "cancelled";
+    status: "invalid-config" | "infrastructure-failure" | "discovery-failure" | "cancelled" | "timeout";
     message: string;
   };
 }
@@ -410,11 +425,16 @@ export async function listProjectTests(
       "Runtime inventory (--list-mode runtime) is only supported for --framework native."
     );
   }
+  const suiteDeadline: MonotonicSuiteDeadline | undefined =
+    options.timeouts?.suiteDeadline ??
+    (options.timeouts?.suiteTimeoutMs !== undefined
+      ? createMonotonicDeadline(options.timeouts.suiteTimeoutMs)
+      : undefined);
   const effectiveRuntime: RuntimeConfig = {
     ...options.runtime,
     ...(project.config.execution?.env && !options.runtime?.env ? { env: project.config.execution.env } : {}),
   };
-  const probe = await probeRuntime(effectiveRuntime, adapter, resolveExecutable, options.signal);
+  const probe = await probeRuntime(effectiveRuntime, adapter, resolveExecutable, options.signal, suiteDeadline);
   if (probe.errorCode === "PROBE_CANCELLED" || options.signal?.aborted) {
     completeness.cancelled = true;
     return {
@@ -424,6 +444,16 @@ export async function listProjectTests(
       runtimeItems: [],
       completeness: finalizeCompleteness(completeness),
       error: { status: "cancelled", message: "Runtime inventory cancelled." },
+    };
+  }
+  if (probe.errorCode === "PROBE_TIMEOUT" || suiteDeadline?.expired()) {
+    return {
+      workspaceRoot: project.workspaceRoot,
+      framework: project.framework,
+      listMode: "runtime",
+      runtimeItems: [],
+      completeness: finalizeCompleteness(completeness),
+      error: { status: "timeout", message: probe.message || "Suite-wide deadline exceeded during runtime inventory." },
     };
   }
   if (
@@ -459,7 +489,7 @@ export async function listProjectTests(
         workspaceRoot: project.workspaceRoot,
         entryFile: f,
         runtime: effectiveRuntime,
-        timeouts: options.timeouts,
+        timeouts: suiteDeadline ? { ...options.timeouts, suiteDeadline } : options.timeouts,
         signal: options.signal,
         maxStaticTests: options.limits?.maxStaticTests,
       },
@@ -495,9 +525,11 @@ export async function listProjectTests(
           status:
             disc.error.status === "cancelled"
               ? "cancelled"
-              : disc.error.status === "infrastructure-failure"
-                ? "infrastructure-failure"
-                : "discovery-failure",
+              : disc.error.status === "timeout"
+                ? "timeout"
+                : disc.error.status === "infrastructure-failure"
+                  ? "infrastructure-failure"
+                  : "discovery-failure",
           message: `Discovery failed for '${disc.relativeFile}': ${disc.error.message}`,
         },
       };
@@ -527,15 +559,6 @@ export async function runProjectTests(
   resolveExecutable: (configured?: string) => string = resolveTrustedExecutable
 ): Promise<NativeTestSuiteResult> {
   const suiteStart = Date.now();
-  const project = loadTestProject(options.workspaceDir, options.framework);
-  const discFiles = discoverProjectTestFiles(project, options.files ?? [], options.limits, options.signal);
-  const completeness: DiscoveryCompleteness = { ...discFiles.completeness };
-
-  const effectiveRuntime: RuntimeConfig = {
-    ...options.runtime,
-    ...(project.config.execution?.env && !options.runtime?.env ? { env: project.config.execution.env } : {}),
-  };
-
   if (options.timeouts?.initTimeoutMs !== undefined) {
     validateTimeoutMs(options.timeouts.initTimeoutMs, 15_000, "init");
   }
@@ -548,10 +571,28 @@ export async function runProjectTests(
   if (options.timeouts?.cleanupTimeoutMs !== undefined) {
     validateTimeoutMs(options.timeouts.cleanupTimeoutMs, 5_000, "cleanup");
   }
+  if (options.timeouts?.suiteTimeoutMs !== undefined) {
+    validateTimeoutMs(options.timeouts.suiteTimeoutMs, 60_000, "suite");
+  }
+  const suiteDeadline: MonotonicSuiteDeadline | undefined =
+    options.timeouts?.suiteDeadline ??
+    (options.timeouts?.suiteTimeoutMs !== undefined
+      ? createMonotonicDeadline(options.timeouts.suiteTimeoutMs)
+      : undefined);
 
-  const probe = await probeRuntime(effectiveRuntime, adapter, resolveExecutable, options.signal);
+  const project = loadTestProject(options.workspaceDir, options.framework);
+  const discFiles = discoverProjectTestFiles(project, options.files ?? [], options.limits, options.signal);
+  const completeness: DiscoveryCompleteness = { ...discFiles.completeness };
+
+  const effectiveRuntime: RuntimeConfig = {
+    ...options.runtime,
+    ...(project.config.execution?.env && !options.runtime?.env ? { env: project.config.execution.env } : {}),
+  };
+
+  const probe = await probeRuntime(effectiveRuntime, adapter, resolveExecutable, options.signal, suiteDeadline);
   if (!probe.ok || !probe.capabilities) {
     const isCancelled = probe.errorCode === "PROBE_CANCELLED" || Boolean(options.signal?.aborted);
+    const isTimeout = !isCancelled && probe.errorCode === "PROBE_TIMEOUT";
     if (isCancelled) completeness.cancelled = true;
     const outcomes: NativeTestOutcome[] = [
       {
@@ -561,7 +602,7 @@ export async function runProjectTests(
           relativeFile: ".",
           testName: "<runtime-probe>",
         },
-        status: isCancelled ? "cancelled" : "infrastructure-failure",
+        status: isCancelled ? "cancelled" : isTimeout ? "timeout" : "infrastructure-failure",
         durationMs: 0,
         initDurationMs: 0,
         message: probe.message,
@@ -578,7 +619,7 @@ export async function runProjectTests(
       summary: summarizeNativeOutcomes(outcomes, Date.now() - suiteStart),
       completeness: finalizeCompleteness(completeness),
       abortedByCancellation: isCancelled,
-      abortedByInfrastructure: !isCancelled,
+      abortedByInfrastructure: !isCancelled && !isTimeout,
     };
   }
 
@@ -634,12 +675,38 @@ export async function runProjectTests(
         completeness.cancelled = true;
         break;
       }
+      if (suiteDeadline?.expired()) {
+        const rel = path.relative(project.workspaceRoot, f) || path.basename(f);
+        completeness.runtimeDiscoveryFailures.push({
+          file: rel,
+          status: "timeout",
+          message: "Suite-wide deadline exceeded during runtime discovery.",
+        });
+        discoveryErrors.push({
+          identity: {
+            workspaceRoot: project.workspaceRoot,
+            canonicalFile: f,
+            relativeFile: rel,
+            testName: `<init:${rel}>`,
+          },
+          status: "timeout",
+          durationMs: 0,
+          initDurationMs: 0,
+          message: "Suite-wide deadline exceeded during runtime discovery.",
+          source: { file: f },
+          stdout: "",
+          stderr: "",
+          outputTruncated: false,
+        });
+        continue;
+      }
+      const effectiveDiscoveryTimeouts = clampTimeoutsToDeadline(options.timeouts, suiteDeadline);
       const disc = await discoverNativeTestsRuntime(
         {
           workspaceRoot: project.workspaceRoot,
           entryFile: f,
           runtime: effectiveRuntime,
-          timeouts: options.timeouts,
+          timeouts: effectiveDiscoveryTimeouts,
           signal: options.signal,
           maxStaticTests: options.limits?.maxStaticTests,
         },
@@ -705,7 +772,11 @@ export async function runProjectTests(
       {
         runtime: effectiveRuntime,
         capabilities: caps,
-        timeouts: options.timeouts,
+        timeouts:
+          suiteDeadline !== undefined
+            ? { ...options.timeouts, suiteDeadline }
+            : options.timeouts,
+        maxSuiteOutputBytes: options.limits?.maxSuiteOutputBytes,
         signal: options.signal,
         onTestStart: options.onTestStart,
         onTestFinish: options.onTestFinish,
@@ -746,9 +817,57 @@ export async function runProjectTests(
   let abortedByCancellation = Boolean(options.signal?.aborted);
   let abortedByInfrastructure = false;
   const reportedRequestedNames = new Set<string>();
+  const maxSuiteOutputBytes = Math.min(
+    options.limits?.maxSuiteOutputBytes ?? DEFAULT_MAX_SUITE_OUTPUT_BYTES,
+    HARD_MAX_SUITE_OUTPUT_BYTES
+  );
+  let retainedOutputBytes = 0;
+  const pushBoundedOutcome = (o: NativeTestOutcome): void => {
+    const bounded = enforceAggregateOutcomeOutput(o, maxSuiteOutputBytes - retainedOutputBytes);
+    retainedOutputBytes += bounded.bytesUsed;
+    outcomes.push(bounded.outcome);
+  };
 
   for (const f of discFiles.files) {
     const rel = path.relative(project.workspaceRoot, f) || path.basename(f);
+    if (abortedByInfrastructure) {
+      outcomes.push({
+        identity: {
+          workspaceRoot: project.workspaceRoot,
+          canonicalFile: f,
+          relativeFile: rel,
+          testName: `<file:${rel}>`,
+        },
+        status: "infrastructure-failure",
+        durationMs: 0,
+        initDurationMs: 0,
+        message: "Legacy test execution halted due to prior infrastructure failure.",
+        source: { file: f },
+        stdout: "",
+        stderr: "",
+        outputTruncated: false,
+      });
+      continue;
+    }
+    if (suiteDeadline?.expired()) {
+      outcomes.push({
+        identity: {
+          workspaceRoot: project.workspaceRoot,
+          canonicalFile: f,
+          relativeFile: rel,
+          testName: `<file:${rel}>`,
+        },
+        status: "timeout",
+        durationMs: 0,
+        initDurationMs: 0,
+        message: "Suite-wide deadline exceeded before legacy file execution.",
+        source: { file: f },
+        stdout: "",
+        stderr: "",
+        outputTruncated: false,
+      });
+      continue;
+    }
     if (options.signal?.aborted || abortedByCancellation) {
       abortedByCancellation = true;
       completeness.cancelled = true;
@@ -826,12 +945,16 @@ export async function runProjectTests(
       continue;
     }
 
+    const remainingLegacyMs =
+      suiteDeadline !== undefined
+        ? Math.max(1, Math.ceil(suiteDeadline.remainingMs()))
+        : overallTimeoutMs;
     const session = runner.start({
       entryFile: f,
       workingDirectory: project.workspaceRoot,
       mode,
       runtime: effectiveRuntime,
-      timeoutMs: overallTimeoutMs,
+      timeoutMs: Math.min(overallTimeoutMs, remainingLegacyMs),
     });
     const onAbort = (): void => {
       void session.cancel();
@@ -856,12 +979,30 @@ export async function runProjectTests(
       (c) => !selectedSet.has(c.name) && c.status === "failed"
     );
 
+    const matchingCases = agg.cases.filter(
+      (c) =>
+        (!includeSet || includeSet.has(c.name)) &&
+        !excludeSet.has(c.name) &&
+        (!filterLower || c.name.toLowerCase().includes(filterLower))
+    );
+    const multiChild = matchingCases.length > 1;
     const emittedChildOutcomes: NativeTestOutcome[] = [];
-    for (const c of agg.cases) {
-      if (includeSet && !includeSet.has(c.name)) continue;
-      if (excludeSet.has(c.name)) continue;
-      if (filterLower && !c.name.toLowerCase().includes(filterLower)) continue;
+    for (const c of matchingCases) {
       reportedRequestedNames.add(c.name);
+      // Eliminate O(N * output) report amplification in legacy whole-file runs:
+      // omit redundant full-file stdout/stderr on passing children when multiple children exist,
+      // and cap per-child output to MAX_LEGACY_CHILD_OUTPUT_BYTES.
+      let childStdout = "";
+      let childStderr = "";
+      let childTruncated = false;
+      const omitted = multiChild && c.status === "passed";
+      if (!omitted) {
+        const cappedOut = capUtf8String(execOutcome.stdout, MAX_LEGACY_CHILD_OUTPUT_BYTES);
+        const cappedErr = capUtf8String(execOutcome.stderr, MAX_LEGACY_CHILD_OUTPUT_BYTES);
+        childStdout = cappedOut.text;
+        childStderr = cappedErr.text;
+        childTruncated = execOutcome.outputTruncated || cappedOut.truncated || cappedErr.truncated;
+      }
       emittedChildOutcomes.push({
         identity: { workspaceRoot: project.workspaceRoot, canonicalFile: f, relativeFile: rel, testName: c.name },
         status: c.status,
@@ -869,9 +1010,10 @@ export async function runProjectTests(
         initDurationMs: 0,
         message: c.message,
         source: { file: f },
-        stdout: execOutcome.stdout,
-        stderr: execOutcome.stderr,
-        outputTruncated: execOutcome.outputTruncated,
+        stdout: childStdout,
+        stderr: childStderr,
+        outputTruncated: childTruncated,
+        ...(omitted ? { outputOmitted: true } : {}),
       });
     }
 
@@ -910,7 +1052,7 @@ export async function runProjectTests(
                 : agg.status === "passed" && fileLevelReasons.length === 0
                   ? "passed"
                   : "failed";
-        outcomes.push({
+        pushBoundedOutcome({
           identity: { workspaceRoot: project.workspaceRoot, canonicalFile: f, relativeFile: rel, testName: `<file:${rel}>` },
           status: fileStatus,
           durationMs: execOutcome.durationMs,
@@ -926,7 +1068,9 @@ export async function runProjectTests(
         });
       }
     } else {
-      outcomes.push(...emittedChildOutcomes);
+      for (const childOutcome of emittedChildOutcomes) {
+        pushBoundedOutcome(childOutcome);
+      }
       if (fileLevelReasons.length > 0) {
         const fileStatus: NativeTestOutcomeStatus =
           execOutcome.status === "cancelled"
@@ -936,7 +1080,7 @@ export async function runProjectTests(
               : execOutcome.status === "infrastructure-failure"
                 ? "infrastructure-failure"
                 : "failed";
-        outcomes.push({
+        pushBoundedOutcome({
           identity: { workspaceRoot: project.workspaceRoot, canonicalFile: f, relativeFile: rel, testName: `<file:${rel}>` },
           status: fileStatus,
           durationMs: execOutcome.durationMs,

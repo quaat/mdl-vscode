@@ -88,8 +88,10 @@ export function verifyPackageContents({ rootDir = DEFAULT_ROOT, version } = {}) 
   const lspTgz = path.join(distDir, `mdl-tools-language-server-${ver}.tgz`);
   const fmtTgz = path.join(distDir, `mdl-tools-formatter-${ver}.tgz`);
   const testTgz = path.join(distDir, `mdl-tools-test-${ver}.tgz`);
+  const replTgz = path.join(distDir, `mdl-tools-repl-${ver}.tgz`);
+  const emacsTgz = path.join(distDir, `mdl-emacs-${ver}.tar.gz`);
 
-  for (const f of [vsixPath, lintTgz, lspTgz, fmtTgz, testTgz]) {
+  for (const f of [vsixPath, lintTgz, lspTgz, fmtTgz, testTgz, replTgz, emacsTgz]) {
     if (!fs.existsSync(f)) {
       throw new Error(`Missing release artifact: ${f}`);
     }
@@ -182,7 +184,40 @@ export function verifyPackageContents({ rootDir = DEFAULT_ROOT, version } = {}) 
     ]
   );
 
-  return { vsixEntries, lintEntries, lspEntries, fmtEntries, testEntries };
+  const replEntries = listTgzEntries(replTgz);
+  checkAllowlist(
+    "mdl-tools-repl",
+    replEntries,
+    ["package/package.json", "package/dist/mdl-repl.js"],
+    [
+      /^package\/package\.json$/,
+      /^package\/dist\/mdl-repl\.js$/,
+      /^package\/README\.md$/,
+      /^package\/LICENSE$/,
+    ]
+  );
+
+  const emacsEntries = listTgzEntries(emacsTgz);
+  const emacsPrefix = `mdl-emacs-${ver}/`;
+  checkAllowlist(
+    "mdl-emacs",
+    emacsEntries,
+    [
+      `${emacsPrefix}mdl-mode.el`,
+      `${emacsPrefix}inferior-mdl-mode.el`,
+      `${emacsPrefix}Makefile`,
+      `${emacsPrefix}README.md`,
+      `${emacsPrefix}LICENSE`,
+      `${emacsPrefix}tests/mdl-mode-test.el`,
+      `${emacsPrefix}tests/inferior-mdl-mode-test.el`,
+      `${emacsPrefix}tests/mdl-eglot-test.el`,
+    ],
+    [
+      new RegExp(`^mdl-emacs-${ver.replace(/\./g, "\\.")}/(?:LICENSE|Makefile|README\\.md|mdl-mode\\.el|inferior-mdl-mode\\.el|tests/[A-Za-z0-9_.-]+\\.el)$`),
+    ]
+  );
+
+  return { vsixEntries, lintEntries, lspEntries, fmtEntries, testEntries, replEntries, emacsEntries };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -195,6 +230,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const res = verifyPackageContents({ rootDir, version });
   console.log(
-    `[verify-package-contents] PASS: VSIX (${res.vsixEntries.length} entries), lint tgz (${res.lintEntries.length}), lsp tgz (${res.lspEntries.length}), fmt tgz (${res.fmtEntries.length}), test tgz (${res.testEntries.length})`
+    `[verify-package-contents] PASS: VSIX (${res.vsixEntries.length} entries), lint (${res.lintEntries.length}), lsp (${res.lspEntries.length}), fmt (${res.fmtEntries.length}), test (${res.testEntries.length}), repl (${res.replEntries.length}), emacs (${res.emacsEntries.length})`
   );
 }

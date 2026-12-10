@@ -10,7 +10,7 @@ import {
   TestConfigurationError,
   validateTimeoutMs,
 } from "@mdl-tools/runtime";
-import { formatConsoleReport, formatJsonReport, formatJunitReport } from "./reporters";
+import { formatConsoleReport, formatJsonReportSafe, formatJunitReport, MAX_SERIALIZED_REPORT_BYTES } from "./reporters";
 
 declare const __MDL_TEST_VERSION__: string | undefined;
 const CLI_VERSION = typeof __MDL_TEST_VERSION__ === "string" ? __MDL_TEST_VERSION__ : "0.7.1";
@@ -35,6 +35,7 @@ export interface ParsedCliOptions {
   initTimeoutMs?: number;
   testTimeoutMs?: number;
   overallTimeoutMs?: number;
+  suiteTimeoutMs?: number;
   allowEmpty: boolean;
   strictSkipped: boolean;
   workspaceDir: string;
@@ -73,7 +74,8 @@ export function formatHelpText(): string {
     "  --mdl-racket <path>       Path to local mdl-racket checkout (-S)",
     `  --init-timeout <ms>       Timeout for file initialization/registration (${MIN_TIMEOUT_MS}..${MAX_TIMEOUT_MS})`,
     `  --test-timeout <ms>       Timeout for selected test execution after testStarted (${MIN_TIMEOUT_MS}..${MAX_TIMEOUT_MS})`,
-    `  --timeout <ms>            Overall subprocess lifecycle timeout (${MIN_TIMEOUT_MS}..${MAX_TIMEOUT_MS})`,
+    `  --timeout <ms>            Overall per-subprocess lifecycle timeout (${MIN_TIMEOUT_MS}..${MAX_TIMEOUT_MS})`,
+    `  --suite-timeout <ms>      Suite-wide deadline across all discovery/execution (${MIN_TIMEOUT_MS}..${MAX_TIMEOUT_MS})`,
     "  --allow-empty             Allow empty/no-tests suites to exit 0 (never overrides incomplete discovery)",
     "  --strict-skipped          Exit 1 if all tests are skipped",
     "",
@@ -239,6 +241,12 @@ export function parseCliArgs(argv: string[]): ParsedCliOptions {
       opts.overallTimeoutMs = parseBoundedTimeout(value, "--timeout");
       continue;
     }
+    if (flagName === "--suite-timeout") {
+      const { value, nextIndex } = takeValue(i, arg);
+      i = nextIndex;
+      opts.suiteTimeoutMs = parseBoundedTimeout(value, "--suite-timeout");
+      continue;
+    }
     if (arg.startsWith("-")) {
       throw new Error(`Unknown option: ${arg}`);
     }
@@ -250,6 +258,31 @@ export function parseCliArgs(argv: string[]): ParsedCliOptions {
   }
 
   return opts;
+}
+
+function formatBoundedListJson(payload: Record<string, unknown>): { ok: true; text: string } | { ok: false; text: string } {
+  const pretty = JSON.stringify(payload, null, 2) + "\n";
+  if (Buffer.byteLength(pretty, "utf8") <= MAX_SERIALIZED_REPORT_BYTES) {
+    return { ok: true, text: pretty };
+  }
+  const compact = JSON.stringify(payload) + "\n";
+  if (Buffer.byteLength(compact, "utf8") <= MAX_SERIALIZED_REPORT_BYTES) {
+    return { ok: true, text: compact };
+  }
+  return {
+    ok: false,
+    text:
+      JSON.stringify({
+        schemaVersion: 1,
+        listMode: payload.listMode,
+        reportError: {
+          code: "REPORT_SIZE_LIMIT_EXCEEDED",
+          message: `Serialized list output exceeds ${MAX_SERIALIZED_REPORT_BYTES} byte limit.`,
+          maxBytes: MAX_SERIALIZED_REPORT_BYTES,
+        },
+        exitCode: 3,
+      }) + "\n",
+  };
 }
 
 function writeReportOutput(outputPath: string | undefined, content: string, io: CliIo): boolean {
@@ -359,6 +392,7 @@ export async function runCli(
             initTimeoutMs: opts.initTimeoutMs,
             testTimeoutMs: opts.testTimeoutMs,
             overallTimeoutMs: opts.overallTimeoutMs,
+            suiteTimeoutMs: opts.suiteTimeoutMs,
           },
           signal: abortController.signal,
         });
@@ -387,10 +421,11 @@ export async function runCli(
       const c = listRes.completeness;
       if (listRes.listMode === "static") {
         const listItems = listRes.staticItems ?? [];
+        let listOverflow = false;
         const outStr =
           opts.reporter === "json"
-            ? JSON.stringify(
-                {
+            ? (() => {
+                const bounded = formatBoundedListJson({
                   schemaVersion: 1,
                   listMode: "static",
                   framework: listRes.framework,
@@ -403,25 +438,26 @@ export async function runCli(
                     line: t.line,
                     column: t.column,
                   })),
-                },
-                null,
-                2
-              ) + "\n"
+                });
+                listOverflow = !bounded.ok;
+                return bounded.text;
+              })()
             : (() => {
                 const lines = listItems.map((t) => `${t.file}:${t.line}:${t.column}  ${t.name} (${t.kind})`);
                 return lines.length > 0 ? lines.join("\n") + "\n" : "No static test candidates found.\n";
               })();
-        if (!writeReportOutput(opts.output, outStr, io)) return 3;
+        if (!writeReportOutput(opts.output, outStr, io) || listOverflow) return 3;
         if (c.cancelled || c.unreadablePaths.length > 0 || c.encodingErrors.length > 0) return 3;
         if (!c.complete) return 1;
         return listItems.length === 0 && !opts.allowEmpty ? 1 : 0;
       }
 
       const runtimeItems = listRes.runtimeItems ?? [];
+      let listOverflow = false;
       const outStr =
         opts.reporter === "json"
-          ? JSON.stringify(
-              {
+          ? (() => {
+              const bounded = formatBoundedListJson({
                 schemaVersion: 1,
                 listMode: "runtime",
                 framework: "native",
@@ -432,15 +468,15 @@ export async function runCli(
                   name: t.name,
                   registrationIndex: t.registrationIndex,
                 })),
-              },
-              null,
-              2
-            ) + "\n"
+              });
+              listOverflow = !bounded.ok;
+              return bounded.text;
+            })()
           : (() => {
               const lines = runtimeItems.map((t) => `${t.file}  [${t.registrationIndex}] ${t.name}`);
               return lines.length > 0 ? lines.join("\n") + "\n" : "No registered tests found.\n";
             })();
-      if (!writeReportOutput(opts.output, outStr, io)) return 3;
+      if (!writeReportOutput(opts.output, outStr, io) || listOverflow) return 3;
       if (c.cancelled || c.unreadablePaths.length > 0 || c.encodingErrors.length > 0) return 3;
       if (!c.complete) return 1;
       return runtimeItems.length === 0 && !opts.allowEmpty ? 1 : 0;
@@ -466,6 +502,7 @@ export async function runCli(
           initTimeoutMs: opts.initTimeoutMs,
           testTimeoutMs: opts.testTimeoutMs,
           overallTimeoutMs: opts.overallTimeoutMs,
+          suiteTimeoutMs: opts.suiteTimeoutMs,
         },
         signal: abortController.signal,
       });
@@ -478,14 +515,18 @@ export async function runCli(
       throw err;
     }
 
-    const exitCode = computeExitCode(suiteResult, {
+    let exitCode = computeExitCode(suiteResult, {
       allowEmpty: opts.allowEmpty,
       strictSkipped: opts.strictSkipped,
     });
 
     let formatted: string;
     if (opts.reporter === "json") {
-      formatted = formatJsonReport(suiteResult, frameworkMode, exitCode);
+      const jsonRes = formatJsonReportSafe(suiteResult, frameworkMode, exitCode);
+      formatted = jsonRes.text;
+      if (!jsonRes.ok) {
+        exitCode = jsonRes.exitCode;
+      }
     } else if (opts.reporter === "junit") {
       formatted = formatJunitReport(suiteResult, frameworkMode);
     } else {
