@@ -140,9 +140,8 @@ async function waitForVisibleRelease(getReleaseByTag, tag, retries = 3, delayMs 
  *                                                 \-> unknown (never deleted!)
  *
  * Invariants:
- * - Draft cleanup only ever targets an invocation-owned draft by its immutable release ID,
- *   and ONLY before `publish-attempted`.
- * - Published releases, externally created drafts, and unknown-state releases are NEVER deleted.
+ * - Failed/ambiguous drafts, published releases, externally created drafts, and unknown-state
+ *   releases are NEVER automatically deleted; manual inspection/recovery instructions are emitted.
  * - API errors (non-404) are never mistaken for release absence.
  */
 export async function publishRelease(options, deps) {
@@ -345,26 +344,21 @@ export async function publishRelease(options, deps) {
     state = "verified-published";
     return { action: "created", state, uploaded: assets.map((p) => path.basename(p)) };
   } catch (err) {
-    // Only clean up an invocation-owned draft by its immutable ID BEFORE publish was attempted.
-    if (
-      ownedDraftId !== null &&
-      (state === "owned-draft" || state === "verified-draft") &&
-      typeof deps.deleteReleaseById === "function"
-    ) {
-      try {
-        await deps.deleteReleaseById(ownedDraftId);
-      } catch {
-        // Best-effort cleanup of our own un-published draft
-      }
-      throw err;
-    }
-
     // If creation raced with another publisher before we ever attempted publish, reconcile cleanly.
     if (state === "absent") {
       const raceExisting = await deps.getReleaseByTag(tag);
       if (raceExisting) {
         return reconcileExisting(raceExisting);
       }
+    }
+
+    // F-23: Never automatically delete any release (draft, published, external, or ambiguous).
+    // Preserve failed/ambiguous releases and emit actionable manual recovery instructions.
+    if (ownedDraftId !== null) {
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new Error(
+        `${msg} Release ${tag} (id=${String(ownedDraftId)}, state=${state}) was preserved and never auto-deleted. Inspect it on GitHub and complete or delete it manually before retrying.`
+      );
     }
     throw err;
   }

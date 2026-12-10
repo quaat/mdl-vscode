@@ -139,32 +139,6 @@ function estimateVariableFieldBytes(result: NativeTestSuiteResult): number {
   return chars * 3;
 }
 
-function capCompleteness(
-  c: NativeTestSuiteResult["completeness"],
-  maxEntries: number,
-  maxText: number
-): NativeTestSuiteResult["completeness"] {
-  if (!c) return undefined;
-  return {
-    ...c,
-    reasons: c.reasons.slice(0, maxEntries).map((r) => capStr(r, maxText) ?? ""),
-    unreadablePaths: c.unreadablePaths.slice(0, maxEntries).map((u) => ({
-      path: capStr(u.path, maxText) ?? "",
-      reason: capStr(u.reason, maxText) ?? "",
-    })),
-    encodingErrors: c.encodingErrors.slice(0, maxEntries).map((e) => ({
-      path: capStr(e.path, maxText) ?? "",
-      reason: capStr(e.reason, maxText) ?? "",
-    })),
-    duplicateIdentities: c.duplicateIdentities.slice(0, maxEntries),
-    runtimeDiscoveryFailures: c.runtimeDiscoveryFailures.slice(0, maxEntries).map((f) => ({
-      file: capStr(f.file, maxText) ?? "",
-      status: f.status,
-      message: capStr(f.message, maxText) ?? "",
-    })),
-  };
-}
-
 function capStr(s: string | undefined, maxLen: number): string | undefined {
   if (s === undefined) return undefined;
   return s.length <= maxLen ? s : s.slice(0, maxLen);
@@ -206,12 +180,20 @@ export function formatJsonReportSafe(
 
   const compactOutcomes = report.outcomes.map((o) => {
     const outTrunc = o.stdout.length > 1024 || o.stderr.length > 1024;
+    const msgTrunc = o.message !== undefined && o.message.length > 2048;
+    const expTrunc = o.expected !== undefined && o.expected.length > 2048;
+    const actTrunc = o.actual !== undefined && o.actual.length > 2048;
+    const clnTrunc = o.cleanupError !== undefined && o.cleanupError.length > 1024;
+    const diagTrunc = msgTrunc || expTrunc || actTrunc || clnTrunc;
     return {
       ...o,
       message: capStr(o.message, 2048),
       expected: capStr(o.expected, 2048),
       actual: capStr(o.actual, 2048),
       cleanupError: capStr(o.cleanupError, 1024),
+      expectedTruncated: o.expectedTruncated || expTrunc || undefined,
+      actualTruncated: o.actualTruncated || actTrunc || undefined,
+      ...(diagTrunc ? { diagnosticTruncated: true } : {}),
       stdout: o.stdout.slice(0, 1024),
       stderr: o.stderr.slice(0, 1024),
       outputTruncated: o.outputTruncated || outTrunc,
@@ -222,23 +204,31 @@ export function formatJsonReportSafe(
     return { ok: true, text: compactJson };
   }
 
-  const strippedOutcomes = report.outcomes.map((o) => ({
-    ...o,
-    message: capStr(o.message, 256),
-    expected: capStr(o.expected, 256),
-    actual: capStr(o.actual, 256),
-    cleanupError: capStr(o.cleanupError, 256),
-    stdout: "",
-    stderr: "",
-    outputTruncated: o.outputTruncated || o.stdout.length > 0 || o.stderr.length > 0,
-    ...(o.stdout.length > 0 || o.stderr.length > 0 || o.outputOmitted ? { outputOmitted: true } : {}),
-  }));
-  const strippedJson = JSON.stringify({
-    ...report,
-    ...(report.completeness ? { completeness: capCompleteness(report.completeness, 100, 256) } : {}),
-    inventory: report.inventory.slice(0, 1000),
-    outcomes: strippedOutcomes,
-  }) + "\n";
+  // F-24: Preserve COMPLETE inventory, completeness, identities, outcomes, and summary.
+  // Never silently drop inventory or completeness entries; if even compacted JSON exceeds maxBytes,
+  // fail explicitly with REPORT_SIZE_LIMIT_EXCEEDED and exit code 3.
+  const strippedOutcomes = report.outcomes.map((o) => {
+    const msgTrunc = o.message !== undefined && o.message.length > 256;
+    const expTrunc = o.expected !== undefined && o.expected.length > 256;
+    const actTrunc = o.actual !== undefined && o.actual.length > 256;
+    const clnTrunc = o.cleanupError !== undefined && o.cleanupError.length > 256;
+    const diagTrunc = msgTrunc || expTrunc || actTrunc || clnTrunc;
+    return {
+      ...o,
+      message: capStr(o.message, 256),
+      expected: capStr(o.expected, 256),
+      actual: capStr(o.actual, 256),
+      cleanupError: capStr(o.cleanupError, 256),
+      expectedTruncated: o.expectedTruncated || expTrunc || undefined,
+      actualTruncated: o.actualTruncated || actTrunc || undefined,
+      ...(diagTrunc ? { diagnosticTruncated: true } : {}),
+      stdout: "",
+      stderr: "",
+      outputTruncated: o.outputTruncated || o.stdout.length > 0 || o.stderr.length > 0,
+      ...(o.stdout.length > 0 || o.stderr.length > 0 || o.outputOmitted ? { outputOmitted: true } : {}),
+    };
+  });
+  const strippedJson = JSON.stringify({ ...report, outcomes: strippedOutcomes }) + "\n";
   if (Buffer.byteLength(strippedJson, "utf8") <= maxBytes) {
     return { ok: true, text: strippedJson };
   }

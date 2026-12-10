@@ -377,12 +377,34 @@ describe("@mdl-tools/test spawned CLI (real MDL-Racket)", function () {
       abortedByInfrastructure: false,
     };
 
-    // Compaction fits cleanly within 20 KiB custom bound
-    const safeOk = formatJsonReportSafe(suite, "native", 1, 20_000);
+    // Compaction fits cleanly within 20 KiB custom bound, preserves complete inventory & completeness, and sets diagnosticTruncated
+    const completeness = finalizeCompleteness({
+      ...createEmptyCompleteness(),
+      unreadablePaths: [{ path: "/ws/unreadable.mdl", reason: "EACCES" }],
+    });
+    const suiteWithComp = { ...suite, completeness };
+    const safeOk = formatJsonReportSafe(suiteWithComp, "native", 1, 20_000);
     assert.equal(safeOk.ok, true);
     assert.ok(Buffer.byteLength(safeOk.text, "utf8") <= 20_000);
     const parsedOk = JSON.parse(safeOk.text);
+    assert.equal(parsedOk.inventory.length, 10);
     assert.equal(parsedOk.outcomes.length, 10);
+    assert.equal(parsedOk.completeness.unreadablePaths.length, 1);
+    assert.equal(parsedOk.outcomes[0].diagnosticTruncated, true);
+    assert.equal(parsedOk.outcomes[0].expectedTruncated, true);
+    assert.equal(parsedOk.outcomes[0].actualTruncated, true);
+
+    // Oversized completeness is never silently truncated -> REPORT_SIZE_LIMIT_EXCEEDED with exitCode 3
+    const hugeComp = finalizeCompleteness({
+      ...createEmptyCompleteness(),
+      unreadablePaths: Array.from({ length: 120 }, (_, i) => ({ path: `/ws/u-${i}.mdl`, reason: "R".repeat(80) })),
+    });
+    const compOverflow = formatJsonReportSafe({ ...suite, completeness: hugeComp }, "native", 1, 6_000);
+    assert.equal(compOverflow.ok, false);
+    if (!compOverflow.ok) {
+      assert.equal(compOverflow.exitCode, 3);
+      assert.equal(JSON.parse(compOverflow.text).reportError.code, "REPORT_SIZE_LIMIT_EXCEEDED");
+    }
 
     // Impossible bound triggers explicit machine-readable REPORT_SIZE_LIMIT_EXCEEDED with exitCode 3
     const safeFail = formatJsonReportSafe(suite, "native", 1, 512);

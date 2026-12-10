@@ -26,3 +26,11 @@
 | `M723-REV-03` | **Low** | `scripts/lib/publish-release.mjs` | `publishRelease` accepted `created.id` without positive-integer validation and allowed `created.tag_name === undefined`. | **FIXED** — Enforced `Number.isInteger(created.id) && created.id > 0 && created.tag_name === tag`. |
 | `M723-REV-04` | **Low** | `packages/mdl-runtime/src/testService.ts` | `listProjectTests` mapped per-file discovery `timeout` into `"discovery-failure"` instead of `"timeout"`. | **FIXED** — Preserved `disc.error.status === "timeout" ? "timeout" : ...`. |
 | `M723-REV-05` | **Low** | `packages/mdl-test/src/cli.ts` | `--list --reporter json` used raw `JSON.stringify` without enforcing `MAX_SERIALIZED_REPORT_BYTES`. | **FIXED** — Added `formatBoundedListJson` enforcing `MAX_SERIALIZED_REPORT_BYTES` (`16 MiB`) with `REPORT_SIZE_LIMIT_EXCEEDED` and exit `3`. |
+
+---
+
+## Targeted Closure Review (`F-23`–`F-25` & `ec509b6` Pin Advancement)
+
+- **Reviewer:** Isolated read-only `research` subagent (`beb8ba55-85f8-4564-9c33-0eb222f3d5c1`, Role: `M7.2.3 Closure Targeted Reviewer`)
+- **Result:** `0` Critical, `0` High, `1` Medium (stale wording in `REPORT.md`), `2` Low (stale JSDoc comment in `publish-release.mjs`; `reconcileExisting` wrapping message on partial upload).
+- **Dispositions:** Updated `REPORT.md` (`F-17`/`F-18` summary, `F-17`–`F-25` heading, `ec509b6` merged status) and `publish-release.mjs` JSDoc invariants; verified zero automatic `DELETE` paths remain.

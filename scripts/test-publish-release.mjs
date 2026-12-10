@@ -262,7 +262,7 @@ async function run() {
       assert.strictEqual(res.action, "already-complete");
     }
 
-    // 10. Tag movement BEFORE publish -> deletes own draft by immutable releaseId and fails
+    // 10. Tag movement BEFORE publish -> preserves draft (0 auto-deletions) and provides manual recovery instructions
     {
       let tagChecks = 0;
       let deletedId = null;
@@ -289,9 +289,9 @@ async function run() {
               },
             }
           ),
-        /moved before publication/
+        /moved before publication.*id=777.*never auto-deleted/
       );
-      assert.strictEqual(deletedId, 777);
+      assert.strictEqual(deletedId, null);
     }
 
     // 11. GitHub API failure (non-404) when querying release -> propagates error, never treats as absent
@@ -413,7 +413,7 @@ async function run() {
       }
     }
 
-    // 15. Unverifiable draft assets fail closed before publish and clean up owned draft
+    // 15. Unverifiable draft assets fail closed before publish and preserve draft (never auto-deleted)
     {
       let deletedDraftId = null;
       await assert.rejects(
@@ -433,9 +433,9 @@ async function run() {
               },
             }
           ),
-        /metadata\/assets could not be verified/
+        /metadata\/assets could not be verified.*id=901.*never auto-deleted/
       );
-      assert.strictEqual(deletedDraftId, 901);
+      assert.strictEqual(deletedDraftId, null);
     }
 
     // 16. Reject duplicate and unexpected remote assets
@@ -639,7 +639,7 @@ async function run() {
       await assert.rejects(() => errDeps.getReleaseById(777), /GitHub API error/);
     }
 
-    // 20. createGitHubReleaseDeps cleans up newly created draft if asset upload fails mid-way
+    // 20. createGitHubReleaseDeps preserves newly created draft (0 DELETE calls) if asset upload fails mid-way
     {
       let deletedDraftId = null;
       const failUploadDeps = createGitHubReleaseDeps({
@@ -651,15 +651,18 @@ async function run() {
           if (args[0] === "api" && args[1] === "--method" && args[2] === "POST" && String(args[3]).includes("/assets?")) {
             throw new Error("HTTP 502 Bad Gateway during upload");
           }
-          if (args[0] === "api" && args[1] === "--method" && args[2] === "DELETE" && args[3] === "repos/quaat/mdl-vscode/releases/808") {
+          if (args[0] === "api" && args[1] === "--method" && args[2] === "DELETE") {
             deletedDraftId = 808;
-            return "";
+            throw new Error("Must never automatically DELETE release");
           }
           throw new Error(`Unexpected gh invocation: ${JSON.stringify(args)}`);
         },
       });
-      await assert.rejects(() => failUploadDeps.createDraftRelease(tag, [path.join(distDir, names[0])]), /502 Bad Gateway/);
-      assert.strictEqual(deletedDraftId, 808);
+      await assert.rejects(
+        () => failUploadDeps.createDraftRelease(tag, [path.join(distDir, names[0])]),
+        /502 Bad Gateway.*Draft release id=808.*preserved for manual inspection\/recovery/
+      );
+      assert.strictEqual(deletedDraftId, null);
     }
 
     console.log("[test-publish-release] PASS: all 20 release transaction safety scenarios verified");

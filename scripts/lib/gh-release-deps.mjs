@@ -124,14 +124,10 @@ export function createGitHubReleaseDeps({ repo, execFileSync = defaultExecFileSy
         }
         return verified;
       } catch (err) {
-        try {
-          execFileSync("gh", ["api", "--method", "DELETE", `repos/${repo}/releases/${String(created.id)}`], {
-            stdio: "inherit",
-          });
-        } catch {
-          // Best-effort cleanup of newly created draft if asset upload failed before returning ownership
-        }
-        throw err;
+        const reason = err instanceof Error ? err.message : String(err);
+        throw new Error(
+          `${reason} Draft release id=${String(created.id)} for '${t}' was preserved for manual inspection/recovery (delete only after inspection: gh api --method DELETE repos/${repo}/releases/${String(created.id)}).`
+        );
       }
     },
 
