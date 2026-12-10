@@ -27,6 +27,7 @@ export interface JsonTestReport {
   }>;
   outcomes: NativeTestOutcome[];
   summary: NativeTestSuiteResult["summary"];
+  completeness?: NativeTestSuiteResult["completeness"];
   abortedByCancellation: boolean;
   abortedByInfrastructure: boolean;
   exitCode: number;
@@ -125,6 +126,7 @@ export function formatJsonReport(
     })),
     outcomes: result.outcomes,
     summary: result.summary,
+    ...(result.completeness ? { completeness: result.completeness } : {}),
     abortedByCancellation: result.abortedByCancellation,
     abortedByInfrastructure: result.abortedByInfrastructure,
     exitCode,
@@ -158,7 +160,18 @@ export function formatJunitReport(result: NativeTestSuiteResult, framework: "nat
     const timeSec = (o.durationMs / 1000).toFixed(3);
 
     if (o.status === "passed") {
-      out.push(`    <testcase classname="${classname}" name="${name}" time="${timeSec}" />`);
+      if (o.stdout || o.stderr) {
+        out.push(`    <testcase classname="${classname}" name="${name}" time="${timeSec}">`);
+        if (o.stdout) {
+          out.push(`      <system-out>${escapeXmlText(o.stdout)}</system-out>`);
+        }
+        if (o.stderr) {
+          out.push(`      <system-err>${escapeXmlText(o.stderr)}</system-err>`);
+        }
+        out.push("    </testcase>");
+      } else {
+        out.push(`    <testcase classname="${classname}" name="${name}" time="${timeSec}" />`);
+      }
       continue;
     }
 

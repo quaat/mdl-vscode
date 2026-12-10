@@ -18,6 +18,7 @@ export type ProbeErrorCode =
   | "INVALID_EXECUTABLE"
   | "MDL_PACKAGE_MISSING"
   | "PROBE_TIMEOUT"
+  | "PROBE_CANCELLED"
   | "PROBE_FAILED";
 
 export interface ResolvedMdlModules {

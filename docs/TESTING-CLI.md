@@ -20,19 +20,24 @@ Requires Node.js `>= 20.0.0` and an installed MDL-Racket runtime (`racket` with 
 
 - `mdl.project.json` defaults to `"testFramework": "legacy-markers"`.
 - Opt in to native mode via `"testFramework": "native"` in `mdl.project.json` or `--framework native`.
-- Legacy mode (`--framework legacy`) executes whole files and parses `MDL-TEST-PASS` / `MDL-TEST-FAIL` / `MDL-TEST-SKIP` / `MDL-TEST-V2` markers; unselected tests in the same file are **not** isolated.
+- Legacy mode (`--framework legacy`) executes whole files and parses `MDL-TEST-PASS` / `MDL-TEST-FAIL` / `MDL-TEST-SKIP` / `MDL-TEST-V2` markers; unselected tests in the same file are **not** isolated. If a whole-file run exits non-zero, times out, is cancelled, emits malformed/duplicate markers, truncates output, or fails an unselected sibling test, an explicit file-level outcome (`<file:...>`) is emitted so the suite never falsely passes even when selected child markers pass. Explicitly requested `--name` tests that are not discovered or reported emit explicit `missing` outcomes.
 
 ## 4. Reporters
 
 - `--reporter console` (default): human-readable, color-independent output with status, test name, relative file/line, duration, and bounded failure/expected/actual details.
-- `--reporter json`: versioned JSON report (`schemaVersion: 1`) containing `framework`, `suiteId`, `workspaceRoot`, `protocolVersion`, `runtime`, `inventory`, `outcomes`, `summary`, `abortedByCancellation`, `abortedByInfrastructure`, and `exitCode`.
-- `--reporter junit`: ADR-0034 `java-junit` XML compatible with Jenkins JUnit Plugin and `dorny/test-reporter` (`classname` = workspace-relative file, `name` = test name, `<failure>`, `<error type="...">`, `<skipped>`, XML 1.0 character sanitization).
+- `--reporter json`: versioned JSON report (`schemaVersion: 1`) containing `framework`, `suiteId`, `workspaceRoot`, `protocolVersion`, `runtime`, `inventory`, `outcomes`, `summary`, `completeness`, `abortedByCancellation`, `abortedByInfrastructure`, and `exitCode`.
+- `--reporter junit`: ADR-0034 `java-junit` XML compatible with Jenkins JUnit Plugin and `dorny/test-reporter` (`classname` = workspace-relative file, `name` = test name, `<failure>`, `<error type="...">`, `<skipped>`, `<system-out>`/`<system-err>` emitted whenever non-empty including on passing tests, XML 1.0 character sanitization). Verified by `scripts/verify-junit-consumer.mjs` using Python `xml.etree.ElementTree`.
 
 ## 5. Exit Codes (ADR-0034)
 
 Precedence: `2 > 3 > 1 > 0`.
 
-- `0`: All selected tests passed (or all skipped unless `--strict-skipped`).
-- `1`: Test failure, runtime/load/quit error, timeout, missing/stale test, or empty suite (unless `--allow-empty`).
-- `2`: Invalid CLI arguments or invalid `mdl.project.json`.
-- `3`: Missing/incompatible runtime (`testSupported !== true`), I/O error, cancellation, or protocol/infrastructure failure.
+- `0`: All selected tests passed (or all skipped unless `--strict-skipped`) and discovery is complete.
+- `1`: Test failure, runtime/load/quit error, timeout, missing/stale test, truncated/incomplete discovery (`--allow-empty` never overrides incomplete discovery), or empty suite (unless `--allow-empty`).
+- `2`: Invalid CLI arguments (including timeouts outside `1..3_600_000` ms) or invalid `mdl.project.json`.
+- `3`: Missing/incompatible runtime (`testSupported !== true`), I/O or UTF-8 encoding error, `SIGINT`/`SIGTERM` cancellation, or protocol/infrastructure/cleanup failure.
+
+## 6. Consistency Model & Limitations
+
+- Host-side entry-file SHA-256 and runtime `registrationIndex` verification detect entry-file edits/deletions and registration-order shifts between `listTests` and `runTest` (`stale-plan`).
+- This does **not** snapshot `FLOAD`ed dependencies, eliminate TOCTOU between host hashing and runtime loading, or isolate dynamic registrations or external filesystem/network state.

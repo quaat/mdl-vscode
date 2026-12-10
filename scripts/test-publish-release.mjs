@@ -13,6 +13,7 @@ function makeFixtureDist(tmp, version = "0.5.1", commit = "a".repeat(40)) {
     `mdl-tools-lint-${version}.tgz`,
     `mdl-tools-language-server-${version}.tgz`,
     `mdl-tools-formatter-${version}.tgz`,
+    `mdl-tools-test-${version}.tgz`,
   ];
   const sums = [];
   const digests = new Map();
@@ -110,7 +111,7 @@ async function run() {
         }
       );
       assert.strictEqual(res.action, "recovered-missing-assets");
-      assert.strictEqual(uploaded.length, 4);
+      assert.strictEqual(uploaded.length, names.length - 2);
     }
 
     // 4. Existing conflicting asset -> fails without uploading or deleting

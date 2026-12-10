@@ -87,8 +87,9 @@ export function verifyPackageContents({ rootDir = DEFAULT_ROOT, version } = {}) 
   const lintTgz = path.join(distDir, `mdl-tools-lint-${ver}.tgz`);
   const lspTgz = path.join(distDir, `mdl-tools-language-server-${ver}.tgz`);
   const fmtTgz = path.join(distDir, `mdl-tools-formatter-${ver}.tgz`);
+  const testTgz = path.join(distDir, `mdl-tools-test-${ver}.tgz`);
 
-  for (const f of [vsixPath, lintTgz, lspTgz, fmtTgz]) {
+  for (const f of [vsixPath, lintTgz, lspTgz, fmtTgz, testTgz]) {
     if (!fs.existsSync(f)) {
       throw new Error(`Missing release artifact: ${f}`);
     }
@@ -168,7 +169,20 @@ export function verifyPackageContents({ rootDir = DEFAULT_ROOT, version } = {}) 
     ]
   );
 
-  return { vsixEntries, lintEntries, lspEntries, fmtEntries };
+  const testEntries = listTgzEntries(testTgz);
+  checkAllowlist(
+    "mdl-tools-test",
+    testEntries,
+    ["package/package.json", "package/dist/cli.js"],
+    [
+      /^package\/package\.json$/,
+      /^package\/dist\/cli\.js$/,
+      /^package\/README\.md$/,
+      /^package\/LICENSE$/,
+    ]
+  );
+
+  return { vsixEntries, lintEntries, lspEntries, fmtEntries, testEntries };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -181,6 +195,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const res = verifyPackageContents({ rootDir, version });
   console.log(
-    `[verify-package-contents] PASS: VSIX (${res.vsixEntries.length} entries), lint tgz (${res.lintEntries.length}), lsp tgz (${res.lspEntries.length}), fmt tgz (${res.fmtEntries.length})`
+    `[verify-package-contents] PASS: VSIX (${res.vsixEntries.length} entries), lint tgz (${res.lintEntries.length}), lsp tgz (${res.lspEntries.length}), fmt tgz (${res.fmtEntries.length}), test tgz (${res.testEntries.length})`
   );
 }

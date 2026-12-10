@@ -8,6 +8,7 @@ export function expectedReleaseAssets(version, distDir = "dist") {
     path.join(distDir, `mdl-tools-lint-${version}.tgz`),
     path.join(distDir, `mdl-tools-language-server-${version}.tgz`),
     path.join(distDir, `mdl-tools-formatter-${version}.tgz`),
+    path.join(distDir, `mdl-tools-test-${version}.tgz`),
     path.join(distDir, "SHA256SUMS"),
     path.join(distDir, "PROVENANCE.json"),
   ];
@@ -40,6 +41,7 @@ export function verifyDistChecksumsAndProvenance(distDir, version) {
     `mdl-tools-lint-${version}.tgz`,
     `mdl-tools-language-server-${version}.tgz`,
     `mdl-tools-formatter-${version}.tgz`,
+    `mdl-tools-test-${version}.tgz`,
   ]) {
     const expected = sumMap.get(relName);
     if (!expected) throw new Error(`SHA256SUMS missing entry for ${relName}`);

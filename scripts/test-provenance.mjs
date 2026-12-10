@@ -33,6 +33,7 @@ try {
     "mdl-tools-lint-0.5.1.tgz",
     "mdl-tools-language-server-0.5.1.tgz",
     "mdl-tools-formatter-0.5.1.tgz",
+    "mdl-tools-test-0.5.1.tgz",
   ];
 
   // 1. Reject missing expected artifact

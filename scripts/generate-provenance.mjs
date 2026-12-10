@@ -24,6 +24,7 @@ export function generateProvenance({
     `mdl-tools-lint-${ver}.tgz`,
     `mdl-tools-language-server-${ver}.tgz`,
     `mdl-tools-formatter-${ver}.tgz`,
+    `mdl-tools-test-${ver}.tgz`,
   ];
 
   const artifacts = {};

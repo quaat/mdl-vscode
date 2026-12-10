@@ -62,6 +62,10 @@ try {
     path.join(tmp, "dist", "mdl-tools-formatter-0.3.1.tgz"),
     zlib.gzipSync(tarBlock)
   );
+  fs.writeFileSync(
+    path.join(tmp, "dist", "mdl-tools-test-0.3.1.tgz"),
+    zlib.gzipSync(tarBlock)
+  );
   assert.throws(() => verifyPackageContents({ rootDir: tmp, version: "0.3.1" }));
 
   // Minimal valid ZIP builder (STORE, no compression) to test VSIX required-entry guard
@@ -123,7 +127,7 @@ try {
   );
   const lock = JSON.parse(fs.readFileSync(path.join(repoRoot, "sources.lock.json"), "utf8"));
   const hex40 = /^[0-9a-f]{40}$/;
-  for (const key of ["readerOracle", "listener", "debugger"]) {
+  for (const key of ["readerOracle", "listener", "debugger", "testing"]) {
     assert.ok(
       hex40.test(compat.runtimes?.[key]?.commit ?? ""),
       `Expected 40-hex commit in runtime-compatibility.json for runtimes.${key}`

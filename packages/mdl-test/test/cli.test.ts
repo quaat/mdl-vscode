@@ -1,11 +1,11 @@
 import { strict as assert } from "node:assert";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { computeExitCode, parseCliArgs, runCli } from "../src/cli";
 import { escapeXmlText, formatJsonReport, formatJunitReport } from "../src/reporters";
-import { NativeTestSuiteResult } from "@mdl-tools/runtime";
+import { createEmptyCompleteness, finalizeCompleteness, NativeTestSuiteResult } from "@mdl-tools/runtime";
 
 describe("@mdl-tools/test CLI & Reporters", function () {
   it("parses CLI flags and enforces ADR-0034 exit-code precedence", function () {
@@ -79,6 +79,19 @@ describe("@mdl-tools/test CLI & Reporters", function () {
       }),
       3
     );
+
+    // M7.2.1 F-02: incomplete discovery cannot exit 0 even with --allow-empty
+    const truncComp = finalizeCompleteness({ ...createEmptyCompleteness(), filesTruncated: true });
+    assert.equal(computeExitCode({ ...base, completeness: truncComp }, { allowEmpty: true }), 1);
+    const encComp = finalizeCompleteness({
+      ...createEmptyCompleteness(),
+      encodingErrors: [{ path: "/tmp/bad.mdl", reason: "invalid UTF-8" }],
+    });
+    assert.equal(computeExitCode({ ...base, completeness: encComp }, { allowEmpty: true }), 3);
+
+    // M7.2.1 F-03: timeout bounds enforced
+    assert.throws(() => parseCliArgs(["--test-timeout", "0"]), /Invalid positive integer/);
+    assert.throws(() => parseCliArgs(["--timeout", "4000000"]), /Invalid --timeout timeout/);
   });
 
   it("exits 2 on invalid mdl.project.json without invoking Racket", async function () {
@@ -216,6 +229,94 @@ describe("@mdl-tools/test spawned CLI (real MDL-Racket)", function () {
       assert.ok(xml.includes('name="addition"'));
     } finally {
       fs.rmSync(tmpOut, { force: true });
+    }
+  });
+
+  it("F-01: spawned dist/cli.js exits 1 when legacy sibling fails despite selected passing test", function () {
+    if (!runLive) {
+      this.skip();
+      return;
+    }
+    const cliDist = path.resolve(__dirname, "..", "..", "dist", "cli.js");
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-cli-f01-"));
+    try {
+      fs.writeFileSync(
+        path.join(tmp, "legacy_test.mdl"),
+        `<DEFINE TEST-OK () <PRINC "MDL-TEST-PASS TEST-OK">\n>
+<DEFINE TEST-SIBLING () <PRINC "MDL-TEST-FAIL TEST-SIBLING: fail">\n>
+<TEST-OK>
+<TEST-SIBLING>
+`,
+        "utf8"
+      );
+      const args = [cliDist, "--framework", "legacy", "--name", "TEST-OK"];
+      if (process.env.MDL_RACKET_DIR) {
+        args.push("--mdl-racket", process.env.MDL_RACKET_DIR);
+      }
+      args.push(tmp);
+      const res = spawnSync(process.execPath, args, { encoding: "utf8" });
+      assert.equal(res.status, 1, `Expected exit 1, got ${String(res.status)}\nstdout=${res.stdout}\nstderr=${res.stderr}`);
+      assert.ok(res.stdout.includes("TEST-OK") && res.stdout.includes("legacy_test.mdl"));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("F-03: spawned dist/cli.js propagates SIGINT cancellation to child Racket and exits 3", async function () {
+    if (!runLive || process.platform === "win32") {
+      this.skip();
+      return;
+    }
+    const cliDist = path.resolve(__dirname, "..", "..", "dist", "cli.js");
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-cli-sigint-"));
+    try {
+      fs.writeFileSync(
+        path.join(tmp, "hang_test.mdl"),
+        `<DEFINE TEST-HANG () <REPEAT () <+ 1 1>>>
+<TEST-REGISTER "hang" ,TEST-HANG>
+`,
+        "utf8"
+      );
+      const args = [cliDist, "--framework", "native", "--test-timeout", "20000"];
+      if (process.env.MDL_RACKET_DIR) {
+        args.push("--mdl-racket", process.env.MDL_RACKET_DIR);
+      }
+      args.push(tmp);
+
+      const child = spawn(process.execPath, args, { stdio: ["ignore", "pipe", "pipe"] });
+      let stdout = "";
+      let stderr = "";
+      child.stdout.on("data", (d: Buffer) => {
+        stdout += d.toString("utf8");
+      });
+      child.stderr.on("data", (d: Buffer) => {
+        stderr += d.toString("utf8");
+      });
+
+      // Wait until the child CLI has spawned its Racket subprocess (listTests or runTest)
+      const waitDeadline = Date.now() + 10_000;
+      let sawChild = false;
+      while (Date.now() < waitDeadline) {
+        const pgrep = spawnSync("pgrep", ["-P", String(child.pid)], { encoding: "utf8" });
+        if (pgrep.status === 0 && pgrep.stdout.trim().length > 0) {
+          sawChild = true;
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      assert.equal(sawChild, true, `CLI did not spawn Racket subprocess within 10s. stderr=${stderr}`);
+
+      child.kill("SIGINT");
+      const code = await new Promise<number | null>((resolve) => {
+        child.on("close", (c) => resolve(c));
+      });
+      assert.equal(code, 3, `Expected exit 3 on SIGINT, got ${String(code)}\nstdout=${stdout}\nstderr=${stderr}`);
+
+      // Confirm no orphaned Racket child remains under the CLI pid
+      const postPgrep = spawnSync("pgrep", ["-P", String(child.pid)], { encoding: "utf8" });
+      assert.notEqual(postPgrep.status, 0, "Child Racket process should not survive CLI SIGINT");
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
 });
