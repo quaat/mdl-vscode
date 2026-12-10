@@ -16,11 +16,12 @@ A maintainable Visual Studio Code extension, Language Server (`mdl-language-serv
 - **M6B (Native MDL Source-Level Debugger)**: `PASS` (released in `v0.7.1`) — [M6B Report](docs/evidence/M6B/REPORT.md) | [Debugging MDL](docs/DEBUGGING-MDL.md) | [Debugger Protocol](docs/DEBUGGER-PROTOCOL.md) | [Example 07](examples/07-debugger/README.md)
 - **M7.0 (Testing Stabilization & Feasibility)**: `PASS` (merged PR #10 / `quaat/mdl-racket#241`) — [M7.0 Report](docs/evidence/M7.0/REPORT.md)
 - **M7.1 (Upstream Native MDL Testing Runtime)**: `PASS` (merged `quaat/mdl-racket#242` @ `fc09b27`) — [M7.1 Acceptance](docs/evidence/M7.1/ACCEPTANCE.md)
-- **M7.2 & M7.2.1 (Shared Native Testing Orchestration & `mdl-test` CLI)**: `IN REVIEW` (PR #11; target `0.8.0`) — [M7.2 Report](docs/evidence/M7.2/REPORT.md) | [M7.2.1 Report](docs/evidence/M7.2.1/REPORT.md) | [Testing CLI](docs/TESTING-CLI.md) | [Example 08](examples/08-native-testing/README.md)
+- **M7.2 & M7.2.1 (Shared Native Testing Orchestration & `mdl-test` CLI)**: `PASS` (merged PR #11 / `dd75a82`; target `0.8.0`) — [M7.2 Report](docs/evidence/M7.2/REPORT.md) | [M7.2.1 Report](docs/evidence/M7.2.1/REPORT.md) | [Testing CLI](docs/TESTING-CLI.md) | [Example 08](examples/08-native-testing/README.md)
+- **M7.2.2 (Cross-Repo Production Hardening)**: `IN REVIEW` (`feat/m7.2.2-prod-hardening` + `quaat/mdl-racket#246`) — [M7.2.2 Report](docs/evidence/M7.2.2/REPORT.md) | [M7.3 Plan](docs/plans/M7.3-TEST-EXPLORER-PLAN.md)
 
-> **Published vs. Unreleased Note:** The latest published GitHub Release is `v0.7.1` (containing `mdl-language-0.7.1.vsix`, `mdl-tools-lint-0.7.1.tgz`, `mdl-tools-language-server-0.7.1.tgz`, `mdl-tools-formatter-0.7.1.tgz`, `SHA256SUMS`, `PROVENANCE.json`). `@mdl-tools/test` (`mdl-tools-test-<ver>.tgz`) and `@mdl-tools/repl` are in development on `feat/m7.2-native-testing-cli` / `main` and are not part of the `v0.7.1` release.
+> **Published vs. Unreleased Note:** The latest published GitHub Release is `v0.7.1` (containing `mdl-language-0.7.1.vsix`, `mdl-tools-lint-0.7.1.tgz`, `mdl-tools-language-server-0.7.1.tgz`, `mdl-tools-formatter-0.7.1.tgz`, `SHA256SUMS`, `PROVENANCE.json`). `@mdl-tools/test` (`mdl-tools-test-<ver>.tgz`), `@mdl-tools/repl` (`mdl-tools-repl-<ver>.tgz`), and the GNU Emacs archive (`mdl-emacs-<ver>.tar.gz`) are part of the 9-artifact M7.2.2 distribution in development on `main` / `feat/m7.2.2-prod-hardening` and are not part of the published `v0.7.1` release.
 >
-> **Platform Support Note:** Mandatory CI verifies Linux (Racket 8.10 BC, Racket 8.14 CS) and Windows (Racket 8.14 CS). macOS hosted CI (`macos-15`) remains disabled due to GitHub runner provisioning timeouts; current macOS runtime support is unverified on M7.2.1.
+> **Platform Support Matrix (M7.2.2):** Linux (Racket 8.10 BC, Racket 8.14 CS; Node 20 & 22) and Windows (Racket 8.14 CS; Node 22) are verified in hosted CI. **macOS is explicitly `UNVERIFIED`**: `macos-15` hosted CI runners repeatedly failed provisioning, so macOS runtime, listener, debugger, CLI, and VS Code integration remain unverified.
 
 ## Supported and Unsupported Capabilities (`0.7.0`)
 

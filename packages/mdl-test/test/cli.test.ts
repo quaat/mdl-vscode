@@ -5,7 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { computeExitCode, parseCliArgs, runCli } from "../src/cli";
 import { escapeXmlText, formatJsonReport, formatJunitReport } from "../src/reporters";
-import { createEmptyCompleteness, finalizeCompleteness, NativeTestSuiteResult } from "@mdl-tools/runtime";
+import { createEmptyCompleteness, finalizeCompleteness, NativeTestSuiteResult, summarizeNativeOutcomes } from "@mdl-tools/runtime";
 
 describe("@mdl-tools/test CLI & Reporters", function () {
   it("parses CLI flags and enforces ADR-0034 exit-code precedence", function () {
@@ -92,6 +92,9 @@ describe("@mdl-tools/test CLI & Reporters", function () {
     // M7.2.1 F-03: timeout bounds enforced
     assert.throws(() => parseCliArgs(["--test-timeout", "0"]), /Invalid positive integer/);
     assert.throws(() => parseCliArgs(["--timeout", "4000000"]), /Invalid --timeout timeout/);
+    const suiteOpts = parseCliArgs(["--suite-timeout", "45000"]);
+    assert.equal(suiteOpts.suiteTimeoutMs, 45000);
+    assert.throws(() => parseCliArgs(["--suite-timeout", "0"]), /Invalid positive integer/);
   });
 
   it("exits 2 on invalid mdl.project.json without invoking Racket", async function () {
@@ -318,5 +321,35 @@ describe("@mdl-tools/test spawned CLI (real MDL-Racket)", function () {
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+  });
+
+  it("formats 200+ stress outcomes into bounded JSON v1 and valid JUnit XML", function () {
+    const outcomes = Array.from({ length: 220 }, (_, i) => ({
+      identity: { workspaceRoot: "/ws", canonicalFile: "/ws/stress.mdl", relativeFile: "stress.mdl", testName: `TEST-STRESS-${i}` },
+      status: (i % 20 === 0 ? "failed" : "passed") as "failed" | "passed",
+      durationMs: 3,
+      initDurationMs: 1,
+      message: i % 20 === 0 ? `Failure ${i}` : undefined,
+      stdout: i % 20 === 0 ? "failing output ".repeat(50) : "",
+      stderr: "",
+      outputTruncated: false,
+    }));
+    const suite = {
+      planId: "p-stress",
+      workspaceRoot: "/ws",
+      protocolVersion: "1.0",
+      outcomes,
+      summary: summarizeNativeOutcomes(outcomes, 700),
+      abortedByCancellation: false,
+      abortedByInfrastructure: false,
+    };
+    const jsonText = formatJsonReport(suite, "native", 1);
+    const parsed = JSON.parse(jsonText);
+    assert.equal(parsed.outcomes.length, 220);
+    assert.ok(Buffer.byteLength(jsonText, "utf8") < 16 * 1024 * 1024);
+
+    const xml = formatJunitReport(suite, "native");
+    assert.ok(xml.includes('tests="220"'));
+    assert.ok(xml.includes('failures="11"'));
   });
 });

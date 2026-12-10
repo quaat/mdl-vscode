@@ -61,6 +61,7 @@ export interface NativeProtocolTimeouts {
   testTimeoutMs?: number;
   overallTimeoutMs?: number;
   cleanupTimeoutMs?: number;
+  suiteTimeoutMs?: number;
 }
 
 export function validateTimeoutMs(value: number | undefined, defaultMs: number, label: string): number {

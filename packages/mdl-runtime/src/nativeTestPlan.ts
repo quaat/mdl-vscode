@@ -190,7 +190,7 @@ export async function discoverNativeTestsRuntime(
     entryFile: string;
     mode?: ExecutionMode;
     runtime?: RuntimeConfig;
-    timeouts?: NativeProtocolTimeouts;
+    timeouts?: NativeProtocolTimeouts & { suiteDeadlineMs?: number };
     signal?: AbortSignal;
     maxStaticTests?: number;
   },
@@ -549,7 +549,7 @@ export async function executeNativeTestPlan(
   options: {
     runtime?: RuntimeConfig;
     capabilities?: RuntimeCapabilities;
-    timeouts?: NativeProtocolTimeouts;
+    timeouts?: NativeProtocolTimeouts & { suiteDeadlineMs?: number };
     signal?: AbortSignal;
     onTestStart?: (item: NativeTestPlanItem) => void;
     onTestFinish?: (outcome: NativeTestOutcome) => void;
@@ -635,6 +635,11 @@ export async function executeNativeTestPlan(
   }
   let abortedByCancellation = false;
   let abortedByInfrastructure = false;
+  const suiteDeadlineMs =
+    options.timeouts?.suiteDeadlineMs ??
+    (options.timeouts?.suiteTimeoutMs !== undefined
+      ? suiteStart + options.timeouts.suiteTimeoutMs
+      : undefined);
 
   for (let i = 0; i < plan.items.length; i++) {
     const item = plan.items[i];
@@ -661,7 +666,7 @@ export async function executeNativeTestPlan(
         status: "cancelled",
         durationMs: 0,
         initDurationMs: 0,
-        message: "Test execution cancelled before start.",
+        message: "Execution cancelled before test start.",
         source: { file: item.identity.canonicalFile },
         stdout: "",
         stderr: "",
@@ -669,6 +674,22 @@ export async function executeNativeTestPlan(
       };
       outcomes.push(cancelledOutcome);
       options.onTestFinish?.(cancelledOutcome);
+      continue;
+    }
+    if (suiteDeadlineMs !== undefined && Date.now() >= suiteDeadlineMs) {
+      const timeoutOutcome: NativeTestOutcome = {
+        identity: item.identity,
+        status: "timeout",
+        durationMs: 0,
+        initDurationMs: 0,
+        message: "Suite-wide deadline exceeded before test start.",
+        source: { file: item.identity.canonicalFile },
+        stdout: "",
+        stderr: "",
+        outputTruncated: false,
+      };
+      outcomes.push(timeoutOutcome);
+      options.onTestFinish?.(timeoutOutcome);
       continue;
     }
     if (item.missing) {
@@ -712,6 +733,15 @@ export async function executeNativeTestPlan(
     }
 
     options.onTestStart?.(item);
+    const remainingSuiteMs =
+      suiteDeadlineMs !== undefined ? Math.max(1, suiteDeadlineMs - Date.now()) : undefined;
+    const effectiveTimeouts: NativeProtocolTimeouts | undefined =
+      remainingSuiteMs !== undefined
+        ? {
+            ...options.timeouts,
+            overallTimeoutMs: Math.min(options.timeouts?.overallTimeoutMs ?? 60_000, remainingSuiteMs),
+          }
+        : options.timeouts;
     const raw = await runTestProtocolRequest(
       {
         op: "runTest",
@@ -722,7 +752,7 @@ export async function executeNativeTestPlan(
       },
       {
         runtime: options.runtime,
-        timeouts: options.timeouts,
+        timeouts: effectiveTimeouts,
         signal: options.signal,
         onOutput: (stream, text) => options.onOutput?.(item, stream, text),
       },

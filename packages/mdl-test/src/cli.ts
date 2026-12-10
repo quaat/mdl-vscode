@@ -35,6 +35,7 @@ export interface ParsedCliOptions {
   initTimeoutMs?: number;
   testTimeoutMs?: number;
   overallTimeoutMs?: number;
+  suiteTimeoutMs?: number;
   allowEmpty: boolean;
   strictSkipped: boolean;
   workspaceDir: string;
@@ -73,7 +74,8 @@ export function formatHelpText(): string {
     "  --mdl-racket <path>       Path to local mdl-racket checkout (-S)",
     `  --init-timeout <ms>       Timeout for file initialization/registration (${MIN_TIMEOUT_MS}..${MAX_TIMEOUT_MS})`,
     `  --test-timeout <ms>       Timeout for selected test execution after testStarted (${MIN_TIMEOUT_MS}..${MAX_TIMEOUT_MS})`,
-    `  --timeout <ms>            Overall subprocess lifecycle timeout (${MIN_TIMEOUT_MS}..${MAX_TIMEOUT_MS})`,
+    `  --timeout <ms>            Overall per-subprocess lifecycle timeout (${MIN_TIMEOUT_MS}..${MAX_TIMEOUT_MS})`,
+    `  --suite-timeout <ms>      Suite-wide deadline across all discovery/execution (${MIN_TIMEOUT_MS}..${MAX_TIMEOUT_MS})`,
     "  --allow-empty             Allow empty/no-tests suites to exit 0 (never overrides incomplete discovery)",
     "  --strict-skipped          Exit 1 if all tests are skipped",
     "",
@@ -239,6 +241,12 @@ export function parseCliArgs(argv: string[]): ParsedCliOptions {
       opts.overallTimeoutMs = parseBoundedTimeout(value, "--timeout");
       continue;
     }
+    if (flagName === "--suite-timeout") {
+      const { value, nextIndex } = takeValue(i, arg);
+      i = nextIndex;
+      opts.suiteTimeoutMs = parseBoundedTimeout(value, "--suite-timeout");
+      continue;
+    }
     if (arg.startsWith("-")) {
       throw new Error(`Unknown option: ${arg}`);
     }
@@ -359,6 +367,7 @@ export async function runCli(
             initTimeoutMs: opts.initTimeoutMs,
             testTimeoutMs: opts.testTimeoutMs,
             overallTimeoutMs: opts.overallTimeoutMs,
+            suiteTimeoutMs: opts.suiteTimeoutMs,
           },
           signal: abortController.signal,
         });
@@ -466,6 +475,7 @@ export async function runCli(
           initTimeoutMs: opts.initTimeoutMs,
           testTimeoutMs: opts.testTimeoutMs,
           overallTimeoutMs: opts.overallTimeoutMs,
+          suiteTimeoutMs: opts.suiteTimeoutMs,
         },
         signal: abortController.signal,
       });

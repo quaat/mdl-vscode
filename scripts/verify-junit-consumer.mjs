@@ -220,4 +220,26 @@ const infraSuite = {
 };
 verifyXmlWithPythonConsumer(formatJunitReport(infraSuite, "native"), { tests: 1, failures: 0, errors: 1, skipped: 0 });
 
-console.log("[verify-junit-consumer] PASS: 3 suites (16 cases/scenarios) parsed and validated by Python XML 1.0 ElementTree consumer");
+// 4. Stress suite (220 cases with large failing output + special characters)
+const stressOutcomes = Array.from({ length: 220 }, (_, i) => ({
+  identity: { workspaceRoot: "/ws", canonicalFile: "/ws/stress.mdl", relativeFile: "stress.mdl", testName: `STRESS-${i}&<>` },
+  status: i % 20 === 0 ? "failed" : "passed",
+  durationMs: 2,
+  initDurationMs: 1,
+  message: i % 20 === 0 ? `Assertion failure #${i}` : undefined,
+  stdout: i % 20 === 0 ? "out-chunk ".repeat(200) : "",
+  stderr: "",
+  outputTruncated: false,
+}));
+const stressSuite = {
+  planId: "p-junit-stress",
+  workspaceRoot: "/ws",
+  protocolVersion: "1.0",
+  outcomes: stressOutcomes,
+  summary: summarizeNativeOutcomes(stressOutcomes, 550),
+  abortedByCancellation: false,
+  abortedByInfrastructure: false,
+};
+verifyXmlWithPythonConsumer(formatJunitReport(stressSuite, "native"), { tests: 220, failures: 11, errors: 0, skipped: 0 });
+
+console.log("[verify-junit-consumer] PASS: 4 suites (236 cases/scenarios) parsed and validated by Python XML 1.0 ElementTree consumer");

@@ -4,19 +4,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { publishRelease } from "./lib/publish-release.mjs";
+import { expectedPackageArtifacts, expectedReleaseAssetNames } from "./lib/release-manifest.mjs";
 
 function makeFixtureDist(tmp, version = "0.5.1", commit = "a".repeat(40)) {
   const distDir = path.join(tmp, "dist");
   fs.mkdirSync(distDir, { recursive: true });
-  const names = [
-    `mdl-language-${version}.vsix`,
-    `mdl-tools-lint-${version}.tgz`,
-    `mdl-tools-language-server-${version}.tgz`,
-    `mdl-tools-formatter-${version}.tgz`,
-    `mdl-tools-test-${version}.tgz`,
-  ];
+  const names = expectedPackageArtifacts(version);
   const sums = [];
   const digests = new Map();
+  const artifacts = {};
   for (const name of names) {
     const body = `artifact:${name}:${version}`;
     const full = path.join(distDir, name);
@@ -24,14 +20,17 @@ function makeFixtureDist(tmp, version = "0.5.1", commit = "a".repeat(40)) {
     const h = crypto.createHash("sha256").update(body).digest("hex");
     sums.push(`${h}  ${name}`);
     digests.set(name, `sha256:${h}`);
+    artifacts[name] = { sha256: h, bytes: Buffer.byteLength(body) };
   }
-  const provBody = JSON.stringify({ schemaVersion: 1, version, tag: `v${version}`, commit }, null, 2);
+  const provBody = JSON.stringify({ schemaVersion: 1, version, tag: `v${version}`, commit, artifacts }, null, 2);
   fs.writeFileSync(path.join(distDir, "PROVENANCE.json"), provBody, "utf8");
-  digests.set("PROVENANCE.json", `sha256:${crypto.createHash("sha256").update(provBody).digest("hex")}`);
+  const provHash = crypto.createHash("sha256").update(provBody).digest("hex");
+  digests.set("PROVENANCE.json", `sha256:${provHash}`);
+  sums.push(`${provHash}  PROVENANCE.json`);
   const sumsBody = sums.join("\n") + "\n";
   fs.writeFileSync(path.join(distDir, "SHA256SUMS"), sumsBody, "utf8");
   digests.set("SHA256SUMS", `sha256:${crypto.createHash("sha256").update(sumsBody).digest("hex")}`);
-  return { distDir, digests, commit, names: [...names, "SHA256SUMS", "PROVENANCE.json"] };
+  return { distDir, digests, commit, names: expectedReleaseAssetNames(version), sumsBody, provBody };
 }
 
 function makeAssetList(digests, names) {
@@ -204,29 +203,33 @@ async function run() {
       );
     }
 
-    // 8. Interrupted publication -> deletes draft created by current run
+    // 8. Ambiguous publication failure -> NEVER deletes once publish was attempted
     {
-      let deleted = false;
+      let deletedById = false;
       await assert.rejects(
         () =>
           publishRelease(
-            { tag, distDir },
+            { tag, distDir, visibilityRetries: 0, visibilityDelayMs: 0 },
             {
               getTagCommitSha: async () => commit,
               getReleaseByTag: async () => null,
-              createDraftRelease: async () => {},
+              createDraftRelease: async (_t, assets) => ({
+                id: 9001,
+                draft: true,
+                assets: makeAssetList(digests, assets.map((a) => path.basename(a))),
+              }),
               uploadAssets: async () => {},
               publishDraftRelease: async () => {
                 throw new Error("network interrupted");
               },
-              deleteRelease: async () => {
-                deleted = true;
+              deleteReleaseById: async () => {
+                deletedById = true;
               },
             }
           ),
-        /network interrupted/
+        /Publication state unknown/
       );
-      assert.strictEqual(deleted, true);
+      assert.strictEqual(deletedById, false);
     }
 
     // 9. Concurrent publication race -> createDraft fails because peer created, recovers/verifies
@@ -239,14 +242,14 @@ async function run() {
           getReleaseByTag: async () => {
             calls += 1;
             if (calls === 1) return null;
-            return { draft: false, immutable: false, assets: makeAssetList(digests, names) };
+            return { id: 42, draft: false, immutable: false, assets: makeAssetList(digests, names) };
           },
           createDraftRelease: async () => {
             throw new Error("422 already_exists");
           },
           uploadAssets: async () => {},
           publishDraftRelease: async () => {},
-          deleteRelease: async () => {
+          deleteReleaseById: async () => {
             throw new Error("Must not delete peer release");
           },
         }
@@ -254,10 +257,10 @@ async function run() {
       assert.strictEqual(res.action, "already-complete");
     }
 
-    // 10. Tag movement during release creation -> deletes own draft and fails
+    // 10. Tag movement BEFORE publish -> deletes own draft by immutable releaseId and fails
     {
       let tagChecks = 0;
-      let deleted = false;
+      let deletedId = null;
       await assert.rejects(
         () =>
           publishRelease(
@@ -268,41 +271,166 @@ async function run() {
                 return tagChecks === 1 ? commit : "b".repeat(40);
               },
               getReleaseByTag: async () => null,
-              createDraftRelease: async () => {},
+              createDraftRelease: async (_t, assets) => ({
+                id: 777,
+                draft: true,
+                assets: makeAssetList(digests, assets.map((a) => path.basename(a))),
+              }),
               uploadAssets: async () => {},
               publishDraftRelease: async () => {},
-              deleteRelease: async () => {
-                deleted = true;
+              deleteReleaseById: async (id) => {
+                deletedId = id;
               },
             }
           ),
-        /moved during release creation/
+        /moved before publication/
       );
-      assert.strictEqual(deleted, true);
+      assert.strictEqual(deletedId, 777);
     }
 
-    // 11. GitHub API failure when no release exists -> propagates error cleanly
+    // 11. GitHub API failure (non-404) when querying release -> propagates error, never treats as absent
     {
       await assert.rejects(
         () =>
           publishRelease(
             { tag, distDir },
             {
-              getTagCommitSha: async () => {
+              getTagCommitSha: async () => commit,
+              getReleaseByTag: async () => {
                 throw new Error("502 Bad Gateway");
               },
-              getReleaseByTag: async () => null,
-              createDraftRelease: async () => {},
+              createDraftRelease: async () => {
+                throw new Error("Should not create draft on API error");
+              },
               uploadAssets: async () => {},
               publishDraftRelease: async () => {},
-              deleteRelease: async () => {},
+              deleteReleaseById: async () => {},
             }
           ),
         /502 Bad Gateway/
       );
     }
 
-    console.log("[test-publish-release] PASS: all 11 release publication/recovery scenarios verified");
+    // 12. Post-publication verification failure (tag moved after publish) -> NEVER deletes published release
+    {
+      let tagChecks = 0;
+      let deletedById = false;
+      await assert.rejects(
+        () =>
+          publishRelease(
+            { tag, distDir, visibilityRetries: 1, visibilityDelayMs: 0 },
+            {
+              getTagCommitSha: async () => {
+                tagChecks += 1;
+                return tagChecks <= 2 ? commit : "c".repeat(40);
+              },
+              getReleaseByTag: async () =>
+                tagChecks <= 1
+                  ? null
+                  : { id: 888, draft: false, assets: makeAssetList(digests, names) },
+              createDraftRelease: async (_t, assets) => ({
+                id: 888,
+                draft: true,
+                assets: makeAssetList(digests, assets.map((a) => path.basename(a))),
+              }),
+              uploadAssets: async () => {},
+              publishDraftRelease: async () => {},
+              deleteReleaseById: async () => {
+                deletedById = true;
+              },
+            }
+          ),
+        /moved after publication/
+      );
+      assert.strictEqual(deletedById, false);
+    }
+
+    // 13. Delayed visibility + ambiguous publish API error -> verifies published release and succeeds
+    {
+      let probes = 0;
+      let deletedById = false;
+      const res = await publishRelease(
+        { tag, distDir, visibilityRetries: 3, visibilityDelayMs: 0 },
+        {
+          getTagCommitSha: async () => commit,
+          getReleaseByTag: async () => {
+            probes += 1;
+            if (probes === 1) return null;
+            if (probes === 2) return null;
+            return { id: 999, draft: false, assets: makeAssetList(digests, names) };
+          },
+          createDraftRelease: async (_t, assets) => ({
+            id: 999,
+            draft: true,
+            assets: makeAssetList(digests, assets.map((a) => path.basename(a))),
+          }),
+          uploadAssets: async () => {},
+          publishDraftRelease: async () => {
+            throw new Error("504 Gateway Timeout after commit");
+          },
+          deleteReleaseById: async () => {
+            deletedById = true;
+          },
+        }
+      );
+      assert.strictEqual(res.action, "verified-after-ambiguous-publish");
+      assert.strictEqual(res.state, "verified-published");
+      assert.strictEqual(deletedById, false);
+    }
+
+    // 14. Duplicate and unexpected SHA256SUMS entries rejected
+    {
+      const badTmp = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-pub-badsums-"));
+      try {
+        const fx = makeFixtureDist(badTmp);
+        const dupSums = fx.sumsBody + fx.sumsBody.split("\n")[0] + "\n";
+        fs.writeFileSync(path.join(fx.distDir, "SHA256SUMS"), dupSums, "utf8");
+        await assert.rejects(
+          () =>
+            publishRelease(
+              { tag, distDir: fx.distDir },
+              {
+                getTagCommitSha: async () => fx.commit,
+                getReleaseByTag: async () => null,
+                createDraftRelease: async () => {},
+                uploadAssets: async () => {},
+                publishDraftRelease: async () => {},
+                deleteReleaseById: async () => {},
+              }
+            ),
+          /Duplicate SHA256SUMS entry/
+        );
+      } finally {
+        fs.rmSync(badTmp, { recursive: true, force: true });
+      }
+    }
+
+    // 15. Unverifiable draft assets fail closed before publish and clean up owned draft
+    {
+      let deletedDraftId = null;
+      await assert.rejects(
+        () =>
+          publishRelease(
+            { tag, distDir },
+            {
+              getTagCommitSha: async () => commit,
+              getReleaseByTag: async () => null,
+              createDraftRelease: async () => ({ id: 901, draft: true }),
+              uploadAssets: async () => {},
+              publishDraftRelease: async () => {
+                throw new Error("must not publish unverifiable draft");
+              },
+              deleteReleaseById: async (id) => {
+                deletedDraftId = id;
+              },
+            }
+          ),
+        /metadata\/assets could not be verified/
+      );
+      assert.strictEqual(deletedDraftId, 901);
+    }
+
+    console.log("[test-publish-release] PASS: all 15 release transaction safety scenarios verified");
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

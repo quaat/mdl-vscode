@@ -6,6 +6,7 @@ import {
 } from "@mdl-tools/runtime";
 
 export const JSON_REPORT_SCHEMA_VERSION = 1;
+export const MAX_SERIALIZED_REPORT_BYTES = 16 * 1024 * 1024;
 
 export interface JsonTestReport {
   schemaVersion: number;
@@ -131,7 +132,28 @@ export function formatJsonReport(
     abortedByInfrastructure: result.abortedByInfrastructure,
     exitCode,
   };
-  return JSON.stringify(report, null, 2) + "\n";
+  const serialized = JSON.stringify(report, null, 2) + "\n";
+  if (Buffer.byteLength(serialized, "utf8") <= MAX_SERIALIZED_REPORT_BYTES) {
+    return serialized;
+  }
+  const compactOutcomes = report.outcomes.map((o) => ({
+    ...o,
+    stdout: o.stdout.slice(0, 1024),
+    stderr: o.stderr.slice(0, 1024),
+    outputTruncated: true,
+  }));
+  const compactJson = JSON.stringify({ ...report, outcomes: compactOutcomes }, null, 2) + "\n";
+  if (Buffer.byteLength(compactJson, "utf8") <= MAX_SERIALIZED_REPORT_BYTES) {
+    return compactJson;
+  }
+  const strippedOutcomes = report.outcomes.map((o) => ({
+    ...o,
+    message: o.message ? o.message.slice(0, 256) : undefined,
+    stdout: "",
+    stderr: "",
+    outputTruncated: true,
+  }));
+  return JSON.stringify({ ...report, outcomes: strippedOutcomes }, null, 2) + "\n";
 }
 
 /**

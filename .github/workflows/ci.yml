@@ -70,7 +70,7 @@ jobs:
         run: npm run test:integration
 
       - name: Package VSIX and smoke test standalone packages
-        run: npm run package && node scripts/smoke-lint-pkg.mjs && node scripts/smoke-lsp-pkg.mjs && node scripts/smoke-fmt-pkg.mjs && node scripts/smoke-test-pkg.mjs && node scripts/verify-package-contents.mjs
+        run: npm run package && node scripts/smoke-lint-pkg.mjs && node scripts/smoke-lsp-pkg.mjs && node scripts/smoke-fmt-pkg.mjs && node scripts/smoke-test-pkg.mjs && node scripts/smoke-repl-pkg.mjs && node scripts/smoke-emacs-pkg.mjs && node scripts/verify-package-contents.mjs
 
       - name: Verify packaged VSIX runtime & Restricted Mode (Linux)
         if: runner.os == 'Linux' && matrix.node == 22
@@ -214,7 +214,10 @@ jobs:
         timeout-minutes: 10
         env:
           MDL_RACKET_DIR: ${{ steps.setup-runtime.outputs.mdl-racket-dir }}
-        run: make -C integrations/emacs test
+        run: |
+          make -C integrations/emacs test
+          node scripts/package-emacs.mjs
+          node scripts/smoke-emacs-pkg.mjs
 
       - name: Verify examples including interactive listener
         timeout-minutes: 5
@@ -421,6 +424,8 @@ jobs:
           npm run test:real-testing --workspace=packages/mdl-runtime
           npm test --workspace=packages/mdl-test
           node scripts/smoke-test-pkg.mjs
+          node scripts/smoke-repl-pkg.mjs
+          node scripts/smoke-emacs-pkg.mjs
           node scripts/verify-examples.mjs
 
       - name: Verify packaged VSIX against combined runtime (Linux)
