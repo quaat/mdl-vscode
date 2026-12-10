@@ -16,7 +16,7 @@ function verifyXmlWithPythonConsumer(xml, expectedCounts) {
 import json, re, sys
 import xml.etree.ElementTree as ET
 
-xml_text = sys.stdin.read()
+xml_text = sys.stdin.buffer.read().decode("utf-8")
 root = ET.fromstring(xml_text)
 assert root.tag == "testsuites", f"Expected testsuites root, got {root.tag}"
 suites = root.findall("testsuite")
@@ -61,6 +61,7 @@ print(json.dumps(summary))
   const out = execFileSync("python3", ["-c", pyScript], {
     input: xml,
     encoding: "utf8",
+    env: { ...process.env, PYTHONUTF8: "1" },
   });
   const parsed = JSON.parse(out);
   assert.equal(parsed.root_tests, expectedCounts.tests);
