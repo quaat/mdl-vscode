@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createGitHubReleaseDeps } from "./lib/gh-release-deps.mjs";
 import { publishRelease } from "./lib/publish-release.mjs";
 import { expectedPackageArtifacts, expectedReleaseAssetNames } from "./lib/release-manifest.mjs";
 
@@ -53,10 +54,13 @@ async function run() {
           getReleaseByTag: async () => release,
           createDraftRelease: async (_t, assets) => {
             release = {
+              id: 101,
+              tag_name: tag,
               draft: true,
               immutable: false,
               assets: makeAssetList(digests, assets.map((a) => path.basename(a))),
             };
+            return release;
           },
           uploadAssets: async () => {},
           publishDraftRelease: async () => {
@@ -215,6 +219,7 @@ async function run() {
               getReleaseByTag: async () => null,
               createDraftRelease: async (_t, assets) => ({
                 id: 9001,
+                tag_name: tag,
                 draft: true,
                 assets: makeAssetList(digests, assets.map((a) => path.basename(a))),
               }),
@@ -273,6 +278,7 @@ async function run() {
               getReleaseByTag: async () => null,
               createDraftRelease: async (_t, assets) => ({
                 id: 777,
+                tag_name: tag,
                 draft: true,
                 assets: makeAssetList(digests, assets.map((a) => path.basename(a))),
               }),
@@ -330,6 +336,7 @@ async function run() {
                   : { id: 888, draft: false, assets: makeAssetList(digests, names) },
               createDraftRelease: async (_t, assets) => ({
                 id: 888,
+                tag_name: tag,
                 draft: true,
                 assets: makeAssetList(digests, assets.map((a) => path.basename(a))),
               }),
@@ -361,6 +368,7 @@ async function run() {
           },
           createDraftRelease: async (_t, assets) => ({
             id: 999,
+            tag_name: tag,
             draft: true,
             assets: makeAssetList(digests, assets.map((a) => path.basename(a))),
           }),
@@ -415,7 +423,7 @@ async function run() {
             {
               getTagCommitSha: async () => commit,
               getReleaseByTag: async () => null,
-              createDraftRelease: async () => ({ id: 901, draft: true }),
+              createDraftRelease: async () => ({ id: 901, tag_name: tag, draft: true }),
               uploadAssets: async () => {},
               publishDraftRelease: async () => {
                 throw new Error("must not publish unverifiable draft");
@@ -430,7 +438,231 @@ async function run() {
       assert.strictEqual(deletedDraftId, 901);
     }
 
-    console.log("[test-publish-release] PASS: all 15 release transaction safety scenarios verified");
+    // 16. Reject duplicate and unexpected remote assets
+    {
+      const complete = makeAssetList(digests, names);
+      await assert.rejects(
+        () =>
+          publishRelease(
+            { tag, distDir },
+            {
+              getTagCommitSha: async () => commit,
+              getReleaseByTag: async () => ({
+                id: 500,
+                tag_name: tag,
+                draft: false,
+                immutable: false,
+                assets: [complete[0], ...complete],
+              }),
+              createDraftRelease: async () => {
+                throw new Error("Should not create");
+              },
+              uploadAssets: async () => {
+                throw new Error("Should not upload");
+              },
+              publishDraftRelease: async () => {
+                throw new Error("Should not publish");
+              },
+            }
+          ),
+        /duplicate asset entry/
+      );
+
+      await assert.rejects(
+        () =>
+          publishRelease(
+            { tag, distDir },
+            {
+              getTagCommitSha: async () => commit,
+              getReleaseByTag: async () => ({
+                id: 501,
+                tag_name: tag,
+                draft: false,
+                immutable: false,
+                assets: [...complete, { name: "evil-extra.tar.gz", digest: "sha256:0000" }],
+              }),
+              createDraftRelease: async () => {
+                throw new Error("Should not create");
+              },
+              uploadAssets: async () => {
+                throw new Error("Should not upload");
+              },
+              publishDraftRelease: async () => {
+                throw new Error("Should not publish");
+              },
+            }
+          ),
+        /unexpected asset/
+      );
+    }
+
+    // 17. Reject tag SHA movement during recovery and mismatched release ID
+    {
+      const partial = makeAssetList(digests, names).slice(0, -1);
+      let shaCalls = 0;
+      await assert.rejects(
+        () =>
+          publishRelease(
+            { tag, distDir },
+            {
+              getTagCommitSha: async () => {
+                shaCalls += 1;
+                return shaCalls <= 2 ? commit : "moved-sha";
+              },
+              getReleaseByTag: async () => ({ id: 601, tag_name: tag, draft: false, immutable: false, assets: partial }),
+              getReleaseById: async (id) => ({
+                id,
+                tag_name: tag,
+                draft: false,
+                immutable: false,
+                assets: makeAssetList(digests, names),
+              }),
+              createDraftRelease: async () => {
+                throw new Error("Should not create");
+              },
+              uploadAssets: async () => {},
+              publishDraftRelease: async () => {},
+            }
+          ),
+        /Tag .* moved during asset recovery/
+      );
+
+      await assert.rejects(
+        () =>
+          publishRelease(
+            { tag, distDir },
+            {
+              getTagCommitSha: async () => commit,
+              getReleaseByTag: async () => ({ id: 602, tag_name: tag, draft: false, immutable: false, assets: partial }),
+              getReleaseById: async () => ({
+                id: 999,
+                tag_name: tag,
+                draft: false,
+                immutable: false,
+                assets: makeAssetList(digests, names),
+              }),
+              createDraftRelease: async () => {
+                throw new Error("Should not create");
+              },
+              uploadAssets: async () => {},
+              publishDraftRelease: async () => {},
+            }
+          ),
+        /Release identity changed during recovery/
+      );
+    }
+
+    // 18. Refuse to infer ownership or auto-delete when createDraftRelease omits id
+    {
+      let deleted = false;
+      let tagLookups = 0;
+      await assert.rejects(
+        () =>
+          publishRelease(
+            { tag, distDir },
+            {
+              getTagCommitSha: async () => commit,
+              getReleaseByTag: async () => {
+                tagLookups += 1;
+                return null;
+              },
+              createDraftRelease: async () => ({ draft: true, tag_name: tag }),
+              uploadAssets: async () => {},
+              publishDraftRelease: async () => {},
+              deleteReleaseById: async () => {
+                deleted = true;
+              },
+            }
+          ),
+        /ownership could not be established/
+      );
+      assert.strictEqual(tagLookups, 1);
+      assert.strictEqual(deleted, false);
+    }
+
+    // 19. Real GitHub CLI adapter (createGitHubReleaseDeps) with injectable executor
+    {
+      const calls = [];
+      const draftAssets = makeAssetList(digests, names);
+      let isDraft = true;
+      const fakeExec = (cmd, args) => {
+        assert.strictEqual(cmd, "gh");
+        calls.push(args);
+        if (args[0] === "api" && args[1] === "--method" && args[2] === "POST" && args[3] === `repos/quaat/mdl-vscode/releases`) {
+          assert.ok(args.includes("-F"));
+          assert.ok(args.includes("draft=true"));
+          assert.ok(!args.includes("-f") || !args[args.indexOf("-f") + 1]?.startsWith("draft="));
+          return JSON.stringify({ id: 777, tag_name: tag, draft: true, assets: [] });
+        }
+        if (args[0] === "api" && args[1] === "--method" && args[2] === "POST" && String(args[3]).startsWith("https://uploads.github.com/repos/quaat/mdl-vscode/releases/777/assets?name=")) {
+          return "{}";
+        }
+        if (args[0] === "api" && args[1] === "repos/quaat/mdl-vscode/releases/777") {
+          return JSON.stringify({ id: 777, tag_name: tag, draft: isDraft, assets: draftAssets });
+        }
+        if (args[0] === "api" && args[1] === "--method" && args[2] === "PATCH" && args[3] === "repos/quaat/mdl-vscode/releases/777") {
+          // Verify -F draft=false (boolean), NEVER -f draft=false (string)
+          const fIdx = args.indexOf("draft=false");
+          assert.ok(fIdx > 0 && args[fIdx - 1] === "-F", `Expected '-F draft=false', got args: ${JSON.stringify(args)}`);
+          isDraft = false;
+          return JSON.stringify({ id: 777, tag_name: tag, draft: false });
+        }
+        if (args[0] === "api" && args[1] === `repos/quaat/mdl-vscode/releases/tags/${tag}`) {
+          const err = new Error("404 Not Found");
+          err.stderr = "HTTP 404 Not Found";
+          throw err;
+        }
+        if (args[0] === "api" && args[1] === "--paginate") {
+          return JSON.stringify([[]]);
+        }
+        if (args[0] === "api" && args[1] === `repos/quaat/mdl-vscode/git/ref/tags/${tag}`) {
+          return args.includes(".object.type") ? "commit\n" : `${commit}\n`;
+        }
+        throw new Error(`Unexpected gh invocation: ${JSON.stringify(args)}`);
+      };
+      const ghDeps = createGitHubReleaseDeps({ repo: "quaat/mdl-vscode", execFileSync: fakeExec });
+      const res = await publishRelease({ tag, distDir }, ghDeps);
+      assert.strictEqual(res.action, "created");
+      assert.strictEqual(res.state, "verified-published");
+      const patchCall = calls.find((a) => a.includes("PATCH"));
+      assert.ok(patchCall);
+
+      // Verify non-404 API error is NOT treated as 404 absence
+      const errDeps = createGitHubReleaseDeps({
+        repo: "quaat/mdl-vscode",
+        execFileSync: () => {
+          const err = new Error("500 Internal Server Error");
+          err.stderr = "HTTP 500";
+          throw err;
+        },
+      });
+      await assert.rejects(() => errDeps.getReleaseById(777), /GitHub API error/);
+    }
+
+    // 20. createGitHubReleaseDeps cleans up newly created draft if asset upload fails mid-way
+    {
+      let deletedDraftId = null;
+      const failUploadDeps = createGitHubReleaseDeps({
+        repo: "quaat/mdl-vscode",
+        execFileSync: (_cmd, args) => {
+          if (args[0] === "api" && args[1] === "--method" && args[2] === "POST" && args[3] === "repos/quaat/mdl-vscode/releases") {
+            return JSON.stringify({ id: 808, tag_name: tag, draft: true, assets: [] });
+          }
+          if (args[0] === "api" && args[1] === "--method" && args[2] === "POST" && String(args[3]).includes("/assets?")) {
+            throw new Error("HTTP 502 Bad Gateway during upload");
+          }
+          if (args[0] === "api" && args[1] === "--method" && args[2] === "DELETE" && args[3] === "repos/quaat/mdl-vscode/releases/808") {
+            deletedDraftId = 808;
+            return "";
+          }
+          throw new Error(`Unexpected gh invocation: ${JSON.stringify(args)}`);
+        },
+      });
+      await assert.rejects(() => failUploadDeps.createDraftRelease(tag, [path.join(distDir, names[0])]), /502 Bad Gateway/);
+      assert.strictEqual(deletedDraftId, 808);
+    }
+
+    console.log("[test-publish-release] PASS: all 20 release transaction safety scenarios verified");
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

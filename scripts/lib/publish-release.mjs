@@ -86,8 +86,18 @@ export function verifyDistChecksumsAndProvenance(distDir, version) {
 }
 
 function verifyRemoteInventory(release, assets) {
+  const expectedNames = new Set(assets.map((assetPath) => path.basename(assetPath)));
   const remoteByName = new Map();
   for (const a of release.assets ?? []) {
+    if (!a || typeof a.name !== "string") {
+      throw new Error("Remote release contains malformed asset entry without name.");
+    }
+    if (remoteByName.has(a.name)) {
+      throw new Error(`Remote release contains duplicate asset entry '${a.name}'.`);
+    }
+    if (!expectedNames.has(a.name)) {
+      throw new Error(`Remote release contains unexpected asset '${a.name}'.`);
+    }
     remoteByName.set(a.name, a);
   }
   const missing = [];
@@ -147,21 +157,48 @@ export async function publishRelease(options, deps) {
   }
 
   const reconcileExisting = async (release) => {
+    if (release.tag_name !== undefined && release.tag_name !== tag) {
+      throw new Error(`Release tag mismatch: expected '${tag}', got '${String(release.tag_name)}'.`);
+    }
     if (release.draft) {
       throw new Error(`Release ${tag} (id=${String(release.id ?? "unknown")}) is an existing draft; inspect it before re-running.`);
     }
     const missing = verifyRemoteInventory(release, assets);
     if (missing.length === 0) {
+      const verifiedSha = await deps.getTagCommitSha(tag);
+      if (verifiedSha !== prov.commit) {
+        throw new Error(`Tag ${tag} moved during reconciliation (${verifiedSha} != ${prov.commit}).`);
+      }
       log(`Release ${tag} already has all verified assets.`);
       return { action: "already-complete", state: "verified-published", uploaded: [] };
     }
     if (release.immutable) {
       throw new Error(`Release ${tag} is immutable and is missing verified assets.`);
     }
-    await deps.uploadAssets(tag, missing);
-    const after = await deps.getReleaseByTag(tag);
+    const preRecoverySha = await deps.getTagCommitSha(tag);
+    if (preRecoverySha !== prov.commit) {
+      throw new Error(`Tag ${tag} moved before asset recovery (${preRecoverySha} != ${prov.commit}).`);
+    }
+    await deps.uploadAssets(tag, missing, release.id);
+    const after =
+      typeof deps.getReleaseById === "function" && release.id !== undefined
+        ? await deps.getReleaseById(release.id)
+        : await deps.getReleaseByTag(tag);
     if (!after) {
       throw new Error(`Release ${tag} disappeared after upload.`);
+    }
+    if (release.id !== undefined && after.id !== undefined && after.id !== release.id) {
+      throw new Error(`Release identity changed during recovery (expected id=${String(release.id)}, got ${String(after.id)}).`);
+    }
+    if (after.tag_name !== undefined && after.tag_name !== tag) {
+      throw new Error(`Recovered release tag mismatch: expected '${tag}', got '${String(after.tag_name)}'.`);
+    }
+    if (after.draft) {
+      throw new Error(`Recovered release ${tag} unexpectedly reverted to draft state.`);
+    }
+    const postRecoverySha = await deps.getTagCommitSha(tag);
+    if (postRecoverySha !== prov.commit) {
+      throw new Error(`Tag ${tag} moved during asset recovery (${postRecoverySha} != ${prov.commit}).`);
     }
     const stillMissing = verifyRemoteInventory(after, assets);
     if (stillMissing.length > 0) {
@@ -186,21 +223,39 @@ export async function publishRelease(options, deps) {
   let ownedDraftId = null;
   try {
     const created = await deps.createDraftRelease(tag, assets);
-    state = "owned-draft";
-    if (created && created.id !== undefined) {
-      ownedDraftId = created.id;
-    } else {
-      const fetchedDraft = await deps.getReleaseByTag(tag);
-      if (fetchedDraft?.draft && fetchedDraft.id !== undefined) {
-        ownedDraftId = fetchedDraft.id;
-      }
+    if (
+      !created ||
+      typeof created.id !== "number" ||
+      !Number.isInteger(created.id) ||
+      created.id <= 0 ||
+      created.draft !== true ||
+      created.tag_name !== tag
+    ) {
+      state = "unknown";
+      throw new Error(
+        `Draft release ownership could not be established directly from createDraftRelease response for '${tag}' (manual recovery required).`
+      );
     }
+    ownedDraftId = created.id;
+    state = "owned-draft";
 
     // Verify all assets and digests BEFORE transitioning draft to public visibility
-    const draftObj =
-      created && Array.isArray(created.assets) ? created : await deps.getReleaseByTag(tag);
+    const draftObj = Array.isArray(created.assets)
+      ? created
+      : typeof deps.getReleaseById === "function"
+        ? await deps.getReleaseById(ownedDraftId)
+        : null;
     if (!draftObj || !Array.isArray(draftObj.assets)) {
       throw new Error(`Draft release ${tag} metadata/assets could not be verified before publish.`);
+    }
+    if (draftObj.id !== undefined && draftObj.id !== ownedDraftId) {
+      throw new Error(`Draft release identity mismatch before publish (${String(draftObj.id)} !== ${String(ownedDraftId)}).`);
+    }
+    if (!draftObj.draft) {
+      throw new Error(`Draft release ${tag} (id=${String(ownedDraftId)}) is unexpectedly already published before publish step.`);
+    }
+    if (draftObj.tag_name !== undefined && draftObj.tag_name !== tag) {
+      throw new Error(`Draft release tag mismatch before publish: expected '${tag}', got '${String(draftObj.tag_name)}'.`);
     }
     const missingInDraft = verifyRemoteInventory(draftObj, assets);
     if (missingInDraft.length > 0) {
@@ -221,13 +276,21 @@ export async function publishRelease(options, deps) {
       await deps.publishDraftRelease(tag, ownedDraftId);
     } catch (pubErr) {
       state = "unknown";
-      const postProbe = await waitForVisibleRelease(
-        deps.getReleaseByTag,
-        tag,
-        visibilityRetries,
-        visibilityDelayMs
-      ).catch(() => null);
-      if (postProbe) {
+      const postProbe =
+        typeof deps.getReleaseById === "function"
+          ? await deps.getReleaseById(ownedDraftId).catch(() => null)
+          : await waitForVisibleRelease(
+              deps.getReleaseByTag,
+              tag,
+              visibilityRetries,
+              visibilityDelayMs
+            ).catch(() => null);
+      if (
+        postProbe &&
+        !postProbe.draft &&
+        (postProbe.id === undefined || postProbe.id === ownedDraftId) &&
+        (postProbe.tag_name === undefined || postProbe.tag_name === tag)
+      ) {
         const missing = verifyRemoteInventory(postProbe, assets);
         const postTagSha = await deps.getTagCommitSha(tag);
         if (postTagSha !== prov.commit) {
@@ -248,15 +311,26 @@ export async function publishRelease(options, deps) {
     }
 
     state = "published";
-    const published = await waitForVisibleRelease(
-      deps.getReleaseByTag,
-      tag,
-      visibilityRetries,
-      visibilityDelayMs
-    );
+    const published =
+      typeof deps.getReleaseById === "function"
+        ? await deps.getReleaseById(ownedDraftId)
+        : await waitForVisibleRelease(
+            deps.getReleaseByTag,
+            tag,
+            visibilityRetries,
+            visibilityDelayMs
+          );
     if (!published || published.draft) {
       state = "unknown";
       throw new Error(`Publication state unknown: release ${tag} not visible as published after publish call.`);
+    }
+    if (published.id !== undefined && published.id !== ownedDraftId) {
+      state = "unknown";
+      throw new Error(`Published release identity mismatch (${String(published.id)} !== ${String(ownedDraftId)}).`);
+    }
+    if (published.tag_name !== undefined && published.tag_name !== tag) {
+      state = "unknown";
+      throw new Error(`Published release tag mismatch (${String(published.tag_name)} !== ${tag}).`);
     }
     const postTagSha = await deps.getTagCommitSha(tag);
     if (postTagSha !== prov.commit) {

@@ -17,7 +17,7 @@ A maintainable Visual Studio Code extension, Language Server (`mdl-language-serv
 - **M7.0 (Testing Stabilization & Feasibility)**: `PASS` (merged PR #10 / `quaat/mdl-racket#241`) — [M7.0 Report](docs/evidence/M7.0/REPORT.md)
 - **M7.1 (Upstream Native MDL Testing Runtime)**: `PASS` (merged `quaat/mdl-racket#242` @ `fc09b27`) — [M7.1 Acceptance](docs/evidence/M7.1/ACCEPTANCE.md)
 - **M7.2 & M7.2.1 (Shared Native Testing Orchestration & `mdl-test` CLI)**: `PASS` (merged PR #11 / `dd75a82`; target `0.8.0`) — [M7.2 Report](docs/evidence/M7.2/REPORT.md) | [M7.2.1 Report](docs/evidence/M7.2.1/REPORT.md) | [Testing CLI](docs/TESTING-CLI.md) | [Example 08](examples/08-native-testing/README.md)
-- **M7.2.2 (Cross-Repo Production Hardening)**: `IN REVIEW` (`feat/m7.2.2-prod-hardening` + `quaat/mdl-racket#246`) — [M7.2.2 Report](docs/evidence/M7.2.2/REPORT.md) | [M7.3 Plan](docs/plans/M7.3-TEST-EXPLORER-PLAN.md)
+- **M7.2.2 & M7.2.3 (Cross-Repo Production Hardening & Contract Closure)**: `IN REVIEW` (PR #13 + `quaat/mdl-racket#246`) — [M7.2.2 Report](docs/evidence/M7.2.2/REPORT.md) | [M7.2.3 Report](docs/evidence/M7.2.3/REPORT.md) | [M7.3 Plan](docs/plans/M7.3-TEST-EXPLORER-PLAN.md)
 
 > **Published vs. Unreleased Note:** The latest published GitHub Release is `v0.7.1` (containing `mdl-language-0.7.1.vsix`, `mdl-tools-lint-0.7.1.tgz`, `mdl-tools-language-server-0.7.1.tgz`, `mdl-tools-formatter-0.7.1.tgz`, `SHA256SUMS`, `PROVENANCE.json`). `@mdl-tools/test` (`mdl-tools-test-<ver>.tgz`), `@mdl-tools/repl` (`mdl-tools-repl-<ver>.tgz`), and the GNU Emacs archive (`mdl-emacs-<ver>.tar.gz`) are part of the 9-artifact M7.2.2 distribution in development on `main` / `feat/m7.2.2-prod-hardening` and are not part of the published `v0.7.1` release.
 >

@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import type { ListenerCapabilities } from "./protocol";
+import type { MonotonicSuiteDeadline } from "./nativeTestProtocol";
 import { ProcessAdapter, ProbeResult, ResolvedMdlModules, RuntimeConfig, RuntimeVmKind } from "./types";
 import { ExecutableResolutionError, buildSafeSpawnEnv, defaultProcessAdapter, resolveTrustedExecutable, sliceUtf8Safe } from "./runner";
 
@@ -135,13 +136,21 @@ export async function probeRuntime(
   config: RuntimeConfig = {},
   adapter: ProcessAdapter = defaultProcessAdapter,
   resolveExecutable: (configured?: string) => string = resolveTrustedExecutable,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  deadline?: MonotonicSuiteDeadline
 ): Promise<ProbeResult> {
   if (signal?.aborted) {
     return {
       ok: false,
       errorCode: "PROBE_CANCELLED",
       message: "Runtime probe cancelled.",
+    };
+  }
+  if (deadline?.expired()) {
+    return {
+      ok: false,
+      errorCode: "PROBE_TIMEOUT",
+      message: "Suite-wide deadline exceeded before runtime probe.",
     };
   }
   let racketPath: string;
@@ -170,10 +179,20 @@ export async function probeRuntime(
       message: `Configured mdl.runtime.mdlRacketPath must be an absolute path: '${mdlRacketPath}'`,
     };
   }
-  const timeoutMs = config.probeTimeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
+  const baseTimeoutMs = config.probeTimeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
+  const effectiveTimeout = (): number =>
+    deadline ? Math.min(baseTimeoutMs, Math.max(1, Math.ceil(deadline.remainingMs()))) : baseTimeoutMs;
   const env = buildSafeSpawnEnv(config.env);
 
-  const verRes = await runBoundedProbeCommand(adapter, racketPath, ["--version"], env, timeoutMs, signal);
+  if (deadline?.expired()) {
+    return {
+      ok: false,
+      errorCode: "PROBE_TIMEOUT",
+      message: "Suite-wide deadline exceeded before Racket version probe.",
+    };
+  }
+  const verTimeoutMs = effectiveTimeout();
+  const verRes = await runBoundedProbeCommand(adapter, racketPath, ["--version"], env, verTimeoutMs, signal);
   if (verRes.cancelled) {
     return {
       ok: false,
@@ -186,7 +205,7 @@ export async function probeRuntime(
     return {
       ok: false,
       errorCode: "PROBE_TIMEOUT",
-      message: `Racket version probe timed out after ${timeoutMs}ms.`,
+      message: `Racket version probe timed out after ${verTimeoutMs}ms.`,
       stderr: verRes.stderr,
     };
   }
@@ -224,7 +243,15 @@ export async function probeRuntime(
     "(require (only-in mdl/lang/main) mdl/loader) (displayln 'mdl-ok)"
   );
 
-  const mdlRes = await runBoundedProbeCommand(adapter, racketPath, probeArgs, env, timeoutMs, signal);
+  if (deadline?.expired()) {
+    return {
+      ok: false,
+      errorCode: "PROBE_TIMEOUT",
+      message: "Suite-wide deadline exceeded during runtime probe.",
+    };
+  }
+  const mdlTimeoutMs = effectiveTimeout();
+  const mdlRes = await runBoundedProbeCommand(adapter, racketPath, probeArgs, env, mdlTimeoutMs, signal);
   if (mdlRes.cancelled) {
     return {
       ok: false,
@@ -237,7 +264,7 @@ export async function probeRuntime(
     return {
       ok: false,
       errorCode: "PROBE_TIMEOUT",
-      message: `MDL-Racket capability probe timed out after ${timeoutMs}ms.`,
+      message: `MDL-Racket capability probe timed out after ${mdlTimeoutMs}ms.`,
       stderr: mdlRes.stderr,
     };
   }
@@ -266,12 +293,27 @@ export async function probeRuntime(
     capArgs.push("-S", mdlRacketPath);
   }
   capArgs.push("-l", "mdl/capabilities");
-  const capRes = await runBoundedProbeCommand(adapter, racketPath, capArgs, env, timeoutMs, signal);
+  if (deadline?.expired()) {
+    return {
+      ok: false,
+      errorCode: "PROBE_TIMEOUT",
+      message: "Suite-wide deadline exceeded before capability probe.",
+    };
+  }
+  const capRes = await runBoundedProbeCommand(adapter, racketPath, capArgs, env, effectiveTimeout(), signal);
   if (capRes.cancelled) {
     return {
       ok: false,
       errorCode: "PROBE_CANCELLED",
       message: "Runtime probe cancelled.",
+      stderr: capRes.stderr,
+    };
+  }
+  if (capRes.timedOut || deadline?.expired()) {
+    return {
+      ok: false,
+      errorCode: "PROBE_TIMEOUT",
+      message: "Suite-wide deadline exceeded during capability probe.",
       stderr: capRes.stderr,
     };
   }
@@ -324,7 +366,30 @@ export async function probeRuntime(
     "-e",
     '(require json) (define (res f) (let ([p (collection-file-path f "mdl" #:fail (lambda (_) #f))]) (and p (path->string (simplify-path p))))) (displayln (jsexpr->string (hasheq \'langMain (res "lang/main.rkt") \'loader (res "loader.rkt") \'capabilities (res "capabilities.rkt") \'listener (res "listener.rkt") \'debugProtocol (res "debug-protocol.rkt") \'testProtocol (res "test-protocol.rkt"))))'
   );
-  const colRes = await runBoundedProbeCommand(adapter, racketPath, colArgs, env, timeoutMs);
+  if (deadline?.expired()) {
+    return {
+      ok: false,
+      errorCode: "PROBE_TIMEOUT",
+      message: "Suite-wide deadline exceeded before collection path probe.",
+    };
+  }
+  const colRes = await runBoundedProbeCommand(adapter, racketPath, colArgs, env, effectiveTimeout(), signal);
+  if (colRes.cancelled) {
+    return {
+      ok: false,
+      errorCode: "PROBE_CANCELLED",
+      message: "Runtime probe cancelled.",
+      stderr: colRes.stderr,
+    };
+  }
+  if (colRes.timedOut || deadline?.expired()) {
+    return {
+      ok: false,
+      errorCode: "PROBE_TIMEOUT",
+      message: "Suite-wide deadline exceeded during collection path probe.",
+      stderr: colRes.stderr,
+    };
+  }
   if (!colRes.timedOut && !colRes.spawnError && colRes.exitCode === 0) {
     try {
       const raw = JSON.parse(colRes.stdout.trim()) as Record<string, unknown>;

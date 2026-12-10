@@ -4,6 +4,11 @@ import { HARD_MAX_FILE_SIZE } from "@mdl-tools/syntax";
 import { readBoundedRegularFile } from "@mdl-tools/workspace";
 import { probeRuntime } from "./discovery";
 import {
+  createMonotonicDeadline,
+  DEFAULT_NATIVE_INIT_TIMEOUT_MS,
+  DEFAULT_NATIVE_OVERALL_TIMEOUT_MS,
+  DEFAULT_NATIVE_TEST_TIMEOUT_MS,
+  MonotonicSuiteDeadline,
   NATIVE_TEST_PROTOCOL_VERSION,
   NativeProtocolTimeouts,
   NativeTestOutcomeStatus,
@@ -11,7 +16,10 @@ import {
   nextBoundedRequestId,
   runTestProtocolRequest,
 } from "./nativeTestProtocol";
-import { defaultProcessAdapter, resolveTrustedExecutable } from "./runner";
+import { defaultProcessAdapter, resolveTrustedExecutable, sliceUtf8Safe } from "./runner";
+
+export const DEFAULT_MAX_SUITE_OUTPUT_BYTES = 4 * 1024 * 1024;
+export const HARD_MAX_SUITE_OUTPUT_BYTES = 8 * 1024 * 1024;
 import { discoverTestsStaticDetailed } from "./testing";
 import {
   ExecutionMode,
@@ -127,8 +135,72 @@ export interface NativeTestOutcome {
   stdout: string;
   stderr: string;
   outputTruncated: boolean;
+  outputOmitted?: boolean;
   registrationIndex?: number;
   cleanupError?: string;
+}
+
+export function clampTimeoutsToDeadline(
+  timeouts: NativeProtocolTimeouts | undefined,
+  deadline: MonotonicSuiteDeadline | undefined
+): NativeProtocolTimeouts | undefined {
+  if (!deadline) return timeouts;
+  const rem = Math.max(1, Math.ceil(deadline.remainingMs()));
+  return {
+    ...timeouts,
+    initTimeoutMs: Math.min(timeouts?.initTimeoutMs ?? DEFAULT_NATIVE_INIT_TIMEOUT_MS, rem),
+    testTimeoutMs: Math.min(timeouts?.testTimeoutMs ?? DEFAULT_NATIVE_TEST_TIMEOUT_MS, rem),
+    overallTimeoutMs: Math.min(timeouts?.overallTimeoutMs ?? DEFAULT_NATIVE_OVERALL_TIMEOUT_MS, rem),
+    // Cleanup retains its own separately bounded grace window even when suiteDeadline expires.
+    ...(timeouts?.cleanupTimeoutMs !== undefined ? { cleanupTimeoutMs: timeouts.cleanupTimeoutMs } : {}),
+  };
+}
+
+export function enforceAggregateOutcomeOutput(
+  outcome: NativeTestOutcome,
+  remainingBytes: number
+): { outcome: NativeTestOutcome; bytesUsed: number } {
+  if (outcome.outputOmitted) {
+    return {
+      outcome: { ...outcome, stdout: "", stderr: "", outputOmitted: true },
+      bytesUsed: 0,
+    };
+  }
+  if (!outcome.stdout && !outcome.stderr) {
+    return { outcome, bytesUsed: 0 };
+  }
+  if (remainingBytes <= 0) {
+    return {
+      outcome: {
+        ...outcome,
+        stdout: "",
+        stderr: "",
+        outputTruncated: true,
+        outputOmitted: true,
+      },
+      bytesUsed: 0,
+    };
+  }
+  const outBuf = Buffer.from(outcome.stdout, "utf8");
+  const errBuf = Buffer.from(outcome.stderr, "utf8");
+  const totalBytes = outBuf.length + errBuf.length;
+  if (totalBytes <= remainingBytes) {
+    return { outcome, bytesUsed: totalBytes };
+  }
+  const slicedOut = outBuf.length <= remainingBytes ? outcome.stdout : sliceUtf8Safe(outBuf, remainingBytes).toString("utf8");
+  const outUsed = Buffer.byteLength(slicedOut, "utf8");
+  const remAfterOut = Math.max(0, remainingBytes - outUsed);
+  const slicedErr = errBuf.length <= remAfterOut ? outcome.stderr : sliceUtf8Safe(errBuf, remAfterOut).toString("utf8");
+  const errUsed = Buffer.byteLength(slicedErr, "utf8");
+  return {
+    outcome: {
+      ...outcome,
+      stdout: slicedOut,
+      stderr: slicedErr,
+      outputTruncated: true,
+    },
+    bytesUsed: outUsed + errUsed,
+  };
 }
 
 export interface NativeTestSuiteSummary {
@@ -215,6 +287,24 @@ export async function discoverNativeTestsRuntime(
     }
   }
 
+  if (options.timeouts?.suiteDeadline?.expired()) {
+    return {
+      file: canonicalEntry,
+      relativeFile,
+      initDurationMs: 0,
+      tests: [],
+      staticOnlyCandidates: staticCandidates,
+      duplicateNames: [],
+      staticTruncated,
+      sourceSha256,
+      error: {
+        status: "timeout",
+        message: "Suite-wide deadline exceeded before file discovery.",
+        source: { file: canonicalEntry },
+      },
+    };
+  }
+
   const rawRes = await runTestProtocolRequest(
     {
       op: "listTests",
@@ -224,7 +314,7 @@ export async function discoverNativeTestsRuntime(
     },
     {
       runtime: options.runtime,
-      timeouts: options.timeouts,
+      timeouts: clampTimeoutsToDeadline(options.timeouts, options.timeouts?.suiteDeadline),
       signal: options.signal,
     },
     adapter,
@@ -550,6 +640,7 @@ export async function executeNativeTestPlan(
     runtime?: RuntimeConfig;
     capabilities?: RuntimeCapabilities;
     timeouts?: NativeProtocolTimeouts & { suiteDeadlineMs?: number };
+    maxSuiteOutputBytes?: number;
     signal?: AbortSignal;
     onTestStart?: (item: NativeTestPlanItem) => void;
     onTestFinish?: (outcome: NativeTestOutcome) => void;
@@ -559,14 +650,26 @@ export async function executeNativeTestPlan(
   resolveExecutable: (configured?: string) => string = resolveTrustedExecutable
 ): Promise<NativeTestSuiteResult> {
   const suiteStart = Date.now();
+  const suiteDeadline =
+    options.timeouts?.suiteDeadline ??
+    (options.timeouts?.suiteTimeoutMs !== undefined
+      ? createMonotonicDeadline(options.timeouts.suiteTimeoutMs)
+      : undefined);
   let caps = options.capabilities;
   if (!caps) {
-    const probe = await probeRuntime(options.runtime ?? {}, adapter, resolveExecutable, options.signal);
+    const probe = await probeRuntime(
+      options.runtime ?? {},
+      adapter,
+      resolveExecutable,
+      options.signal,
+      suiteDeadline
+    );
     if (!probe.ok || !probe.capabilities) {
       const isCancelled = probe.errorCode === "PROBE_CANCELLED" || Boolean(options.signal?.aborted);
+      const isTimeout = !isCancelled && probe.errorCode === "PROBE_TIMEOUT";
       const outcomes: NativeTestOutcome[] = plan.items.map((item) => ({
         identity: item.identity,
-        status: isCancelled ? "cancelled" : "infrastructure-failure",
+        status: isCancelled ? "cancelled" : isTimeout ? "timeout" : "infrastructure-failure",
         durationMs: 0,
         initDurationMs: 0,
         message: probe.message,
@@ -582,7 +685,7 @@ export async function executeNativeTestPlan(
         outcomes,
         summary: summarizeNativeOutcomes(outcomes, Date.now() - suiteStart),
         abortedByCancellation: isCancelled,
-        abortedByInfrastructure: !isCancelled,
+        abortedByInfrastructure: !isCancelled && !isTimeout,
       };
     }
     caps = probe.capabilities;
@@ -635,11 +738,11 @@ export async function executeNativeTestPlan(
   }
   let abortedByCancellation = false;
   let abortedByInfrastructure = false;
-  const suiteDeadlineMs =
-    options.timeouts?.suiteDeadlineMs ??
-    (options.timeouts?.suiteTimeoutMs !== undefined
-      ? suiteStart + options.timeouts.suiteTimeoutMs
-      : undefined);
+  const maxSuiteOutputBytes = Math.min(
+    options.maxSuiteOutputBytes ?? DEFAULT_MAX_SUITE_OUTPUT_BYTES,
+    HARD_MAX_SUITE_OUTPUT_BYTES
+  );
+  let retainedOutputBytes = 0;
 
   for (let i = 0; i < plan.items.length; i++) {
     const item = plan.items[i];
@@ -676,7 +779,7 @@ export async function executeNativeTestPlan(
       options.onTestFinish?.(cancelledOutcome);
       continue;
     }
-    if (suiteDeadlineMs !== undefined && Date.now() >= suiteDeadlineMs) {
+    if (suiteDeadline?.expired()) {
       const timeoutOutcome: NativeTestOutcome = {
         identity: item.identity,
         status: "timeout",
@@ -733,15 +836,7 @@ export async function executeNativeTestPlan(
     }
 
     options.onTestStart?.(item);
-    const remainingSuiteMs =
-      suiteDeadlineMs !== undefined ? Math.max(1, suiteDeadlineMs - Date.now()) : undefined;
-    const effectiveTimeouts: NativeProtocolTimeouts | undefined =
-      remainingSuiteMs !== undefined
-        ? {
-            ...options.timeouts,
-            overallTimeoutMs: Math.min(options.timeouts?.overallTimeoutMs ?? 60_000, remainingSuiteMs),
-          }
-        : options.timeouts;
+    const effectiveTimeouts = clampTimeoutsToDeadline(options.timeouts, suiteDeadline);
     const raw = await runTestProtocolRequest(
       {
         op: "runTest",
@@ -846,8 +941,10 @@ export async function executeNativeTestPlan(
       };
     }
 
-    outcomes.push(outcome);
-    options.onTestFinish?.(outcome);
+    const bounded = enforceAggregateOutcomeOutput(outcome, maxSuiteOutputBytes - retainedOutputBytes);
+    retainedOutputBytes += bounded.bytesUsed;
+    outcomes.push(bounded.outcome);
+    options.onTestFinish?.(bounded.outcome);
   }
 
   return {

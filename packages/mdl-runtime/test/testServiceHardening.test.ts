@@ -4,6 +4,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import {
   buildNativeTestPlan,
+  clampTimeoutsToDeadline,
+  createMonotonicDeadline,
   discoverProjectTestFiles,
   encodeTestProtocolFrame,
   executeNativeTestPlan,
@@ -787,6 +789,115 @@ describe("@mdl-tools/runtime M7.2.1 Production Hardening", function () {
       } finally {
         fs.rmSync(tmp, { recursive: true, force: true });
       }
+    }
+  });
+
+  it("M7.2.3 F-19/F-20: enforces monotonic suite deadline across probe/discovery/exec and aggregate output retention budget", async function () {
+    // 1. Expired deadline stops probeRuntime with timeout (not infrastructure-failure) and avoids further spawns
+    {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "mdl-f19-probe-"));
+      try {
+        fs.writeFileSync(path.join(tmp, "a_test.mdl"), "#lang mdl\n<DEFINE TEST-A () T>\n", "utf8");
+        fs.writeFileSync(path.join(tmp, "mdl.project.json"), JSON.stringify({ schemaVersion: 1, testFramework: "native" }), "utf8");
+        let spawnCount = 0;
+        const { adapter } = createFakeProcessHarness((_cmd, args, c) => {
+          spawnCount += 1;
+          // Stall on --version longer than suiteTimeoutMs=15
+          setTimeout(() => {
+            if (handleProbeSpawn(args, c)) return;
+            c.emitExit(0);
+          }, 80);
+        });
+        const suite = await runProjectTests(
+          { workspaceDir: tmp, framework: "native", runtime: { racketPath: "/usr/bin/racket" }, timeouts: { suiteTimeoutMs: 15 } },
+          adapter,
+          () => "/usr/bin/racket"
+        );
+        assert.equal(spawnCount, 1);
+        assert.equal(suite.abortedByInfrastructure, false);
+        assert.equal(suite.outcomes.length, 1);
+        assert.equal(suite.outcomes[0].status, "timeout");
+
+        const listRes = await listProjectTests(
+          { workspaceDir: tmp, listMode: "runtime", framework: "native", runtime: { racketPath: "/usr/bin/racket" }, timeouts: { suiteTimeoutMs: 15 } },
+          adapter,
+          () => "/usr/bin/racket"
+        );
+        assert.equal(listRes.error?.status, "timeout");
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    }
+
+    // 2. clampTimeoutsToDeadline clamps init/test/overall while preserving independent cleanupTimeoutMs
+    {
+      const deadline = createMonotonicDeadline(50);
+      const clamped = clampTimeoutsToDeadline(
+        { initTimeoutMs: 15_000, testTimeoutMs: 30_000, overallTimeoutMs: 60_000, cleanupTimeoutMs: 5_000 },
+        deadline
+      );
+      assert.ok(clamped && clamped.initTimeoutMs! <= 50);
+      assert.ok(clamped && clamped.testTimeoutMs! <= 50);
+      assert.ok(clamped && clamped.overallTimeoutMs! <= 50);
+      assert.equal(clamped?.cleanupTimeoutMs, 5_000);
+    }
+
+    // 3. Aggregate suite output retention budget distinguishes empty, truncated, and omitted output
+    {
+      const plan = {
+        planId: "p-agg-out",
+        workspaceRoot: "/tmp",
+        duplicateIdentities: [],
+        truncated: false,
+        items: [
+          { identity: { workspaceRoot: "/tmp", canonicalFile: "/tmp/t.mdl", relativeFile: "t.mdl", testName: "emptyCase", registrationIndex: 0 }, sourceSha256: "", registrationIndex: 0 },
+          { identity: { workspaceRoot: "/tmp", canonicalFile: "/tmp/t.mdl", relativeFile: "t.mdl", testName: "partialCase", registrationIndex: 1 }, sourceSha256: "", registrationIndex: 1 },
+          { identity: { workspaceRoot: "/tmp", canonicalFile: "/tmp/t.mdl", relativeFile: "t.mdl", testName: "omittedCase", registrationIndex: 2 }, sourceSha256: "", registrationIndex: 2 },
+        ],
+      };
+      const { adapter } = createFakeProcessHarness((_cmd, _args, c) => {
+        const req = parseReqFromStdin(c.stdinChunks);
+        c.emitStdout(encodeTestProtocolFrame({ event: "ready", protocolVersion: "1.0" }));
+        if (req.testName === "partialCase" || req.testName === "omittedCase") {
+          c.emitStdout(encodeTestProtocolFrame({ event: "output", requestId: req.requestId, stream: "stdout", text: "A".repeat(120) }));
+        }
+        c.emitStdout(encodeTestProtocolFrame({
+          event: "testResult",
+          requestId: req.requestId,
+          test: { name: req.testName, registrationIndex: req.testName === "emptyCase" ? 0 : req.testName === "partialCase" ? 1 : 2 },
+          status: "passed",
+          durationMs: 1,
+          initDurationMs: 1,
+        }));
+        c.emitExit(0);
+      });
+      const suite = await executeNativeTestPlan(
+        plan,
+        {
+          capabilities: {
+            racketPath: "/usr/bin/racket",
+            racketVersion: "8.14",
+            vmKind: "cs",
+            langMdlSupported: true,
+            loaderSupported: true,
+            testSupported: true,
+            testProtocolVersions: ["1.0"],
+          },
+          maxSuiteOutputBytes: 64,
+        },
+        adapter,
+        () => "/usr/bin/racket"
+      );
+      assert.equal(suite.outcomes.length, 3);
+      assert.equal(suite.outcomes[0].stdout, "");
+      assert.equal(suite.outcomes[0].outputTruncated, false);
+      assert.ok(!suite.outcomes[0].outputOmitted);
+      assert.equal(Buffer.byteLength(suite.outcomes[1].stdout, "utf8"), 64);
+      assert.equal(suite.outcomes[1].outputTruncated, true);
+      assert.ok(!suite.outcomes[1].outputOmitted);
+      assert.equal(suite.outcomes[2].stdout, "");
+      assert.equal(suite.outcomes[2].outputTruncated, true);
+      assert.equal(suite.outcomes[2].outputOmitted, true);
     }
   });
 });
